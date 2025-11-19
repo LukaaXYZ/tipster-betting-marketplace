@@ -242,20 +242,21 @@ export default function Waitlist() {
             )}
           </div>
           
-          {/* Bouncing Arrow */}
-          <div className="absolute bottom-24 left-1/2 -translate-x-1/2">
-            <button
-              onClick={() => {
-                const whySection = document.getElementById('why-tipster');
-                whySection?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="p-2 rounded-full hover-elevate active-elevate-2 transition-all"
-              data-testid="button-scroll-down"
-              aria-label="Scroll to next section"
-            >
-              <ChevronDown className="h-6 w-6 text-muted-foreground animate-bounce" />
-            </button>
-          </div>
+        </div>
+        
+        {/* Bouncing Arrow */}
+        <div className="absolute bottom-10 left-1/2 -translate-x-1/2">
+          <button
+            onClick={() => {
+              const whySection = document.getElementById('why-tipster');
+              whySection?.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="p-2 rounded-full hover-elevate active-elevate-2 transition-all"
+            data-testid="button-scroll-down"
+            aria-label="Scroll to next section"
+          >
+            <ChevronDown className="h-6 w-6 text-muted-foreground animate-bounce" />
+          </button>
         </div>
       </section>
 
