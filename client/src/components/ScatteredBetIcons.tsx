@@ -51,18 +51,28 @@ export default function ScatteredBetIcons({ slips, onIconClick }: ScatteredBetIc
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none hidden md:block">
       {displaySlips.map((slip, index) => {
-        const position = iconPositions[index] || iconPositions[0];
+        // Ensure we have a position for this icon
+        if (index >= iconPositions.length) {
+          return null;
+        }
+        
+        const position = iconPositions[index];
         
         return (
           <button
             key={slip.id}
-            onClick={() => onIconClick(slip)}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onIconClick(slip);
+            }}
             data-testid={`icon-scattered-slip-${slip.id}`}
-            className="absolute pointer-events-auto group hover:z-10 z-[2]"
+            className="absolute pointer-events-auto group hover:z-50 z-20"
             style={{
               top: position.top,
               left: position.left,
               transform: `rotate(${position.rotate}deg)`,
+              zIndex: 20,
             }}
           >
             <div className="bg-[#E1F33F] text-[rgba(24,24,27,0.8)] rounded-full px-3 py-1.5 shadow-md opacity-30 group-hover:opacity-100 group-hover:shadow-xl group-hover:scale-110 transition-all duration-300 text-xs font-bold whitespace-nowrap">

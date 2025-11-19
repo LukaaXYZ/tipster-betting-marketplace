@@ -1591,6 +1591,99 @@ export default function Explore() {
           )}
         </DialogContent>
       </Dialog>
+      
+      {/* Global Dialog for Scattered Icons */}
+      {selectedSlip && !isProfileDialogOpen && (
+        <Dialog 
+          open={!!selectedSlip} 
+          onOpenChange={(open) => {
+            if (!open) setSelectedSlip(null);
+          }}
+        >
+          <DialogContent 
+            className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto"
+            data-testid="dialog-slip-detail"
+          >
+            <DialogHeader className="pb-4">
+              <DialogTitle className="flex items-center justify-between gap-4 flex-wrap">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Avatar className="h-12 w-12 flex-shrink-0">
+                    <AvatarFallback className="text-lg bg-primary text-primary-foreground">
+                      {selectedSlip.creator.username.slice(0, 1).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="text-left min-w-0">
+                    <p className="font-semibold text-base truncate">{selectedSlip.creator.username}</p>
+                    <Badge variant="secondary" className="text-xs">
+                      {selectedSlip.creator.winRate}% win rate
+                    </Badge>
+                    <Badge variant="outline" className="text-xs ml-2">
+                      {selectedSlip.salesCount || 0} Total Slips
+                    </Badge>
+                  </div>
+                </div>
+              </DialogTitle>
+            </DialogHeader>
+            
+            <div className="space-y-4">
+              {/* Time Info */}
+              <div className="flex items-center justify-between text-sm text-muted-foreground gap-4 flex-wrap">
+                <div className="flex items-center gap-1">
+                  <Clock className="h-4 w-4" />
+                  <span>First game: {selectedSlip.matchups[0]?.startTime || "TBD"}</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Clock className="h-4 w-4" />
+                  <span>Last game: {selectedSlip.matchups[selectedSlip.matchups.length - 1]?.startTime || "TBD"}</span>
+                </div>
+              </div>
+              
+              {/* Matchups */}
+              <div className="space-y-3">
+                <h3 className="font-semibold text-sm flex items-center gap-2">
+                  Matchups
+                  <Lock className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-xs text-muted-foreground font-normal">Bets hidden until purchase</span>
+                </h3>
+                {selectedSlip.matchups.map((matchup, index) => (
+                  <Card key={index} className="p-4 bg-muted/30">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <p className="font-medium text-sm">{matchup.event}</p>
+                        <p className="text-xs text-muted-foreground">{matchup.league}</p>
+                      </div>
+                      <Badge variant="secondary" className="text-xs">
+                        {matchup.league}
+                      </Badge>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+              
+              {/* Bottom Section */}
+              <div className="flex justify-between items-center pt-2">
+                <div>
+                  <p className="text-sm text-muted-foreground">Combined Odds</p>
+                  <p className="text-2xl font-bold">{selectedSlip.odds}x</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm text-muted-foreground">Price</p>
+                  <p className="text-2xl font-bold">₾{selectedSlip.price}</p>
+                </div>
+              </div>
+              
+              <Link href={`/slip/${selectedSlip.id}`} onClick={() => setSelectedSlip(null)}>
+                <Button className="w-full" size="lg">
+                  <ShoppingCart className="mr-2 h-4 w-4" />
+                  Purchase for ₾{selectedSlip.price}
+                </Button>
+              </Link>
+              
+              <p className="text-xs text-center text-muted-foreground">Auto-refund if bets lose</p>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
