@@ -714,6 +714,23 @@ const trendingSlips: BetSlip[] = [
       { event: "Brentford vs Crystal Palace", league: "EPL", startTime: "12:30 PM EST" },
     ],
   },
+  {
+    id: "t25",
+    title: "Elite Premier League Special",
+    sports: ["football"],
+    odds: 6.3,
+    price: 10,
+    potentialPayout: 63,
+    creator: { username: "EliteTips", winRate: 67, rating: 4.7 },
+    legsCount: 3,
+    isTrending: false,
+    salesCount: 22,
+    matchups: [
+      { event: "Southampton vs Brighton", league: "EPL", startTime: "2:30 PM EST" },
+      { event: "Arsenal vs Chelsea", league: "EPL", startTime: "4:00 PM EST" },
+      { event: "Liverpool vs Man City", league: "EPL", startTime: "6:30 PM EST" },
+    ],
+  },
 ];
 
 const weeklyLeaderboard = [

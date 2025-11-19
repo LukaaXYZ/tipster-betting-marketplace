@@ -34,11 +34,19 @@ const iconPositions = [
   { top: "38%", left: "78%", rotate: -5 },
   { top: "53%", left: "80%", rotate: 10 },
   { top: "68%", left: "76%", rotate: -8 },
+  
+  // Additional 6 positions
+  { top: "5%", left: "27%", rotate: -7 },
+  { top: "32%", left: "3%", rotate: 18 },
+  { top: "78%", left: "28%", rotate: -20 },
+  { top: "8%", left: "73%", rotate: 9 },
+  { top: "47%", left: "94%", rotate: -16 },
+  { top: "92%", left: "25%", rotate: 13 },
 ];
 
 export default function ScatteredBetIcons({ slips, onIconClick }: ScatteredBetIconsProps) {
-  // Use top 20 slips
-  const displaySlips = slips.slice(0, 20);
+  // Use top 26 slips (or however many we have)
+  const displaySlips = slips.slice(0, Math.min(26, slips.length));
 
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none hidden md:block">
@@ -50,7 +58,7 @@ export default function ScatteredBetIcons({ slips, onIconClick }: ScatteredBetIc
             key={slip.id}
             onClick={() => onIconClick(slip)}
             data-testid={`icon-scattered-slip-${slip.id}`}
-            className="absolute pointer-events-auto group hover:z-10"
+            className="absolute pointer-events-auto group hover:z-10 z-[2]"
             style={{
               top: position.top,
               left: position.left,
