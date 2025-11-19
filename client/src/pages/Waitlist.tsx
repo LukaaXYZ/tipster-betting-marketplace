@@ -155,7 +155,7 @@ export default function Waitlist() {
             { odds: 4.8, top: "70%", left: "15%", rotate: -15 },
             { odds: 5.2, top: "85%", left: "7%", rotate: 10 },
             { odds: 9.5, top: "15%", left: "20%", rotate: 12 },
-            { odds: 6.8, top: "35%", left: "22%", rotate: -10 },
+            { odds: 6.8, top: "35%", left: "14%", rotate: -10 },
             { odds: 7.1, top: "50%", left: "18%", rotate: 8 },
             { odds: 4.2, top: "65%", left: "25%", rotate: -12 },
             { odds: 9.3, top: "12%", left: "88%", rotate: 11 },
@@ -178,7 +178,7 @@ export default function Waitlist() {
           ].map((widget, index) => (
             <div
               key={index}
-              className="absolute group"
+              className="absolute group pointer-events-auto hover:z-50"
               style={{
                 top: widget.top,
                 left: widget.left,
