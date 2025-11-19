@@ -5,28 +5,35 @@ interface ScatteredBetIconsProps {
   onIconClick: (slip: BetSlip) => void;
 }
 
-// Predefined positions for scattered icons (percentage-based for responsive design)
+// Positions avoiding center text area (30%-70% horizontal where main content is)
 const iconPositions = [
-  { top: "10%", left: "15%", rotate: -12 },
-  { top: "20%", left: "75%", rotate: 8 },
-  { top: "35%", left: "10%", rotate: 15 },
-  { top: "45%", left: "82%", rotate: -8 },
-  { top: "55%", left: "20%", rotate: 6 },
-  { top: "65%", left: "70%", rotate: -15 },
-  { top: "75%", left: "12%", rotate: 10 },
-  { top: "85%", left: "78%", rotate: -5 },
-  { top: "15%", left: "45%", rotate: 12 },
-  { top: "30%", left: "55%", rotate: -10 },
-  { top: "50%", left: "40%", rotate: 8 },
-  { top: "70%", left: "48%", rotate: -12 },
-  { top: "25%", left: "30%", rotate: 5 },
-  { top: "40%", left: "65%", rotate: -7 },
-  { top: "60%", left: "35%", rotate: 14 },
-  { top: "80%", left: "58%", rotate: -9 },
+  // Far left side
+  { top: "10%", left: "5%", rotate: -12 },
+  { top: "25%", left: "8%", rotate: 15 },
+  { top: "40%", left: "12%", rotate: -8 },
+  { top: "55%", left: "10%", rotate: 6 },
+  { top: "70%", left: "15%", rotate: -15 },
+  { top: "85%", left: "7%", rotate: 10 },
+  
+  // Left side (but not too close to center)
+  { top: "15%", left: "20%", rotate: 12 },
+  { top: "35%", left: "22%", rotate: -10 },
+  { top: "50%", left: "18%", rotate: 8 },
+  { top: "65%", left: "25%", rotate: -12 },
+  
+  // Far right side
   { top: "12%", left: "88%", rotate: 11 },
-  { top: "48%", left: "8%", rotate: -13 },
-  { top: "68%", left: "85%", rotate: 7 },
-  { top: "90%", left: "42%", rotate: -11 },
+  { top: "28%", left: "85%", rotate: -13 },
+  { top: "43%", left: "90%", rotate: 7 },
+  { top: "58%", left: "87%", rotate: -11 },
+  { top: "73%", left: "92%", rotate: 14 },
+  { top: "88%", left: "83%", rotate: -9 },
+  
+  // Right side (but not too close to center)
+  { top: "20%", left: "75%", rotate: 8 },
+  { top: "38%", left: "78%", rotate: -5 },
+  { top: "53%", left: "80%", rotate: 10 },
+  { top: "68%", left: "76%", rotate: -8 },
 ];
 
 export default function ScatteredBetIcons({ slips, onIconClick }: ScatteredBetIconsProps) {
@@ -50,10 +57,8 @@ export default function ScatteredBetIcons({ slips, onIconClick }: ScatteredBetIc
               transform: `rotate(${position.rotate}deg)`,
             }}
           >
-            <div className="bg-[#E1F33F] text-[rgba(24,24,27,0.8)] rounded-full px-3 py-1.5 shadow-md opacity-30 group-hover:opacity-100 group-hover:shadow-xl group-hover:scale-110 transition-all duration-300 flex items-center gap-2 text-xs font-bold whitespace-nowrap">
-              <span>{slip.odds}x</span>
-              <span className="text-[10px] opacity-60">•</span>
-              <span>₾{slip.price}</span>
+            <div className="bg-[#E1F33F] text-[rgba(24,24,27,0.8)] rounded-full px-3 py-1.5 shadow-md opacity-30 group-hover:opacity-100 group-hover:shadow-xl group-hover:scale-110 transition-all duration-300 text-xs font-bold whitespace-nowrap">
+              {slip.odds}x
             </div>
           </button>
         );
