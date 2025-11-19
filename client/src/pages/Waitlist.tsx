@@ -146,7 +146,7 @@ export default function Waitlist() {
       {/* Hero Section */}
       <section id="get-started" className="relative min-h-screen flex items-center justify-center bg-white scroll-mt-20">
         {/* Scattered Odds Widgets */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none hidden md:block">
+        <div className="absolute inset-0 overflow-hidden hidden md:block">
           {[
             { odds: 15.8, top: "10%", left: "5%", rotate: -12 },
             { odds: 12.5, top: "25%", left: "8%", rotate: 15 },
