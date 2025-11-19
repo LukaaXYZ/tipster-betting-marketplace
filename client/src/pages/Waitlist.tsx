@@ -178,12 +178,12 @@ export default function Waitlist() {
           ].map((widget, index) => (
             <div
               key={index}
-              className="absolute group pointer-events-auto hover:z-50"
+              className="absolute group pointer-events-auto hover:z-50 z-20"
               style={{
                 top: widget.top,
                 left: widget.left,
                 transform: `rotate(${widget.rotate}deg)`,
-                zIndex: 10,
+                zIndex: 20,
               }}
             >
               <div className="bg-[#E1F33F] text-[rgba(24,24,27,0.8)] rounded-full px-3 py-1.5 shadow-md opacity-30 group-hover:opacity-100 group-hover:shadow-xl group-hover:scale-110 transition-all duration-300 text-xs font-bold whitespace-nowrap">
