@@ -699,22 +699,6 @@ const trendingSlips: BetSlip[] = [
     ],
   },
   {
-    id: "at1",
-    title: "AceTipper's Soccer Sunday",
-    sports: ["soccer"],
-    odds: 4.7,
-    price: 10,
-    potentialPayout: 47,
-    creator: { username: "AceTipper", winRate: 65, rating: 4.6 },
-    legsCount: 2,
-    isTrending: false,
-    salesCount: 17,
-    matchups: [
-      { event: "Wolves vs Fulham", league: "EPL", startTime: "10:00 AM EST" },
-      { event: "Brentford vs Crystal Palace", league: "EPL", startTime: "12:30 PM EST" },
-    ],
-  },
-  {
     id: "t25",
     title: "Elite Premier League Special",
     sports: ["football"],
@@ -1630,11 +1614,11 @@ export default function Explore() {
               <div className="flex items-center justify-between text-sm text-muted-foreground gap-4 flex-wrap">
                 <div className="flex items-center gap-1">
                   <Clock className="h-4 w-4" />
-                  <span>First game: {selectedSlip.matchups[0]?.startTime || "TBD"}</span>
+                  <span>First game: {selectedSlip.matchups?.[0]?.startTime || "TBD"}</span>
                 </div>
                 <div className="flex items-center gap-1">
                   <Clock className="h-4 w-4" />
-                  <span>Last game: {selectedSlip.matchups[selectedSlip.matchups.length - 1]?.startTime || "TBD"}</span>
+                  <span>Last game: {selectedSlip.matchups?.[selectedSlip.matchups.length - 1]?.startTime || "TBD"}</span>
                 </div>
               </div>
               
@@ -1645,7 +1629,7 @@ export default function Explore() {
                   <Lock className="h-4 w-4 text-muted-foreground" />
                   <span className="text-xs text-muted-foreground font-normal">Bets hidden until purchase</span>
                 </h3>
-                {selectedSlip.matchups.map((matchup, index) => (
+                {selectedSlip.matchups?.map((matchup, index) => (
                   <Card key={index} className="p-4 bg-muted/30">
                     <div className="flex justify-between items-center">
                       <div>
