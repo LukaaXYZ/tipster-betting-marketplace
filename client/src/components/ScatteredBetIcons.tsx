@@ -42,11 +42,14 @@ const iconPositions = [
   { top: "8%", left: "73%", rotate: 9 },
   { top: "47%", left: "94%", rotate: -16 },
   { top: "92%", left: "25%", rotate: 13 },
+  
+  // Additional 27th position on right side
+  { top: "82%", left: "88%", rotate: -4 },
 ];
 
 export default function ScatteredBetIcons({ slips, onIconClick }: ScatteredBetIconsProps) {
-  // Use top 26 slips (or however many we have)
-  const displaySlips = slips.slice(0, Math.min(26, slips.length));
+  // Use top 27 slips (or however many we have)
+  const displaySlips = slips.slice(0, Math.min(27, slips.length));
 
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none hidden md:block">
