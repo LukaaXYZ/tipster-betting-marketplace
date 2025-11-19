@@ -245,7 +245,7 @@ export default function Waitlist() {
         </div>
         
         {/* Bouncing Arrow */}
-        <div className="absolute bottom-10 left-1/2 -translate-x-1/2">
+        <div className="absolute bottom-20 left-1/2 -translate-x-1/2">
           <button
             onClick={() => {
               const whySection = document.getElementById('why-tipster');
