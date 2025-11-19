@@ -186,7 +186,7 @@ export default function Waitlist() {
             </form>
             
             {showConfirmation && (
-              <p className="text-sm text-[#E1F33F] text-center font-semibold" data-testid="text-confirmation-message">
+              <p className="text-sm text-[rgba(24,24,27,0.8)] text-center font-semibold" data-testid="text-confirmation-message">
                 {isAlreadyJoined 
                   ? "You've already joined the waitlist. We'll be in touch soon!" 
                   : "Thank you, we'll be in touch soon!"}
@@ -431,7 +431,7 @@ export default function Waitlist() {
               </form>
               
               {showConfirmation && (
-                <p className="text-sm text-[#E1F33F] text-center font-semibold" data-testid="text-confirmation-message-bottom">
+                <p className="text-sm text-[rgba(24,24,27,0.8)] text-center font-semibold" data-testid="text-confirmation-message-bottom">
                   {isAlreadyJoined 
                     ? "You've already joined the waitlist. We'll be in touch soon!" 
                     : "Thank you, we'll be in touch soon!"}
