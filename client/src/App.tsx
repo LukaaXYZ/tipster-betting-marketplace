@@ -8,7 +8,7 @@ import { useEffect } from "react";
 // ============================================
 // TOGGLE MODE: Set to true for waitlist, false for full platform
 // ============================================
-const WAITLIST_MODE = true;
+const WAITLIST_MODE = false;
 
 // Import pages
 import Waitlist from "@/pages/Waitlist";
