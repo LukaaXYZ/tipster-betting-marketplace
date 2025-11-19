@@ -12,6 +12,7 @@ import { Link } from "wouter";
 import SportIcon from "@/components/SportIcon";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import ScatteredBetIcons from "@/components/ScatteredBetIcons";
 
 const trendingSlips: BetSlip[] = [
   {
@@ -918,8 +919,8 @@ export default function Explore() {
       
       <main className="flex-1">
         {/* Value Proposition Section */}
-        <section className="bg-background py-16">
-          <div className="container mx-auto px-4 text-center">
+        <section className="bg-background py-16 relative">
+          <div className="container mx-auto px-4 text-center relative z-10">
             <Badge className="mx-auto bg-primary text-foreground/80 border-primary mb-6">
               Risk-Free Betting Tips
             </Badge>
@@ -947,6 +948,12 @@ export default function Explore() {
               </div>
             </div>
           </div>
+          
+          {/* Scattered Bet Icons */}
+          <ScatteredBetIcons 
+            slips={trendingSlips} 
+            onIconClick={(slip) => setSelectedSlip(slip)}
+          />
         </section>
 
         {/* Toggle Switch for Trending/Leaderboard */}
