@@ -145,7 +145,55 @@ export default function Waitlist() {
 
       {/* Hero Section */}
       <section id="get-started" className="relative min-h-screen flex items-center justify-center bg-white scroll-mt-20">
-        <div className="container mx-auto px-4 py-20 text-center space-y-8 max-w-4xl">
+        {/* Scattered Odds Widgets */}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none hidden md:block">
+          {[
+            { odds: 15.8, top: "10%", left: "5%", rotate: -12 },
+            { odds: 12.5, top: "25%", left: "8%", rotate: 15 },
+            { odds: 6.1, top: "40%", left: "12%", rotate: -8 },
+            { odds: 7.5, top: "55%", left: "10%", rotate: 6 },
+            { odds: 4.8, top: "70%", left: "15%", rotate: -15 },
+            { odds: 5.2, top: "85%", left: "7%", rotate: 10 },
+            { odds: 9.5, top: "15%", left: "20%", rotate: 12 },
+            { odds: 6.8, top: "35%", left: "22%", rotate: -10 },
+            { odds: 7.1, top: "50%", left: "18%", rotate: 8 },
+            { odds: 4.2, top: "65%", left: "25%", rotate: -12 },
+            { odds: 9.3, top: "12%", left: "88%", rotate: 11 },
+            { odds: 5.3, top: "28%", left: "85%", rotate: -13 },
+            { odds: 8.9, top: "43%", left: "90%", rotate: 7 },
+            { odds: 5.9, top: "58%", left: "87%", rotate: -11 },
+            { odds: 6.4, top: "73%", left: "92%", rotate: 14 },
+            { odds: 5.5, top: "88%", left: "83%", rotate: -9 },
+            { odds: 5.7, top: "20%", left: "75%", rotate: 8 },
+            { odds: 8.7, top: "38%", left: "78%", rotate: -5 },
+            { odds: 10.2, top: "53%", left: "80%", rotate: 10 },
+            { odds: 7.8, top: "68%", left: "76%", rotate: -8 },
+            { odds: 6.3, top: "5%", left: "27%", rotate: -7 },
+            { odds: 8.2, top: "32%", left: "3%", rotate: 18 },
+            { odds: 4.5, top: "78%", left: "28%", rotate: -20 },
+            { odds: 9.1, top: "8%", left: "73%", rotate: 9 },
+            { odds: 5.6, top: "47%", left: "94%", rotate: -16 },
+            { odds: 6.9, top: "92%", left: "25%", rotate: 13 },
+            { odds: 7.4, top: "82%", left: "88%", rotate: -4 },
+          ].map((widget, index) => (
+            <div
+              key={index}
+              className="absolute group"
+              style={{
+                top: widget.top,
+                left: widget.left,
+                transform: `rotate(${widget.rotate}deg)`,
+                zIndex: 10,
+              }}
+            >
+              <div className="bg-[#E1F33F] text-[rgba(24,24,27,0.8)] rounded-full px-3 py-1.5 shadow-md opacity-30 group-hover:opacity-100 group-hover:shadow-xl group-hover:scale-110 transition-all duration-300 text-xs font-bold whitespace-nowrap">
+                {widget.odds}x
+              </div>
+            </div>
+          ))}
+        </div>
+        
+        <div className="container mx-auto px-4 py-20 text-center space-y-8 max-w-4xl relative z-10">
           <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold text-foreground leading-tight" data-testid="text-hero-title">
             Never Pay for a Losing Bet Slip Again
           </h1>
