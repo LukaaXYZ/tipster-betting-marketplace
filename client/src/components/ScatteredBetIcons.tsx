@@ -56,17 +56,17 @@ const mobileIconPositions = [
   { top: "55%", left: "1%", rotate: -15 },
   { top: "75%", left: "4%", rotate: 10 },
   
-  // Far right edge
-  { top: "20%", left: "92%", rotate: 8 },
-  { top: "40%", left: "94%", rotate: -12 },
-  { top: "60%", left: "91%", rotate: 15 },
-  { top: "80%", left: "93%", rotate: -10 },
+  // Far right edge - moved left to prevent overflow
+  { top: "20%", left: "85%", rotate: 8 },
+  { top: "40%", left: "87%", rotate: -12 },
+  { top: "60%", left: "84%", rotate: 15 },
+  { top: "80%", left: "86%", rotate: -10 },
   
   // Very top and bottom edges
   { top: "5%", left: "15%", rotate: -5 },
-  { top: "5%", left: "85%", rotate: 7 },
+  { top: "5%", left: "78%", rotate: 7 },
   { top: "90%", left: "20%", rotate: 12 },
-  { top: "90%", left: "80%", rotate: -8 },
+  { top: "90%", left: "73%", rotate: -8 },
 ];
 
 export default function ScatteredBetIcons({ slips, onIconClick }: ScatteredBetIconsProps) {
