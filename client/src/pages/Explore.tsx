@@ -953,7 +953,15 @@ export default function Explore() {
           {/* Scattered Bet Icons */}
           <ScatteredBetIcons 
             slips={trendingSlips} 
-            onIconClick={(slip) => setSelectedSlip(slip)}
+            onIconClick={(slip) => {
+              // Save current scroll position before opening dialog
+              const scrollY = window.scrollY;
+              setSelectedSlip(slip);
+              // Restore scroll position in next tick to prevent jump
+              setTimeout(() => {
+                window.scrollTo(0, scrollY);
+              }, 0);
+            }}
           />
         </section>
 
@@ -1581,7 +1589,15 @@ export default function Explore() {
         <Dialog 
           open={!!selectedSlip} 
           onOpenChange={(open) => {
-            if (!open) setSelectedSlip(null);
+            if (!open) {
+              // Save current scroll position before closing
+              const scrollY = window.scrollY;
+              setSelectedSlip(null);
+              // Restore scroll position after closing to prevent jump
+              setTimeout(() => {
+                window.scrollTo(0, scrollY);
+              }, 0);
+            }
           }}
         >
           <DialogContent 
