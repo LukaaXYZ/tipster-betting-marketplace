@@ -25,7 +25,6 @@ export default function Footer() {
           <div>
             <h4 className="font-semibold mb-4">Support</h4>
             <ul className="space-y-2 text-sm text-muted-foreground">
-              <li><a href="#" className="hover:text-foreground" data-testid="link-footer-faq">FAQ</a></li>
               <li><a href="#" className="hover:text-foreground" data-testid="link-footer-contact">Contact</a></li>
               <li><a href="#" className="hover:text-foreground" data-testid="link-footer-terms">Terms</a></li>
             </ul>
