@@ -514,17 +514,29 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
           </div>
         </div>
 
-        {/* Dashed Box - Leg Info */}
-        <div className="border-2 border-dashed border-muted-foreground/30 rounded-lg p-4 text-center space-y-1 flex-1 flex flex-col justify-center">
-          <h3 className="text-lg font-semibold">
-            {slip.legsCount} Leg{slip.legsCount !== 1 ? 's' : ''}
-          </h3>
-          <p className="text-sm text-muted-foreground line-clamp-2">
-            {getSportLabel(slip.sports)}
-          </p>
-          <p className="text-xs italic text-muted-foreground pt-1">
-            Purchase to reveal selections
-          </p>
+        {/* Elegant Middle Section */}
+        <div className="text-center py-4 flex-1 flex flex-col justify-center relative group">
+          {/* Leg Count */}
+          <div className="mb-2">
+            <span className="inline-flex items-center gap-1.5 text-xl font-bold text-foreground">
+              <span className="text-primary">⚡</span>
+              {slip.legsCount} {slip.legsCount === 1 ? 'Leg' : 'Legs'}
+            </span>
+          </div>
+          
+          {/* Click for Details */}
+          <div className="relative">
+            <div className="flex items-center justify-center gap-2">
+              <span className="text-xs text-muted-foreground">━━━</span>
+              <span className="text-xs text-muted-foreground transition-all duration-300 group-hover:text-primary group-hover:scale-105">
+                tap for details
+              </span>
+              <span className="text-xs text-muted-foreground">━━━</span>
+            </div>
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div className="w-1 h-1 bg-primary rounded-full opacity-0 group-hover:opacity-100 group-hover:animate-ping"></div>
+            </div>
+          </div>
         </div>
 
         {/* Bottom Section - Odds + Button */}
