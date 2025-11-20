@@ -6,12 +6,13 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Link } from "wouter";
-import { TrendingUp, Shield, DollarSign, Trophy, ArrowRight, CheckCircle2, Star, Plus, ShoppingCart, User } from "lucide-react";
+import { TrendingUp, Shield, DollarSign, Trophy, ArrowRight, CheckCircle2, Star, Plus, ShoppingCart, User, Lock, Clock } from "lucide-react";
 import heroImage from "@assets/generated_images/Sports_betting_hero_background_9a1207b7.png";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { BetSlip } from "@/components/BetSlipCard";
 import SportIcon from "@/components/SportIcon";
+import ScatteredBetIcons from "@/components/ScatteredBetIcons";
 
 // Mock bet slips for tipsters
 const mockBetSlips: BetSlip[] = [
@@ -162,6 +163,7 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
 }
 
 export default function Landing() {
+  const [selectedSlip, setSelectedSlip] = useState<BetSlip | null>(null);
   const [selectedTipster, setSelectedTipster] = useState<typeof topTipsters[0] | null>(null);
   const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false);
 
@@ -215,7 +217,13 @@ export default function Landing() {
     <div className="flex flex-col min-h-screen">
       <Header />
       <section className="relative min-h-[90vh] flex items-center justify-center bg-background">
-        <div className="container mx-auto px-4 py-20 text-center space-y-8">
+        {/* Scattered Bet Icons */}
+        <ScatteredBetIcons 
+          slips={mockBetSlips} 
+          onIconClick={(slip) => setSelectedSlip(slip)} 
+        />
+        
+        <div className="container mx-auto px-4 py-20 text-center space-y-8 relative z-10">
           <Badge className="mx-auto bg-primary text-foreground/80 border-primary">
             Risk-Free Betting Tips
           </Badge>
@@ -388,6 +396,103 @@ export default function Landing() {
         </div>
       </section>
       <Footer />
+
+      {/* Bet Slip Detail Dialog */}
+      <Dialog open={!!selectedSlip} onOpenChange={(open) => !open && setSelectedSlip(null)}>
+        <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0" data-testid="dialog-slip-detail">
+          {selectedSlip && (
+            <>
+              <DialogHeader className="shrink-0 p-6 pb-4">
+                {/* Creator Info */}
+                <div className="flex items-center gap-2">
+                  <Avatar className="h-16 w-16">
+                    <AvatarFallback className="text-xl bg-primary text-primary-foreground">
+                      {selectedSlip.creator.username.slice(0, 2).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1 min-w-0">
+                    <DialogTitle className="text-base sm:text-lg mb-1 text-left">{selectedSlip.creator.username}</DialogTitle>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm text-green-600 font-medium">{selectedSlip.creator.winRate}% win rate</span>
+                      <Badge variant="default">
+                        {selectedSlip.legsCount} Leg{selectedSlip.legsCount !== 1 ? 's' : ''}
+                      </Badge>
+                    </div>
+                  </div>
+                </div>
+              </DialogHeader>
+
+              <div className="space-y-6 px-6 overflow-y-auto flex-1 min-h-0">
+                {/* Game Timing if available */}
+                {selectedSlip.matchups && selectedSlip.matchups.length > 0 && selectedSlip.matchups[0].startTime && (
+                  <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap pb-2">
+                    <div className="flex items-center gap-1">
+                      <Clock className="h-4 w-4" />
+                      <span>First game: {selectedSlip.matchups[0].startTime}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Clock className="h-4 w-4" />
+                      <span>Last game: {selectedSlip.matchups[selectedSlip.matchups.length - 1].startTime}</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Matchups */}
+                {selectedSlip.matchups && selectedSlip.matchups.length > 0 && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-semibold text-lg">Matchups</h3>
+                      <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                        <Lock className="h-4 w-4" />
+                        <span>Bets hidden until purchase</span>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      {selectedSlip.matchups.map((matchup, idx) => (
+                        <div key={idx} className="bg-muted/50 rounded-lg p-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium">{matchup.event}</span>
+                            {matchup.league && (
+                              <Badge variant="outline" className="shrink-0">
+                                {matchup.league}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Stats Grid */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="text-center p-4 bg-muted/30 rounded-lg">
+                    <p className="text-sm text-muted-foreground mb-1">Combined Odds</p>
+                    <p className="text-3xl font-bold text-foreground">{selectedSlip.odds}x</p>
+                  </div>
+                  <div className="text-center p-4 bg-muted/30 rounded-lg">
+                    <p className="text-sm text-muted-foreground mb-1">Price</p>
+                    <p className="text-3xl font-bold">₾{selectedSlip.price}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Fixed Purchase Button */}
+              <div className="shrink-0 border-t bg-card p-6 space-y-2 shadow-lg">
+                <Link href={`/slip/${selectedSlip.id}`}>
+                  <Button className="w-full" size="lg" data-testid="button-purchase-dialog">
+                    Purchase for ₾{selectedSlip.price}
+                    <ArrowRight className="ml-2 h-5 w-5" />
+                  </Button>
+                </Link>
+                <p className="text-xs text-center text-muted-foreground">
+                  Auto-refund if bets lose
+                </p>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* User Profile Dialog */}
       <Dialog open={isProfileDialogOpen} onOpenChange={setIsProfileDialogOpen}>
