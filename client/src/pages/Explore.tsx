@@ -14,6 +14,12 @@ import SportIcon from "@/components/SportIcon";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ScatteredBetIcons from "@/components/ScatteredBetIcons";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 
 const trendingSlips: BetSlip[] = [
   {
@@ -1406,6 +1412,78 @@ export default function Explore() {
                 </div>
               </>
             )}
+          </div>
+        </section>
+
+        {/* FAQ Section */}
+        <section id="faq" className="py-10 md:py-20 bg-background scroll-mt-20">
+          <div className="container mx-auto px-4">
+            <div className="text-center mb-12">
+              <h2 className="text-3xl md:text-4xl font-bold mb-4" data-testid="text-faq-title">
+                Frequently Asked Questions
+              </h2>
+              <p className="text-muted-foreground text-lg max-w-2xl mx-auto" data-testid="text-faq-subtitle">
+                Everything you need to know about Tipster
+              </p>
+            </div>
+            
+            <div className="max-w-3xl mx-auto">
+              <Accordion type="single" collapsible className="w-full">
+                <AccordionItem value="item-1" data-testid="faq-item-1">
+                  <AccordionTrigger className="text-left text-base font-medium hover:no-underline" data-testid="faq-question-1">
+                    What is Tipster?
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground" data-testid="faq-answer-1">
+                    Tipster is a betslip marketplace. Creators build betslips (single or bundled legs) and list them for sale. Buyers purchase a betslip to reveal the picks, then place the bets on their preferred sportsbook.
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem value="item-2" data-testid="faq-item-2">
+                  <AccordionTrigger className="text-left text-base font-medium hover:no-underline" data-testid="faq-question-2">
+                    What if the betslip loses?
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground" data-testid="faq-answer-2">
+                    If a listed betslip is graded loss, we refund the purchase price of that slip to your Tipster wallet automatically. You only pay when tips win.
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem value="item-3" data-testid="faq-item-3">
+                  <AccordionTrigger className="text-left text-base font-medium hover:no-underline" data-testid="faq-question-3">
+                    How do I create a betslip?
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground" data-testid="faq-answer-3">
+                    Go to Create Slip. Use filters (sport/league) and real-time odds to add legs, then publish. You can build singles or bundles (accas/parlays) just like major sportsbooks.
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem value="item-4" data-testid="faq-item-4">
+                  <AccordionTrigger className="text-left text-base font-medium hover:no-underline" data-testid="faq-question-4">
+                    Are there platform fees?
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground" data-testid="faq-answer-4">
+                    Tipster charges no platform fee to buyers or sellers. Tipsters earn 100% of every winning tip sold.
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem value="item-5" data-testid="faq-item-5">
+                  <AccordionTrigger className="text-left text-base font-medium hover:no-underline" data-testid="faq-question-5">
+                    How are creators ranked?
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground" data-testid="faq-answer-5">
+                    The leaderboard highlights win rate, average odds, and total sales over a recent window. Only creators with enough settled slips appear to keep rankings fair and transparent.
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem value="item-6" data-testid="faq-item-6">
+                  <AccordionTrigger className="text-left text-base font-medium hover:no-underline" data-testid="faq-question-6">
+                    Is Tipster a sportsbook?
+                  </AccordionTrigger>
+                  <AccordionContent className="text-muted-foreground" data-testid="faq-answer-6">
+                    No. Tipster does not take or settle wagers. We sell access to picks, which you then place yourself on your preferred sportsbook. You are responsible for using the service where lawful and following age requirements.
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
+            </div>
           </div>
         </section>
       </main>

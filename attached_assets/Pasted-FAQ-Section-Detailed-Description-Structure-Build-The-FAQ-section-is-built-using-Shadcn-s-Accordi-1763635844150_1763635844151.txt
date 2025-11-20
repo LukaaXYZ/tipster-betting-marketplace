@@ -1,0 +1,88 @@
+FAQ Section - Detailed Description
+Structure & Build
+The FAQ section is built using Shadcn's Accordion component with a clean, expandable/collapsible design. Here's how it's structured:
+
+Layout Architecture
+Container: Centered container with responsive padding
+Header Section:
+Main title: "Frequently Asked Questions"
+Subtitle: "Everything you need to know about Tipster"
+Accordion Container: Max-width of 3xl (768px) for optimal readability
+Accordion Type: Single-item expansion (only one FAQ can be open at a time)
+Technical Implementation
+- Component: Shadcn Accordion (Radix UI primitive)
+- Type: "single" - ensures only one item expands at a time
+- Collapsible: true - allows closing the open item
+- Styling: Left-aligned questions, muted text for answers
+- Hover Effect: No underline on accordion triggers
+
+Design Features
+Clean white background (bg-white)
+Responsive vertical padding: py-10 on mobile, py-20 on desktop
+Scroll margin top for smooth navigation when linking to FAQ
+All items have unique data-testid attributes for testing
+Questions & Answers
+1. What is Tipster?
+Answer: "Tipster is a betslip marketplace. Creators build betslips (single or bundled legs) and list them for sale. Buyers purchase a betslip to reveal the picks, then place the bets on their preferred sportsbook."
+
+Purpose: Explains the core business model and platform functionality
+
+2. What if the betslip loses?
+Answer: "If a listed betslip is graded loss, we refund the purchase price of that slip to your Tipster wallet automatically. You only pay when tips win."
+
+Purpose: Highlights the unique "pay-on-win" model that differentiates Tipster
+
+3. How do I create a betslip?
+Answer: "Go to Create Slip. Use filters (sport/league) and real-time odds to add legs, then publish. You can build singles or bundles (accas/parlays) just like major sportsbooks."
+
+Purpose: Provides practical guidance for creators wanting to sell tips
+
+4. Are there platform fees?
+Answer: "Tipster charges no platform fee to buyers or sellers. Tipsters earn 100% of every winning tip sold."
+
+Purpose: Emphasizes creator-friendly economics (no platform fees)
+
+5. How are creators ranked?
+Answer: "The leaderboard highlights win rate, average odds, and total sales over a recent window. Only creators with enough settled slips appear to keep rankings fair and transparent."
+
+Purpose: Explains the trust and transparency mechanism (leaderboard)
+
+6. Is Tipster a sportsbook?
+Answer: "No. Tipster does not take or settle wagers. We sell access to picks, which you then place yourself on your preferred sportsbook. You are responsible for using the service where lawful and following age requirements."
+
+Purpose: Legal clarification and compliance disclaimer
+
+Component Breakdown
+Each FAQ item follows this structure:
+
+<AccordionItem value="item-X" data-testid="faq-item-X">
+  <AccordionTrigger 
+    className="text-left text-base font-medium hover:no-underline" 
+    data-testid="faq-question-X"
+  >
+    [Question Text]
+  </AccordionTrigger>
+  <AccordionContent 
+    className="text-muted-foreground" 
+    data-testid="faq-answer-X"
+  >
+    [Answer Text]
+  </AccordionContent>
+</AccordionItem>
+
+Accessibility & UX Features
+Keyboard Navigation: Full keyboard support via Radix UI
+Screen Reader Friendly: Semantic HTML with ARIA attributes
+Testing Support: Comprehensive data-testid attributes for automated testing
+Visual Hierarchy: Medium-weight questions, muted answers for readability
+Smooth Scrolling: scroll-mt-20 ensures FAQ section isn't hidden under fixed headers when linked to
+Strategic Content Focus
+The FAQ addresses six key user concerns in priority order:
+
+What the platform is (product understanding)
+Risk mitigation (auto-refunds on losses)
+How to participate as a creator
+Economics (zero fees)
+Trust mechanism (leaderboard/rankings)
+Legal positioning (not a sportsbook)
+This FAQ is designed to quickly onboard new users while addressing compliance and trust concerns that are critical in the betting/tips marketplace space.
