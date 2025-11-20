@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import BetSlipCard, { BetSlip } from "@/components/BetSlipCard";
@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { X } from "lucide-react";
 import { Flame, Trophy, TrendingUp, Star, Lock, ArrowRight, ShoppingCart, CheckCircle, TrendingUpIcon, Plus, Minus, User, ChevronDown, ChevronUp, Clock, Calendar, CalendarDays, Infinity } from "lucide-react";
 import { Link } from "wouter";
 import SportIcon from "@/components/SportIcon";
@@ -880,10 +881,66 @@ export default function Explore() {
   const [slipBeforeProfile, setSlipBeforeProfile] = useState<BetSlip | null>(null);
   const [timePeriod, setTimePeriod] = useState<"weekly" | "monthly" | "ytd" | "all">("weekly");
   const [bottomView, setBottomView] = useState<"trending" | "leaderboard">("trending");
+  const scrollPositionRef = useRef<number>(0);
   
+  // Track scroll position continuously
   useEffect(() => {
-    window.scrollTo(0, 0);
+    const handleScroll = () => {
+      const currentScroll = window.scrollY || document.documentElement.scrollTop || window.pageYOffset;
+      scrollPositionRef.current = currentScroll;
+      console.log('[Scroll Tracking] Current position:', currentScroll);
+    };
+    
+    // Start tracking immediately
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    
+    // Capture initial position after a brief delay to ensure DOM is ready
+    setTimeout(() => {
+      handleScroll();
+    }, 100);
+    
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+    };
   }, []);
+  
+  // Function to handle opening a slip from scattered icons
+  const handleOpenSlipFromScattered = (slip: BetSlip, event?: React.MouseEvent) => {
+    // Use the already saved scroll position
+    console.log('[Scattered Icon Click] Using saved scroll position:', scrollPositionRef.current);
+    
+    // Prevent any default scroll behavior
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    
+    setSelectedSlip(slip);
+  };
+  
+  // Prevent scroll jumping when dialog opens/closes
+  useEffect(() => {
+    if (selectedSlip && !isProfileDialogOpen) {
+      // Apply fixed positioning to body to prevent scroll
+      const savedScrollY = scrollPositionRef.current;
+      console.log('[Dialog Open] Using saved scroll position:', savedScrollY);
+      
+      document.body.style.position = 'fixed';
+      document.body.style.top = `-${savedScrollY}px`;
+      document.body.style.width = '100%';
+      
+      return () => {
+        // Restore scroll position when dialog closes
+        console.log('[Dialog Close] Restoring scroll to:', savedScrollY);
+        
+        document.body.style.position = '';
+        document.body.style.top = '';
+        document.body.style.width = '';
+        
+        window.scrollTo(0, savedScrollY);
+      };
+    }
+  }, [selectedSlip, isProfileDialogOpen]);
   
   const getUserBetSlips = (username: string): BetSlip[] => {
     return trendingSlips.filter(slip => slip.creator.username === username);
@@ -953,15 +1010,7 @@ export default function Explore() {
           {/* Scattered Bet Icons */}
           <ScatteredBetIcons 
             slips={trendingSlips} 
-            onIconClick={(slip) => {
-              // Save current scroll position before opening dialog
-              const scrollY = window.scrollY;
-              setSelectedSlip(slip);
-              // Restore scroll position in next tick to prevent jump
-              setTimeout(() => {
-                window.scrollTo(0, scrollY);
-              }, 0);
-            }}
+            onIconClick={handleOpenSlipFromScattered}
           />
         </section>
 
@@ -1584,28 +1633,34 @@ export default function Explore() {
         </DialogContent>
       </Dialog>
       
-      {/* Global Dialog for Scattered Icons */}
+      {/* Global Dialog for Scattered Icons - Custom Implementation */}
       {selectedSlip && !isProfileDialogOpen && (
-        <Dialog 
-          open={!!selectedSlip} 
-          onOpenChange={(open) => {
-            if (!open) {
-              // Save current scroll position before closing
-              const scrollY = window.scrollY;
-              setSelectedSlip(null);
-              // Restore scroll position after closing to prevent jump
-              setTimeout(() => {
-                window.scrollTo(0, scrollY);
-              }, 0);
-            }
-          }}
-        >
-          <DialogContent 
-            className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto"
-            data-testid="dialog-slip-detail"
+        <>
+          {/* Custom Overlay */}
+          <div 
+            className="fixed inset-0 z-50 bg-black/80"
+            onClick={() => setSelectedSlip(null)}
+            data-testid="dialog-overlay"
+          />
+          
+          {/* Custom Dialog Content */}
+          <div 
+            className="fixed left-[50%] top-[50%] z-50 w-full max-w-[600px] translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg rounded-lg max-h-[90vh] overflow-y-auto"
+            data-testid="dialog-slip-detail-global"
+            onClick={(e) => e.stopPropagation()}
           >
-            <DialogHeader className="pb-4">
-              <DialogTitle className="flex items-center justify-between gap-4 flex-wrap">
+            {/* Close button */}
+            <button
+              onClick={() => setSelectedSlip(null)}
+              className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+            >
+              <X className="h-6 w-6" />
+              <span className="sr-only">Close</span>
+            </button>
+            
+            {/* Dialog Header */}
+            <div className="pb-4">
+              <div className="flex items-center justify-between gap-4 flex-wrap">
                 <div className="flex items-center gap-3 min-w-0">
                   <Avatar className="h-12 w-12 flex-shrink-0">
                     <AvatarFallback className="text-lg bg-primary text-primary-foreground">
@@ -1622,8 +1677,8 @@ export default function Explore() {
                     </Badge>
                   </div>
                 </div>
-              </DialogTitle>
-            </DialogHeader>
+              </div>
+            </div>
             
             <div className="space-y-4">
               {/* Time Info */}
@@ -1681,8 +1736,8 @@ export default function Explore() {
               
               <p className="text-xs text-center text-muted-foreground">Auto-refund if bets lose</p>
             </div>
-          </DialogContent>
-        </Dialog>
+          </div>
+        </>
       )}
     </div>
   );

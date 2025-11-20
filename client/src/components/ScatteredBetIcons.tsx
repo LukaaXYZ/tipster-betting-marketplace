@@ -2,7 +2,7 @@ import { BetSlip } from "@/components/BetSlipCard";
 
 interface ScatteredBetIconsProps {
   slips: BetSlip[];
-  onIconClick: (slip: BetSlip) => void;
+  onIconClick: (slip: BetSlip, event?: React.MouseEvent) => void;
 }
 
 // Positions avoiding center text area (30%-70% horizontal where main content is)
@@ -67,7 +67,7 @@ export default function ScatteredBetIcons({ slips, onIconClick }: ScatteredBetIc
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              onIconClick(slip);
+              onIconClick(slip, e);
             }}
             data-testid={`icon-scattered-slip-${slip.id}`}
             className="absolute pointer-events-auto group hover:z-50 z-20"
