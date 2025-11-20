@@ -1115,6 +1115,12 @@ export default function Explore() {
                     </DialogHeader>
 
                     <div className="space-y-6 px-6 overflow-y-auto flex-1 min-h-0">
+                      {/* Combined Odds */}
+                      <div className="text-center p-4 bg-muted/30 rounded-lg">
+                        <p className="text-sm text-muted-foreground mb-1">Combined Odds</p>
+                        <p className="text-3xl font-bold text-foreground">{slip.odds}x</p>
+                      </div>
+
                       {/* Game Timing */}
                       {slip.matchups && slip.matchups.length > 0 && slip.matchups[0].startTime && (
                         <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap pb-2">
@@ -1155,12 +1161,6 @@ export default function Explore() {
                           </div>
                         </div>
                       )}
-
-                      {/* Combined Odds */}
-                      <div className="text-center p-4 bg-muted/30 rounded-lg">
-                        <p className="text-sm text-muted-foreground mb-1">Combined Odds</p>
-                        <p className="text-3xl font-bold text-foreground">{slip.odds}x</p>
-                      </div>
                     </div>
 
                     {/* Fixed Purchase Button - Detached and Static */}
@@ -1619,6 +1619,12 @@ export default function Explore() {
                               </DialogHeader>
 
                               <div className="space-y-6 px-6 overflow-y-auto flex-1 min-h-0">
+                                {/* Combined Odds */}
+                                <div className="text-center p-4 bg-muted/30 rounded-lg">
+                                  <p className="text-sm text-muted-foreground mb-1">Combined Odds</p>
+                                  <p className="text-3xl font-bold text-foreground">{slip.odds}x</p>
+                                </div>
+
                                 {/* Game Timing */}
                                 {slip.matchups && slip.matchups.length > 0 && slip.matchups[0].startTime && (
                                   <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap pb-2">
@@ -1659,18 +1665,6 @@ export default function Explore() {
                                     </div>
                                   </div>
                                 )}
-
-                                {/* Stats Grid */}
-                                <div className="grid grid-cols-2 gap-4">
-                                  <div className="text-center p-4 bg-muted/30 rounded-lg">
-                                    <p className="text-sm text-muted-foreground mb-1">Combined Odds</p>
-                                    <p className="text-3xl font-bold text-foreground">{slip.odds}x</p>
-                                  </div>
-                                  <div className="text-center p-4 bg-muted/30 rounded-lg">
-                                    <p className="text-sm text-muted-foreground mb-1">Price</p>
-                                    <p className="text-3xl font-bold">₾10</p>
-                                  </div>
-                                </div>
                               </div>
 
                               {/* Fixed Purchase Button */}
