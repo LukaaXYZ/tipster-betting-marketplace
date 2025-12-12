@@ -258,7 +258,7 @@ export default function SlipDetail() {
                 <div className="space-y-4">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Price:</span>
-                    <span className="text-2xl font-bold" data-testid="text-price">₾{mockSlipDetails.price}</span>
+                    <span className="text-2xl font-bold" data-testid="text-price">${mockSlipDetails.price}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground">Combined Odds:</span>
@@ -299,7 +299,7 @@ export default function SlipDetail() {
                           <Wallet className="h-5 w-5" />
                           <span>Wallet Balance</span>
                         </div>
-                        <span className="font-semibold">₾{walletBalance.toFixed(2)}</span>
+                        <span className="font-semibold">${walletBalance.toFixed(2)}</span>
                       </Button>
                     )}
                     

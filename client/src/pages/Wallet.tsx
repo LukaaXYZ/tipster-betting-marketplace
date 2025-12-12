@@ -89,7 +89,7 @@ export default function Wallet() {
             const creditedAmount = data.credited ? (data.credited / 100).toFixed(2) : 'your';
             toast({
               title: "Payment Successful",
-              description: `₾${creditedAmount} has been added to your wallet`,
+              description: `$${creditedAmount} has been added to your wallet`,
             });
             
             setTimeout(() => setShowSuccess(false), 3000);
@@ -116,7 +116,7 @@ export default function Wallet() {
     if (!addAmount || amount < 5) {
       toast({
         title: "Invalid Amount",
-        description: "Minimum top-up amount is ₾5",
+        description: "Minimum top-up amount is $5",
         variant: "destructive",
       });
       return;
@@ -185,7 +185,7 @@ export default function Wallet() {
                     </div>
                   ) : (
                     <p className="text-5xl font-bold" data-testid="text-balance">
-                      ₾{balance.toFixed(2)}
+                      ${balance.toFixed(2)}
                     </p>
                   )}
                   <p className="text-sm text-primary-foreground/60">
@@ -211,10 +211,10 @@ export default function Wallet() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="amount">Amount (minimum ₾5)</Label>
+                <Label htmlFor="amount">Amount (minimum $5)</Label>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-semibold">₾</span>
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-semibold">$</span>
                     <Input
                       id="amount"
                       type="number"
@@ -248,7 +248,7 @@ export default function Wallet() {
                   onClick={() => setAddAmount("10")}
                   data-testid="button-preset-10"
                 >
-                  ₾10
+                  $10
                 </Button>
                 <Button
                   variant="outline"
@@ -256,7 +256,7 @@ export default function Wallet() {
                   onClick={() => setAddAmount("25")}
                   data-testid="button-preset-25"
                 >
-                  ₾25
+                  $25
                 </Button>
                 <Button
                   variant="outline"
@@ -264,7 +264,7 @@ export default function Wallet() {
                   onClick={() => setAddAmount("50")}
                   data-testid="button-preset-50"
                 >
-                  ₾50
+                  $50
                 </Button>
                 <Button
                   variant="outline"
@@ -272,7 +272,7 @@ export default function Wallet() {
                   onClick={() => setAddAmount("100")}
                   data-testid="button-preset-100"
                 >
-                  ₾100
+                  $100
                 </Button>
               </div>
 
@@ -339,7 +339,7 @@ export default function Wallet() {
                             ? "text-green-600"
                             : "text-red-600"
                         }`}>
-                          {transaction.type === "topup" ? "+" : "-"}₾{(transaction.amount / 100).toFixed(2)}
+                          {transaction.type === "topup" ? "+" : "-"}${(transaction.amount / 100).toFixed(2)}
                         </p>
                       </div>
                     </div>
@@ -365,7 +365,7 @@ export default function Wallet() {
               <Label htmlFor="withdraw-amount">Amount to Withdraw</Label>
               <div className="flex gap-2">
                 <div className="relative flex-1">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-semibold">₾</span>
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-semibold">$</span>
                   <Input
                     id="withdraw-amount"
                     type="number"
@@ -385,7 +385,7 @@ export default function Wallet() {
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                Available balance: ₾{balance.toFixed(2)}
+                Available balance: ${balance.toFixed(2)}
               </p>
             </div>
 

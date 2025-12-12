@@ -274,7 +274,7 @@ export default function Profile() {
           />
           <StatCard
             title="Total Earnings"
-            value={hasCreatedSlips ? "₾1,234" : "₾0"}
+            value={hasCreatedSlips ? "$1,234" : "$0"}
             icon={DollarSign}
             description="This month"
             trend={hasCreatedSlips ? { value: 12, positive: true } : undefined}
@@ -325,7 +325,7 @@ export default function Profile() {
                           <div className="flex gap-6 text-sm">
                             <div>
                               <span className="text-muted-foreground">Paid: </span>
-                              <span className="font-semibold">₾10</span>
+                              <span className="font-semibold">$10</span>
                             </div>
                           </div>
                         </div>
@@ -425,7 +425,7 @@ export default function Profile() {
                             </div>
                             <div className="text-center p-4 bg-muted/30 rounded-lg">
                               <p className="text-sm text-muted-foreground mb-1">Paid</p>
-                              <p className="text-3xl font-bold">₾10</p>
+                              <p className="text-3xl font-bold">$10</p>
                             </div>
                           </div>
 
@@ -540,7 +540,7 @@ export default function Profile() {
                         <div className="flex gap-6 text-sm">
                           <div>
                             <span className="text-muted-foreground">Price: </span>
-                            <span className="font-semibold">₾10</span>
+                            <span className="font-semibold">$10</span>
                           </div>
                           <div>
                             <span className="text-muted-foreground">Sold: </span>
@@ -548,7 +548,7 @@ export default function Profile() {
                           </div>
                           <div>
                             <span className="text-muted-foreground">Earned: </span>
-                            <span className="font-semibold text-green-600">₾{slip.price * slip.sold}</span>
+                            <span className="font-semibold text-green-600">${slip.price * slip.sold}</span>
                           </div>
                         </div>
                       </div>
@@ -623,7 +623,7 @@ export default function Profile() {
                       <Card>
                         <CardContent className="p-4 text-center">
                           <p className="text-sm text-muted-foreground mb-1">Total Sales</p>
-                          <p className="text-2xl font-bold text-green-600">₾{selectedTipster.profit.toLocaleString()}</p>
+                          <p className="text-2xl font-bold text-green-600">${selectedTipster.profit.toLocaleString()}</p>
                         </CardContent>
                       </Card>
                     </div>

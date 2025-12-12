@@ -868,7 +868,7 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
             data-testid={`button-buy-${slip.id}`}
           >
             <ShoppingCart className="h-4 w-4" />
-            Buy ₾10
+            Buy $10
           </div>
         </div>
       </CardContent>
@@ -1001,7 +1001,7 @@ export default function Explore() {
                 <p className="text-sm text-muted-foreground">Successful Slips</p>
               </div>
               <div>
-                <p className="text-3xl font-bold text-foreground">₾250K+</p>
+                <p className="text-3xl font-bold text-foreground">$250K+</p>
                 <p className="text-sm text-muted-foreground">Total Payouts</p>
               </div>
               <div>
@@ -1165,7 +1165,7 @@ export default function Explore() {
                     <div className="shrink-0 border-t bg-card p-6 space-y-2 shadow-lg">
                       <Link href={`/slip/${slip.id}`}>
                         <Button className="w-full" size="lg" data-testid="button-purchase-dialog">
-                          Purchase for ₾10
+                          Purchase for $10
                           <ArrowRight className="ml-2 h-5 w-5" />
                         </Button>
                       </Link>
@@ -1382,7 +1382,7 @@ export default function Explore() {
                   {/* Total Sales */}
                   <div className="text-right w-28">
                     <p className="text-xs text-muted-foreground mb-1">Total Sales</p>
-                    <p className="font-bold text-green-600">₾{tipster.profit.toLocaleString()}</p>
+                    <p className="font-bold text-green-600">${tipster.profit.toLocaleString()}</p>
                   </div>
                 </div>
               ))}
@@ -1547,7 +1547,7 @@ export default function Explore() {
                       <Card>
                         <CardContent className="p-3 sm:p-4 text-center">
                           <p className="text-xs sm:text-sm text-muted-foreground mb-1">Total Sales</p>
-                          <p className="text-lg sm:text-2xl font-bold text-green-600">₾{selectedTipster.profit.toLocaleString()}</p>
+                          <p className="text-lg sm:text-2xl font-bold text-green-600">${selectedTipster.profit.toLocaleString()}</p>
                         </CardContent>
                       </Card>
                     </div>
@@ -1669,7 +1669,7 @@ export default function Explore() {
                               <div className="shrink-0 border-t bg-card p-6 space-y-2 shadow-lg">
                                 <Link href={`/slip/${slip.id}`}>
                                   <Button className="w-full" size="lg" data-testid="button-purchase-dialog">
-                                    Purchase for ₾10
+                                    Purchase for $10
                                     <ArrowRight className="ml-2 h-5 w-5" />
                                   </Button>
                                 </Link>
@@ -1787,14 +1787,14 @@ export default function Explore() {
                 </div>
                 <div className="text-right">
                   <p className="text-sm text-muted-foreground">Price</p>
-                  <p className="text-2xl font-bold">₾{selectedSlip.price}</p>
+                  <p className="text-2xl font-bold">${selectedSlip.price}</p>
                 </div>
               </div>
               
               <Link href={`/slip/${selectedSlip.id}`} onClick={() => setSelectedSlip(null)}>
                 <Button className="w-full" size="lg">
                   <ShoppingCart className="mr-2 h-4 w-4" />
-                  Purchase for ₾{selectedSlip.price}
+                  Purchase for ${selectedSlip.price}
                 </Button>
               </Link>
               

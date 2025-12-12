@@ -544,7 +544,7 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
               data-testid={`button-buy-${slip.id}`}
             >
               <ShoppingCart className="mr-2 h-4 w-4" />
-              Buy ₾{slip.price}
+              Buy ${slip.price}
             </Button>
           </Link>
         </div>
@@ -653,7 +653,7 @@ export default function Landing() {
               <p className="text-sm text-muted-foreground">Successful Slips</p>
             </div>
             <div>
-              <p className="text-3xl font-bold text-foreground">₾250K+</p>
+              <p className="text-3xl font-bold text-foreground">$250K+</p>
               <p className="text-sm text-muted-foreground">Total Payouts</p>
             </div>
             <div>
@@ -866,7 +866,7 @@ export default function Landing() {
               <div className="shrink-0 border-t bg-card p-6 space-y-2 shadow-lg">
                 <Link href={`/slip/${selectedSlip.id}`}>
                   <Button className="w-full" size="lg" data-testid="button-purchase-dialog">
-                    Purchase for ₾{selectedSlip.price}
+                    Purchase for ${selectedSlip.price}
                     <ArrowRight className="ml-2 h-5 w-5" />
                   </Button>
                 </Link>
@@ -933,7 +933,7 @@ export default function Landing() {
                       <Card>
                         <CardContent className="p-4 text-center">
                           <p className="text-sm text-muted-foreground mb-1">Total Sales</p>
-                          <p className="text-2xl font-bold text-green-600">₾{selectedTipster.profit.toLocaleString()}</p>
+                          <p className="text-2xl font-bold text-green-600">${selectedTipster.profit.toLocaleString()}</p>
                         </CardContent>
                       </Card>
                     </div>

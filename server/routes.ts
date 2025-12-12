@@ -284,7 +284,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { visitorId, amount } = req.body;
       
       if (!visitorId || !amount || amount < 5) {
-        return res.status(400).json({ error: "Invalid request. Minimum top-up is ₾5." });
+        return res.status(400).json({ error: "Invalid request. Minimum top-up is $5." });
       }
 
       const wallet = await storage.getOrCreateWallet(visitorId);
@@ -296,10 +296,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         payment_method_types: ['card'],
         line_items: [{
           price_data: {
-            currency: 'gel',
+            currency: 'usd',
             product_data: {
               name: 'Wallet Top-up',
-              description: `Add ₾${amount} to your Tipster wallet`,
+              description: `Add $${amount} to your Tipster wallet`,
             },
             unit_amount: amount * 100,
           },
@@ -319,7 +319,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         walletId: wallet.id,
         type: 'topup',
         amount: amount * 100,
-        description: `Wallet top-up: ₾${amount}`,
+        description: `Wallet top-up: $${amount}`,
         stripeSessionId: session.id,
         status: 'pending',
       });

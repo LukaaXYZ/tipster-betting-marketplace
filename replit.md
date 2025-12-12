@@ -132,7 +132,7 @@ When ready to launch the full platform:
 - Stripe payment_status checked before crediting wallet
 - Double-credit prevention via transaction status check
 
-**Currency**: Georgian Lari (GEL) - stored in cents internally
+**Currency**: US Dollars (USD) - stored in cents internally
 
 ### External Dependencies
 
