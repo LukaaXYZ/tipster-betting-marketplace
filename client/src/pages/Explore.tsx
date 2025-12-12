@@ -862,16 +862,14 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
             </p>
           </div>
 
-          {/* Purchase Button */}
-          <Link href={`/slip/${slip.id}`} onClick={(e) => e.stopPropagation()}>
-            <Button 
-              className="w-full" 
-              data-testid={`button-buy-${slip.id}`}
-            >
-              <ShoppingCart className="mr-2 h-4 w-4" />
-              Buy ₾10
-            </Button>
-          </Link>
+          {/* Purchase Button - styled as button but using div to avoid nesting issues */}
+          <div 
+            className="w-full inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 h-9 px-4 py-2 hover-elevate active-elevate-2"
+            data-testid={`button-buy-${slip.id}`}
+          >
+            <ShoppingCart className="h-4 w-4" />
+            Buy ₾10
+          </div>
         </div>
       </CardContent>
     </Card>
