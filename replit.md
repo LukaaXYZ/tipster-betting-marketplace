@@ -65,8 +65,11 @@ Preferred communication style: Simple, everyday language.
 - **Validation**: Drizzle-Zod integration for runtime schema validation
 
 **Current Schema**:
-- `users` table: id (UUID), username (unique), password
-- Additional tables needed: bet_slips, transactions, leaderboard_stats, purchases
+- `users` table: id (UUID), username (unique), password, stripeCustomerId
+- `wallets` table: id (UUID), visitorId (unique), balance (cents), createdAt, updatedAt
+- `transactions` table: id (UUID), walletId, type, amount (cents), description, stripeSessionId, status, createdAt
+- `waitlist` table: id (UUID), email (unique), joinedAt
+- Additional tables needed: bet_slips, leaderboard_stats, purchases
 
 **Design Rationale**: Shared schema between client and server enables type-safe API contracts and reduces duplication. PostgreSQL chosen for ACID compliance needed in financial transactions.
 
@@ -98,6 +101,38 @@ When ready to launch the full platform:
 2. Uncomment all page imports in `client/src/App.tsx`
 3. Delete or comment out the waitlist-only routes
 4. Optionally keep the waitlist data for early access or promotional offers
+
+## Payment Integration (Stripe)
+
+**Status**: Stripe payment integration is active for wallet top-ups.
+
+**Implementation**:
+- **Stripe Client**: `server/stripeClient.ts` - Handles Stripe API credentials via Replit connector
+- **Webhook Handler**: `server/webhookHandlers.ts` - Processes Stripe webhooks via stripe-replit-sync
+- **Storage**: `server/storage.ts` - Wallet and transaction CRUD operations
+
+**API Endpoints**:
+- `GET /api/wallet/:visitorId` - Get wallet balance (auto-creates wallet if not exists)
+- `GET /api/wallet/:visitorId/transactions` - Get transaction history
+- `POST /api/wallet/topup` - Create Stripe checkout session for wallet top-up
+- `POST /api/wallet/verify-session` - Verify payment and credit wallet after Stripe redirect
+- `GET /api/stripe/publishable-key` - Get Stripe publishable key for frontend
+
+**Flow**:
+1. User enters amount and clicks "Add Funds"
+2. Backend creates Stripe checkout session and pending transaction
+3. User redirects to Stripe hosted checkout
+4. After payment, user returns to /wallet?success=true&session_id=...
+5. Frontend calls verify-session to confirm payment and credit wallet
+6. Transaction status updated to 'completed'
+
+**Security**:
+- Visitor ID stored in localStorage for anonymous users
+- Session verification validates visitorId matches transaction owner
+- Stripe payment_status checked before crediting wallet
+- Double-credit prevention via transaction status check
+
+**Currency**: Georgian Lari (GEL) - stored in cents internally
 
 ### External Dependencies
 

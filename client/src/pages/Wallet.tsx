@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -7,53 +9,120 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Wallet as WalletIcon, Plus, ArrowUpRight, ArrowDownLeft, CreditCard } from "lucide-react";
-import { SiApplepay, SiPaypal } from "react-icons/si";
+import { Wallet as WalletIcon, Plus, ArrowUpRight, ArrowDownLeft, CreditCard, Loader2, CheckCircle2 } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
-const transactions = [
-  { id: "1", type: "credit", amount: 50, description: "Funds added", date: "2025-01-20" },
-  { id: "2", type: "debit", amount: 10, description: "Purchased slip: Lakers Parlay", date: "2025-01-19" },
-  { id: "3", type: "credit", amount: 52, description: "Winning slip payout", date: "2025-01-18" },
-  { id: "4", type: "debit", amount: 15, description: "Purchased slip: Soccer Treble", date: "2025-01-17" },
-  { id: "5", type: "credit", amount: 100, description: "Funds added", date: "2025-01-15" },
-  { id: "6", type: "credit", amount: 120, description: "Slip sales earnings", date: "2025-01-14" },
-];
+function getVisitorId(): string {
+  let visitorId = localStorage.getItem('tipster_visitor_id');
+  if (!visitorId) {
+    visitorId = 'visitor_' + Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
+    localStorage.setItem('tipster_visitor_id', visitorId);
+  }
+  return visitorId;
+}
 
 export default function Wallet() {
   const { toast } = useToast();
-  const [balance] = useState(245.50);
+  const [, setLocation] = useLocation();
   const [addAmount, setAddAmount] = useState("");
   const [withdrawAmount, setWithdrawAmount] = useState("");
-  const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
   const [isWithdrawDialogOpen, setIsWithdrawDialogOpen] = useState(false);
-  const [showCardForm, setShowCardForm] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
+  
+  const visitorId = getVisitorId();
+
+  const { data: walletData, isLoading: walletLoading, refetch: refetchWallet } = useQuery<{ balance: number; walletId: string }>({
+    queryKey: ['/api/wallet', visitorId],
+  });
+
+  const { data: transactionsData, isLoading: transactionsLoading } = useQuery<{ transactions: Array<{
+    id: string;
+    type: string;
+    amount: number;
+    description: string | null;
+    status: string;
+    createdAt: string;
+  }> }>({
+    queryKey: ['/api/wallet', visitorId, 'transactions'],
+  });
+
+  const topUpMutation = useMutation({
+    mutationFn: async (amount: number) => {
+      const response = await apiRequest('POST', '/api/wallet/topup', { visitorId, amount });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      if (data.url) {
+        window.location.href = data.url;
+      }
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to initiate payment",
+        variant: "destructive",
+      });
+    },
+  });
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    
+    const urlParams = new URLSearchParams(window.location.search);
+    const success = urlParams.get('success');
+    const sessionId = urlParams.get('session_id');
+    const canceled = urlParams.get('canceled');
+
+    if (success === 'true' && sessionId) {
+      setIsProcessing(true);
+      
+      apiRequest('POST', '/api/wallet/verify-session', { sessionId, visitorId })
+        .then(response => response.json())
+        .then(data => {
+          setIsProcessing(false);
+          if (data.success) {
+            setShowSuccess(true);
+            refetchWallet();
+            queryClient.invalidateQueries({ queryKey: ['/api/wallet', visitorId, 'transactions'] });
+            
+            const creditedAmount = data.credited ? (data.credited / 100).toFixed(2) : 'your';
+            toast({
+              title: "Payment Successful",
+              description: `₾${creditedAmount} has been added to your wallet`,
+            });
+            
+            setTimeout(() => setShowSuccess(false), 3000);
+          }
+        })
+        .catch(err => {
+          setIsProcessing(false);
+          console.error('Verify session error:', err);
+        });
+
+      window.history.replaceState({}, '', '/wallet');
+    } else if (canceled === 'true') {
+      toast({
+        title: "Payment Canceled",
+        description: "Your payment was canceled. No charges were made.",
+        variant: "destructive",
+      });
+      window.history.replaceState({}, '', '/wallet');
+    }
   }, []);
 
   const handleAddFunds = () => {
-    if (!addAmount || parseFloat(addAmount) <= 0) {
+    const amount = parseFloat(addAmount);
+    if (!addAmount || amount < 5) {
       toast({
         title: "Invalid Amount",
-        description: "Please enter a valid amount to add",
+        description: "Minimum top-up amount is ₾5",
         variant: "destructive",
       });
       return;
     }
     
-    // Open payment methods dialog
-    setIsPaymentDialogOpen(true);
-  };
-
-  const handlePaymentComplete = () => {
-    toast({
-      title: "Funds Added",
-      description: `₾${addAmount} has been added to your wallet`,
-    });
-    setIsPaymentDialogOpen(false);
-    setAddAmount("");
-    console.log("Added funds:", addAmount);
+    topUpMutation.mutate(amount);
   };
 
   const handleWithdraw = () => {
@@ -62,12 +131,22 @@ export default function Wallet() {
 
   const handleWithdrawComplete = (method: string) => {
     toast({
-      title: "Withdrawal Initiated",
-      description: `₾${withdrawAmount} withdrawal to ${method} has been submitted`,
+      title: "Coming Soon",
+      description: "Withdrawals will be available once the platform launches",
     });
     setIsWithdrawDialogOpen(false);
     setWithdrawAmount("");
-    console.log("Withdraw requested:", withdrawAmount, method);
+  };
+
+  const balance = walletData?.balance ? walletData.balance / 100 : 0;
+  const transactions = transactionsData?.transactions || [];
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
   };
 
   return (
@@ -81,14 +160,34 @@ export default function Wallet() {
             <h1 className="text-3xl font-bold">Wallet</h1>
           </div>
 
+          {showSuccess && (
+            <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4 flex items-center gap-3">
+              <CheckCircle2 className="h-6 w-6 text-green-600" />
+              <p className="text-green-600 font-medium">Payment successful! Your wallet has been credited.</p>
+            </div>
+          )}
+
+          {isProcessing && (
+            <div className="bg-primary/10 border border-primary/30 rounded-lg p-4 flex items-center gap-3">
+              <Loader2 className="h-6 w-6 text-primary animate-spin" />
+              <p className="text-primary font-medium">Processing your payment...</p>
+            </div>
+          )}
+
           <Card className="bg-gradient-to-br from-primary to-primary/80 text-primary-foreground">
             <CardContent className="p-8">
-              <div className="flex items-end justify-between">
+              <div className="flex items-end justify-between flex-wrap gap-4">
                 <div className="space-y-2">
                   <p className="text-primary-foreground/80">Available Balance</p>
-                  <p className="text-5xl font-bold" data-testid="text-balance">
-                    ₾{balance.toFixed(2)}
-                  </p>
+                  {walletLoading ? (
+                    <div className="flex items-center gap-2">
+                      <Loader2 className="h-8 w-8 animate-spin" />
+                    </div>
+                  ) : (
+                    <p className="text-5xl font-bold" data-testid="text-balance">
+                      ₾{balance.toFixed(2)}
+                    </p>
+                  )}
                   <p className="text-sm text-primary-foreground/60">
                     Funds available for purchases and withdrawals
                   </p>
@@ -112,7 +211,7 @@ export default function Wallet() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="amount">Amount</Label>
+                <Label htmlFor="amount">Amount (minimum ₾5)</Label>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-semibold">₾</span>
@@ -124,16 +223,33 @@ export default function Wallet() {
                       value={addAmount}
                       onChange={(e) => setAddAmount(e.target.value)}
                       data-testid="input-amount"
+                      min="5"
                     />
                   </div>
-                  <Button onClick={handleAddFunds} data-testid="button-add-funds">
-                    <Plus className="mr-2 h-4 w-4" />
+                  <Button 
+                    onClick={handleAddFunds} 
+                    disabled={topUpMutation.isPending}
+                    data-testid="button-add-funds"
+                  >
+                    {topUpMutation.isPending ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Plus className="mr-2 h-4 w-4" />
+                    )}
                     Add Funds
                   </Button>
                 </div>
               </div>
               
-              <div className="flex gap-2">
+              <div className="flex gap-2 flex-wrap">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAddAmount("10")}
+                  data-testid="button-preset-10"
+                >
+                  ₾10
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"
@@ -158,14 +274,13 @@ export default function Wallet() {
                 >
                   ₾100
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setAddAmount("200")}
-                  data-testid="button-preset-200"
-                >
-                  ₾200
-                </Button>
+              </div>
+
+              <div className="flex items-center gap-2 pt-2">
+                <CreditCard className="h-4 w-4 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">
+                  Secure payment powered by Stripe
+                </p>
               </div>
             </CardContent>
           </Card>
@@ -175,154 +290,68 @@ export default function Wallet() {
               <h2 className="text-xl font-semibold">Transaction History</h2>
             </CardHeader>
             <CardContent>
-              <div className="space-y-3">
-                {transactions.map((transaction) => (
-                  <div
-                    key={transaction.id}
-                    className="flex items-center justify-between p-4 border rounded-md hover-elevate"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className={`rounded-full p-2 ${
-                        transaction.type === "credit"
-                          ? "bg-green-500/10"
-                          : "bg-red-500/10"
-                      }`}>
-                        {transaction.type === "credit" ? (
-                          <ArrowDownLeft className="h-4 w-4 text-green-600" />
-                        ) : (
-                          <ArrowUpRight className="h-4 w-4 text-red-600" />
-                        )}
+              {transactionsLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                </div>
+              ) : transactions.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <WalletIcon className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                  <p>No transactions yet</p>
+                  <p className="text-sm">Add funds to get started</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {transactions.map((transaction) => (
+                    <div
+                      key={transaction.id}
+                      className="flex items-center justify-between p-4 border rounded-md hover-elevate"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={`rounded-full p-2 ${
+                          transaction.type === "topup"
+                            ? "bg-green-500/10"
+                            : "bg-red-500/10"
+                        }`}>
+                          {transaction.type === "topup" ? (
+                            <ArrowDownLeft className="h-4 w-4 text-green-600" />
+                          ) : (
+                            <ArrowUpRight className="h-4 w-4 text-red-600" />
+                          )}
+                        </div>
+                        <div>
+                          <p className="font-medium" data-testid={`text-transaction-${transaction.id}`}>
+                            {transaction.description || transaction.type}
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm text-muted-foreground">{formatDate(transaction.createdAt)}</p>
+                            {transaction.status === 'pending' && (
+                              <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-600">
+                                Pending
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                      <div>
-                        <p className="font-medium" data-testid={`text-transaction-${transaction.id}`}>
-                          {transaction.description}
+                      <div className="text-right">
+                        <p className={`text-lg font-bold ${
+                          transaction.type === "topup"
+                            ? "text-green-600"
+                            : "text-red-600"
+                        }`}>
+                          {transaction.type === "topup" ? "+" : "-"}₾{(transaction.amount / 100).toFixed(2)}
                         </p>
-                        <p className="text-sm text-muted-foreground">{transaction.date}</p>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <p className={`text-lg font-bold ${
-                        transaction.type === "credit"
-                          ? "text-green-600"
-                          : "text-red-600"
-                      }`}>
-                        {transaction.type === "credit" ? "+" : "-"}₾{transaction.amount}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
       </main>
       
       <Footer />
-
-      {/* Payment Methods Dialog */}
-      <Dialog open={isPaymentDialogOpen} onOpenChange={(open) => {
-        setIsPaymentDialogOpen(open);
-        if (!open) setShowCardForm(false); // Reset card form when dialog closes
-      }}>
-        <DialogContent className="max-w-md" data-testid="dialog-payment-methods">
-          <DialogHeader>
-            <DialogTitle>Add ₾{addAmount}</DialogTitle>
-          </DialogHeader>
-          
-          <div className="space-y-4 pt-4">
-            <p className="text-sm font-medium text-muted-foreground">Select Payment Method</p>
-            
-            {/* Apple Pay */}
-            <Button 
-              className="w-full justify-start bg-black hover:bg-black/90 text-white" 
-              size="lg"
-              onClick={handlePaymentComplete}
-              data-testid="button-pay-apple"
-            >
-              <SiApplepay className="h-6 w-6 mr-2" />
-              <span>Pay with Apple Pay</span>
-            </Button>
-            
-            {/* PayPal */}
-            <Button 
-              className="w-full justify-start bg-[#0070ba] hover:bg-[#005ea6] text-white" 
-              size="lg"
-              onClick={handlePaymentComplete}
-              data-testid="button-pay-paypal"
-            >
-              <SiPaypal className="h-5 w-5 mr-2" />
-              <span>Pay with PayPal</span>
-            </Button>
-            
-            {/* Credit/Debit Card */}
-            <div className="space-y-3">
-              <Button 
-                className="w-full justify-start" 
-                size="lg"
-                variant={showCardForm ? "secondary" : "default"}
-                onClick={() => setShowCardForm(!showCardForm)}
-                data-testid="button-pay-card"
-              >
-                <CreditCard className="h-5 w-5 mr-2" />
-                <span>Pay with Card</span>
-              </Button>
-              
-              {showCardForm && (
-                <div className="space-y-3 p-4 border rounded-lg bg-muted/30">
-                  <div className="space-y-2">
-                    <Label htmlFor="card-number">Card Number</Label>
-                    <Input
-                      id="card-number"
-                      placeholder="1234 5678 9012 3456"
-                      maxLength={19}
-                      data-testid="input-card-number"
-                    />
-                  </div>
-                  
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-2">
-                      <Label htmlFor="expiry">Expiry Date</Label>
-                      <Input
-                        id="expiry"
-                        placeholder="MM/YY"
-                        maxLength={5}
-                        data-testid="input-expiry"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="cvv">CVV</Label>
-                      <Input
-                        id="cvv"
-                        placeholder="123"
-                        maxLength={4}
-                        data-testid="input-cvv"
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="card-name">Name on Card</Label>
-                    <Input
-                      id="card-name"
-                      placeholder="John Doe"
-                      data-testid="input-card-name"
-                    />
-                  </div>
-                  
-                  <Button 
-                    className="w-full" 
-                    size="lg"
-                    onClick={handlePaymentComplete}
-                    data-testid="button-submit-card"
-                  >
-                    Complete Payment
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {/* Withdrawal Dialog */}
       <Dialog open={isWithdrawDialogOpen} onOpenChange={setIsWithdrawDialogOpen}>
@@ -363,7 +392,6 @@ export default function Wallet() {
             <div className="space-y-3">
               <p className="text-sm font-medium text-muted-foreground">Select Withdrawal Method</p>
               
-              {/* Bank Transfer */}
               <Button 
                 className="w-full justify-start" 
                 size="lg"
@@ -375,19 +403,11 @@ export default function Wallet() {
                 <CreditCard className="h-5 w-5 mr-2" />
                 <span>Bank Transfer</span>
               </Button>
-              
-              {/* PayPal */}
-              <Button 
-                className="w-full justify-start bg-[#0070ba] hover:bg-[#005ea6] text-white" 
-                size="lg"
-                onClick={() => handleWithdrawComplete("PayPal")}
-                disabled={!withdrawAmount || parseFloat(withdrawAmount) <= 0}
-                data-testid="button-withdraw-paypal"
-              >
-                <SiPaypal className="h-5 w-5 mr-2" />
-                <span>PayPal</span>
-              </Button>
             </div>
+            
+            <p className="text-xs text-muted-foreground text-center">
+              Withdrawals will be processed within 1-3 business days
+            </p>
           </div>
         </DialogContent>
       </Dialog>

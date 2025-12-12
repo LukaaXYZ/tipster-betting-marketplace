@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertWaitlistSchema } from "@shared/schema";
 import { Resend } from "resend";
+import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 
 // Resend connector authentication (uses Replit's managed credentials)
 interface ResendCredentials {
@@ -241,6 +242,159 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(500).json({ 
         error: "Failed to export waitlist" 
       });
+    }
+  });
+
+  // Get wallet balance
+  app.get("/api/wallet/:visitorId", async (req, res) => {
+    try {
+      const { visitorId } = req.params;
+      const wallet = await storage.getOrCreateWallet(visitorId);
+      return res.json({ 
+        balance: wallet.balance,
+        walletId: wallet.id
+      });
+    } catch (error) {
+      console.error("Get wallet error:", error);
+      return res.status(500).json({ error: "Failed to get wallet" });
+    }
+  });
+
+  // Get transaction history
+  app.get("/api/wallet/:visitorId/transactions", async (req, res) => {
+    try {
+      const { visitorId } = req.params;
+      const wallet = await storage.getWalletByVisitorId(visitorId);
+      
+      if (!wallet) {
+        return res.json({ transactions: [] });
+      }
+      
+      const transactions = await storage.getTransactionsByWalletId(wallet.id);
+      return res.json({ transactions });
+    } catch (error) {
+      console.error("Get transactions error:", error);
+      return res.status(500).json({ error: "Failed to get transactions" });
+    }
+  });
+
+  // Create checkout session for wallet top-up
+  app.post("/api/wallet/topup", async (req, res) => {
+    try {
+      const { visitorId, amount } = req.body;
+      
+      if (!visitorId || !amount || amount < 5) {
+        return res.status(400).json({ error: "Invalid request. Minimum top-up is ₾5." });
+      }
+
+      const wallet = await storage.getOrCreateWallet(visitorId);
+      const stripe = await getUncachableStripeClient();
+      
+      const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
+      
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ['card'],
+        line_items: [{
+          price_data: {
+            currency: 'gel',
+            product_data: {
+              name: 'Wallet Top-up',
+              description: `Add ₾${amount} to your Tipster wallet`,
+            },
+            unit_amount: amount * 100,
+          },
+          quantity: 1,
+        }],
+        mode: 'payment',
+        success_url: `${baseUrl}/wallet?success=true&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${baseUrl}/wallet?canceled=true`,
+        metadata: {
+          walletId: wallet.id,
+          visitorId,
+          amount: amount.toString(),
+        },
+      });
+
+      await storage.createTransaction({
+        walletId: wallet.id,
+        type: 'topup',
+        amount: amount * 100,
+        description: `Wallet top-up: ₾${amount}`,
+        stripeSessionId: session.id,
+        status: 'pending',
+      });
+
+      return res.json({ url: session.url });
+    } catch (error) {
+      console.error("Checkout error:", error);
+      return res.status(500).json({ error: "Failed to create checkout session" });
+    }
+  });
+
+  // Verify checkout session and credit wallet
+  app.post("/api/wallet/verify-session", async (req, res) => {
+    try {
+      const { sessionId, visitorId } = req.body;
+      
+      if (!sessionId || !visitorId) {
+        return res.status(400).json({ error: "Missing session ID or visitor ID" });
+      }
+
+      const transaction = await storage.getTransactionByStripeSessionId(sessionId);
+      
+      if (!transaction) {
+        return res.status(404).json({ error: "Transaction not found" });
+      }
+
+      const transactionWallet = await storage.getWalletById(transaction.walletId);
+      if (!transactionWallet || transactionWallet.visitorId !== visitorId) {
+        return res.status(403).json({ error: "Unauthorized" });
+      }
+
+      if (transaction.status === 'completed') {
+        return res.json({ 
+          success: true, 
+          alreadyProcessed: true,
+          balance: transactionWallet.balance
+        });
+      }
+
+      const stripe = await getUncachableStripeClient();
+      const session = await stripe.checkout.sessions.retrieve(sessionId);
+      
+      if (session.payment_status !== 'paid') {
+        return res.json({ 
+          success: false, 
+          status: 'pending',
+          balance: transactionWallet.balance
+        });
+      }
+
+      const amountInCents = transaction.amount;
+      const newBalance = transactionWallet.balance + amountInCents;
+      
+      await storage.updateWalletBalance(transactionWallet.id, newBalance);
+      await storage.updateTransactionStatus(transaction.id, 'completed');
+
+      return res.json({ 
+        success: true, 
+        balance: newBalance,
+        credited: amountInCents
+      });
+    } catch (error) {
+      console.error("Verify session error:", error);
+      return res.status(500).json({ error: "Failed to verify session" });
+    }
+  });
+
+  // Get Stripe publishable key for frontend
+  app.get("/api/stripe/publishable-key", async (req, res) => {
+    try {
+      const publishableKey = await getStripePublishableKey();
+      return res.json({ publishableKey });
+    } catch (error) {
+      console.error("Get publishable key error:", error);
+      return res.status(500).json({ error: "Failed to get Stripe key" });
     }
   });
 
