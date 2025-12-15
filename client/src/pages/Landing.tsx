@@ -480,18 +480,20 @@ const mockBetSlips: BetSlip[] = [
 ];
 
 function CompactSlipCard({ slip }: { slip: BetSlip }) {
-  const getSportLabel = (sports: string[]) => {
+  const getSportPills = (sports: string[]) => {
     const capitalize = (str: string) => str.charAt(0).toUpperCase() + str.slice(1);
-    if (sports.length === 1) {
-      return capitalize(sports[0]);
-    }
     const counts: { [key: string]: number } = {};
     sports.forEach(sport => {
       counts[sport] = (counts[sport] || 0) + 1;
     });
-    return Object.entries(counts)
-      .map(([sport, count]) => count > 1 ? `${capitalize(sport)} (${count})` : capitalize(sport))
-      .join(", ");
+    return Object.entries(counts).map(([sport, count], idx) => (
+      <span 
+        key={idx}
+        className="inline-block px-3 py-1 text-xs font-medium bg-muted/80 text-muted-foreground rounded-full"
+      >
+        {count > 1 ? `${capitalize(sport)} (${count})` : capitalize(sport)}
+      </span>
+    ));
   };
 
   return (
@@ -519,9 +521,9 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
           <h3 className="text-lg font-semibold">
             {slip.legsCount} Leg{slip.legsCount !== 1 ? 's' : ''}
           </h3>
-          <p className="text-sm text-muted-foreground line-clamp-2">
-            {getSportLabel(slip.sports)}
-          </p>
+          <div className="flex flex-wrap gap-1 justify-center">
+            {getSportPills(slip.sports)}
+          </div>
           <p className="text-xs italic text-muted-foreground pt-1">
             Purchase to reveal selections
           </p>
