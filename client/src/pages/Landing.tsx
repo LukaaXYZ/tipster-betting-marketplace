@@ -487,7 +487,11 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
       counts[sport] = (counts[sport] || 0) + 1;
     });
     const entries = Object.entries(counts);
-    const pills = entries.map(([sport, count], idx) => (
+    const maxToShow = 4;
+    const visibleEntries = entries.slice(0, maxToShow);
+    const extraCount = entries.length - maxToShow;
+    
+    const pills = visibleEntries.map(([sport, count], idx) => (
       <span 
         key={idx}
         className="inline-block px-2 py-0.5 text-[10px] font-medium bg-muted/80 text-muted-foreground rounded-full"
@@ -495,6 +499,18 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
         {count > 1 ? `${capitalize(sport)} (${count})` : capitalize(sport)}
       </span>
     ));
+    
+    // Add "+X" pill if there are more than 4 sports
+    if (extraCount > 0) {
+      pills.push(
+        <span 
+          key="extra"
+          className="inline-block px-2 py-0.5 text-[10px] font-medium bg-muted/80 text-muted-foreground rounded-full"
+        >
+          +{extraCount}
+        </span>
+      );
+    }
     
     // Smart layout based on count
     if (pills.length === 3) {
@@ -514,14 +530,15 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
       );
     }
     if (pills.length === 5) {
+      // This happens when we have 4 sports + "+X" pill
       return (
         <div className="flex flex-col items-center gap-0.5">
-          <div className="flex gap-1">{pills[0]}{pills[1]}{pills[2]}</div>
-          <div className="flex gap-1">{pills[3]}{pills[4]}</div>
+          <div className="flex gap-1">{pills[0]}{pills[1]}</div>
+          <div className="flex gap-1">{pills[2]}{pills[3]}{pills[4]}</div>
         </div>
       );
     }
-    // For 1, 2 or 6+ items, wrap normally
+    // For 1, 2 items, single row centered
     return <div className="flex flex-wrap gap-1 justify-center">{pills}</div>;
   };
 
