@@ -803,19 +803,8 @@ const allTimeLeaderboard = [
 ];
 
 function CompactSlipCard({ slip }: { slip: BetSlip }) {
-  const getSportLabel = (sports: string[]) => {
-    const capitalize = (str: string) => str.charAt(0).toUpperCase() + str.slice(1);
-    if (sports.length === 1) {
-      return capitalize(sports[0]);
-    }
-    const counts: { [key: string]: number } = {};
-    sports.forEach(sport => {
-      counts[sport] = (counts[sport] || 0) + 1;
-    });
-    return Object.entries(counts)
-      .map(([sport, count]) => count > 1 ? `${capitalize(sport)} (${count})` : capitalize(sport))
-      .join(", ");
-  };
+  const capitalize = (str: string) => str.charAt(0).toUpperCase() + str.slice(1);
+  const uniqueSports = Array.from(new Set(slip.sports));
 
   return (
     <Card 
@@ -838,16 +827,25 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
         </div>
 
         {/* Dashed Box - Leg Info */}
-        <div className="border-2 border-dashed border-muted-foreground/30 rounded-lg p-4 text-center flex-1 flex flex-col min-h-[120px]">
-          <div>
-            <h3 className="text-lg font-semibold mb-1">
-              {slip.legsCount} Leg{slip.legsCount !== 1 ? 's' : ''}
-            </h3>
-            <p className="text-sm text-muted-foreground line-clamp-2">
-              {getSportLabel(slip.sports)}
-            </p>
+        <div className="border-2 border-dashed border-muted-foreground/30 rounded-lg p-4 text-center flex-1 flex flex-col min-h-[120px] justify-center space-y-2">
+          <h3 className="text-3xl font-bold">
+            {slip.legsCount}
+          </h3>
+          <p className="text-xs text-muted-foreground tracking-widest uppercase">
+            LEGS
+          </p>
+          <div className="flex flex-wrap justify-center gap-2 pt-1">
+            {uniqueSports.map((sport) => (
+              <span 
+                key={sport}
+                className="px-3 py-1 text-xs rounded-full border border-muted-foreground/30 bg-background text-foreground"
+              >
+                {capitalize(sport)}
+              </span>
+            ))}
           </div>
-          <p className="text-xs italic text-muted-foreground mt-auto pt-2">
+          <p className="text-xs text-muted-foreground pt-2 flex items-center justify-center gap-1">
+            <Lock className="h-3 w-3" />
             Purchase to reveal selections
           </p>
         </div>
