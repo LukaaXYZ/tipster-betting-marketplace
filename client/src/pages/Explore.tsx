@@ -23,6 +23,25 @@ import {
 
 const trendingSlips: BetSlip[] = [
   {
+    id: "t5sport",
+    title: "Ultimate 5-Sport Mega Parlay",
+    sports: ["football", "basketball", "hockey", "baseball", "soccer"],
+    odds: 22.5,
+    price: 30,
+    potentialPayout: 675,
+    creator: { username: "AllSportsPro", winRate: 75, rating: 5.0 },
+    legsCount: 5,
+    isTrending: true,
+    salesCount: 67,
+    matchups: [
+      { event: "Kansas City Chiefs vs Denver Broncos", league: "NFL", startTime: "1:00 PM EST" },
+      { event: "Los Angeles Lakers vs Golden State Warriors", league: "NBA", startTime: "7:30 PM EST" },
+      { event: "Toronto Maple Leafs vs Montreal Canadiens", league: "NHL", startTime: "8:00 PM EST" },
+      { event: "Yankees vs Red Sox", league: "MLB", startTime: "10:10 PM EST" },
+      { event: "Manchester United vs Liverpool", league: "EPL", startTime: "11:30 AM EST" },
+    ],
+  },
+  {
     id: "t0",
     title: "Ultimate 4-Sport Extravaganza",
     sports: ["football", "basketball", "hockey", "baseball"],
@@ -819,7 +838,7 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
       </span>
     ));
     
-    // Smart layout: for 3 items, show 2 on top row, 1 centered below
+    // Smart layout based on count
     if (pills.length === 3) {
       return (
         <div className="flex flex-col items-center gap-0.5">
@@ -828,7 +847,23 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
         </div>
       );
     }
-    // For other counts, just wrap normally
+    if (pills.length === 4) {
+      return (
+        <div className="flex flex-col items-center gap-0.5">
+          <div className="flex gap-1">{pills[0]}{pills[1]}</div>
+          <div className="flex gap-1">{pills[2]}{pills[3]}</div>
+        </div>
+      );
+    }
+    if (pills.length === 5) {
+      return (
+        <div className="flex flex-col items-center gap-0.5">
+          <div className="flex gap-1">{pills[0]}{pills[1]}{pills[2]}</div>
+          <div className="flex gap-1">{pills[3]}{pills[4]}</div>
+        </div>
+      );
+    }
+    // For 1, 2 or 6+ items, wrap normally
     return <div className="flex flex-wrap gap-1 justify-center">{pills}</div>;
   };
 

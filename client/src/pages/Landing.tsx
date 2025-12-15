@@ -496,7 +496,7 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
       </span>
     ));
     
-    // Smart layout: for 3 items, show 2 on top row, 1 centered below
+    // Smart layout based on count
     if (pills.length === 3) {
       return (
         <div className="flex flex-col items-center gap-0.5">
@@ -505,7 +505,23 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
         </div>
       );
     }
-    // For other counts, just wrap normally
+    if (pills.length === 4) {
+      return (
+        <div className="flex flex-col items-center gap-0.5">
+          <div className="flex gap-1">{pills[0]}{pills[1]}</div>
+          <div className="flex gap-1">{pills[2]}{pills[3]}</div>
+        </div>
+      );
+    }
+    if (pills.length === 5) {
+      return (
+        <div className="flex flex-col items-center gap-0.5">
+          <div className="flex gap-1">{pills[0]}{pills[1]}{pills[2]}</div>
+          <div className="flex gap-1">{pills[3]}{pills[4]}</div>
+        </div>
+      );
+    }
+    // For 1, 2 or 6+ items, wrap normally
     return <div className="flex flex-wrap gap-1 justify-center">{pills}</div>;
   };
 
