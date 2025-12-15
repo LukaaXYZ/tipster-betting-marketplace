@@ -486,14 +486,27 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
     sports.forEach(sport => {
       counts[sport] = (counts[sport] || 0) + 1;
     });
-    return Object.entries(counts).map(([sport, count], idx) => (
+    const entries = Object.entries(counts);
+    const pills = entries.map(([sport, count], idx) => (
       <span 
         key={idx}
-        className="inline-block px-3 py-1 text-xs font-medium bg-muted/80 text-muted-foreground rounded-full"
+        className="inline-block px-2 py-0.5 text-[10px] font-medium bg-muted/80 text-muted-foreground rounded-full"
       >
         {count > 1 ? `${capitalize(sport)} (${count})` : capitalize(sport)}
       </span>
     ));
+    
+    // Smart layout: for 3 items, show 2 on top row, 1 centered below
+    if (pills.length === 3) {
+      return (
+        <div className="flex flex-col items-center gap-0.5">
+          <div className="flex gap-1">{pills[0]}{pills[1]}</div>
+          <div>{pills[2]}</div>
+        </div>
+      );
+    }
+    // For other counts, just wrap normally
+    return <div className="flex flex-wrap gap-1 justify-center">{pills}</div>;
   };
 
   return (
@@ -521,9 +534,7 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
           <h3 className="text-lg font-semibold">
             {slip.legsCount} Leg{slip.legsCount !== 1 ? 's' : ''}
           </h3>
-          <div className="flex flex-wrap gap-1 justify-center">
-            {getSportPills(slip.sports)}
-          </div>
+          {getSportPills(slip.sports)}
           <p className="text-xs italic text-muted-foreground pt-1">
             Purchase to reveal selections
           </p>
