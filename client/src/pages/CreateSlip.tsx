@@ -36,6 +36,19 @@ interface Team {
   abbr: string;
 }
 
+interface MarketOutcome {
+  name: string;
+  label: string;
+  price: number;
+  point?: number;
+}
+
+interface Market {
+  key: string;
+  name: string;
+  outcomes: MarketOutcome[];
+}
+
 interface Game {
   id: string;
   date: string;
@@ -46,6 +59,7 @@ interface Game {
   drawOdds: number | null;
   awayOdds: number;
   additionalBets: number;
+  markets?: Market[];
 }
 
 interface Championship {
@@ -381,14 +395,21 @@ export default function CreateSlip() {
     });
   };
 
-  const handleOddsClick = (game: Game, selection: 'home' | 'draw' | 'away', odds: number, customLabel?: string) => {
-    const selectionText = customLabel || (
-      selection === 'home' 
-        ? `${game.homeTeam.name} to win` 
-        : selection === 'draw' 
-        ? 'Draw' 
-        : `${game.awayTeam.name} to win`
-    );
+  const handleOddsClick = (game: Game, selection: string, odds: number, customLabel?: string) => {
+    // Map selection to display text
+    let selectionText = customLabel;
+    if (!selectionText) {
+      if (selection === 'home') {
+        selectionText = `${game.homeTeam.name} to win`;
+      } else if (selection === 'draw') {
+        selectionText = 'Draw';
+      } else if (selection === 'away') {
+        selectionText = `${game.awayTeam.name} to win`;
+      } else {
+        // For dynamic selections from API (over, under, team names, etc.)
+        selectionText = selection.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+      }
+    }
 
     const leg: BetLeg = {
       id: Date.now().toString(),
@@ -453,90 +474,56 @@ export default function CreateSlip() {
     setLocation('/profile?tab=created');
   };
 
-  // Generate additional bet types for a game
+  // Generate bet types from API markets data
   const generateBetTypes = (game: Game) => {
-    const hasDraw = game.drawOdds !== null;
+    const markets = game.markets || [];
+    
+    // Transform API markets into bet type structure, filtering out empty outcomes
+    const allBetTypes = markets
+      .filter(market => market.outcomes && market.outcomes.length > 0)
+      .map(market => ({
+        name: market.name,
+        key: market.key,
+        options: market.outcomes.map((outcome) => ({
+          label: outcome.label || outcome.name,
+          odds: outcome.price,
+          selection: outcome.name.toLowerCase().replace(/\s+/g, '_'),
+          point: outcome.point,
+        }))
+      }));
+    
+    // Categorize markets
+    const h2hMarkets = allBetTypes.filter(m => m.key === 'h2h' && m.options.length > 0);
+    const totalsMarkets = allBetTypes.filter(m => 
+      (m.key === 'totals' || m.key.includes('total')) && m.options.length > 0
+    );
+    const spreadsMarkets = allBetTypes.filter(m => 
+      (m.key === 'spreads' || m.key.includes('spread') || m.key.includes('handicap')) && m.options.length > 0
+    );
+    const otherMarkets = allBetTypes.filter(m => 
+      !['h2h', 'totals', 'spreads'].includes(m.key) && 
+      !m.key.includes('total') && 
+      !m.key.includes('spread') && 
+      !m.key.includes('handicap') &&
+      m.options.length > 0
+    );
+    
+    // Create fallback h2h from basic odds if no h2h market
+    const mainMarkets = h2hMarkets.length > 0 ? h2hMarkets : [{
+      name: "Match Result (1x2)",
+      key: "h2h",
+      options: [
+        { label: game.homeTeam.name, odds: game.homeOdds, selection: 'home' },
+        ...(game.drawOdds ? [{ label: "Draw", odds: game.drawOdds, selection: 'draw' }] : []),
+        { label: game.awayTeam.name, odds: game.awayOdds, selection: 'away' }
+      ]
+    }];
     
     return {
-      main: [
-        {
-          name: "1x2",
-          options: [
-            { label: game.homeTeam.name, odds: game.homeOdds, selection: 'home' as const },
-            ...(hasDraw ? [{ label: "Draw", odds: game.drawOdds!, selection: 'draw' as const }] : []),
-            { label: game.awayTeam.name, odds: game.awayOdds, selection: 'away' as const }
-          ]
-        },
-        ...(hasDraw ? [{
-          name: "Draw No Bet",
-          options: [
-            { label: game.homeTeam.name, odds: game.homeOdds * 0.85, selection: 'home' as const },
-            { label: game.awayTeam.name, odds: game.awayOdds * 0.85, selection: 'away' as const }
-          ]
-        },
-        {
-          name: "Double Chance",
-          options: [
-            { label: `${game.homeTeam.name} or Draw`, odds: game.homeOdds * 0.55, selection: 'home' as const },
-            { label: `Draw or ${game.awayTeam.name}`, odds: game.awayOdds * 0.55, selection: 'away' as const },
-            { label: `${game.homeTeam.name} or ${game.awayTeam.name}`, odds: 1.25, selection: 'home' as const }
-          ]
-        }] : [])
-      ],
-      goals: [
-        {
-          name: "Total Goals",
-          options: [
-            { label: "Over 2.5", odds: 1.85, selection: 'home' as const },
-            { label: "Under 2.5", odds: 1.95, selection: 'away' as const }
-          ]
-        },
-        {
-          name: "Both Teams to Score",
-          options: [
-            { label: "Yes", odds: 1.72, selection: 'home' as const },
-            { label: "No", odds: 2.10, selection: 'away' as const }
-          ]
-        },
-        {
-          name: "Total Goals (Alternative)",
-          options: [
-            { label: "Over 1.5", odds: 1.35, selection: 'home' as const },
-            { label: "Under 1.5", odds: 3.20, selection: 'away' as const }
-          ]
-        }
-      ],
-      corners: [
-        {
-          name: "Total Corners",
-          options: [
-            { label: "Over 9.5", odds: 1.90, selection: 'home' as const },
-            { label: "Under 9.5", odds: 1.90, selection: 'away' as const }
-          ]
-        },
-        {
-          name: "First Corner",
-          options: [
-            { label: game.homeTeam.name, odds: 1.80, selection: 'home' as const },
-            { label: game.awayTeam.name, odds: 2.00, selection: 'away' as const }
-          ]
-        }
-      ],
-      cards: [
-        {
-          name: "Total Cards",
-          options: [
-            { label: "Over 3.5", odds: 1.75, selection: 'home' as const },
-            { label: "Under 3.5", odds: 2.05, selection: 'away' as const }
-          ]
-        },
-        {
-          name: "Player to be Booked",
-          options: [
-            { label: "Any Player", odds: 1.50, selection: 'home' as const }
-          ]
-        }
-      ]
+      main: mainMarkets,
+      totals: totalsMarkets,
+      spreads: spreadsMarkets,
+      other: otherMarkets
     };
   };
 
@@ -879,127 +866,137 @@ export default function CreateSlip() {
                           />
                         </div>
 
-                        {/* Tabs for bet categories */}
-                        <Tabs value={betCategory} onValueChange={setBetCategory}>
-                          <TabsList className="w-full justify-start overflow-x-auto flex-wrap h-auto gap-1">
-                            <TabsTrigger value="main" data-testid="tab-main">Main</TabsTrigger>
-                            <TabsTrigger value="goals" data-testid="tab-goals">Goals</TabsTrigger>
-                            <TabsTrigger value="corners" data-testid="tab-corners">Corners</TabsTrigger>
-                            <TabsTrigger value="cards" data-testid="tab-cards">Cards</TabsTrigger>
-                          </TabsList>
+                        {/* Dynamic tabs based on available markets */}
+                        {(() => {
+                          const betTypes = generateBetTypes(selectedGame);
+                          const hasMain = betTypes.main.length > 0;
+                          const hasTotals = betTypes.totals.length > 0;
+                          const hasSpreads = betTypes.spreads.length > 0;
+                          const hasOther = betTypes.other.length > 0;
+                          
+                          return (
+                            <Tabs value={betCategory} onValueChange={setBetCategory}>
+                              <TabsList className="w-full justify-start overflow-x-auto flex-wrap h-auto gap-1">
+                                {hasMain && <TabsTrigger value="main" data-testid="tab-main">Match Result</TabsTrigger>}
+                                {hasTotals && <TabsTrigger value="totals" data-testid="tab-totals">Totals</TabsTrigger>}
+                                {hasSpreads && <TabsTrigger value="spreads" data-testid="tab-spreads">Handicap</TabsTrigger>}
+                                {hasOther && <TabsTrigger value="other" data-testid="tab-other">Other</TabsTrigger>}
+                              </TabsList>
 
-                          <TabsContent value="main" className="mt-4 space-y-4">
-                            {generateBetTypes(selectedGame).main.map((betType, idx) => (
-                              <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
-                                <AccordionItem value={`item-${idx}`}>
-                                  <AccordionTrigger className="text-base font-medium" data-testid={`accordion-${betType.name.toLowerCase().replace(/\s+/g, '-')}`}>
-                                    {betType.name}
-                                  </AccordionTrigger>
-                                  <AccordionContent>
-                                    <div className="grid gap-2">
-                                      {betType.options.map((option, optIdx) => (
-                                        <Button
-                                          key={optIdx}
-                                          variant="outline"
-                                          className="w-full justify-between h-auto py-3"
-                                          onClick={() => handleOddsClick(selectedGame, option.selection, option.odds, option.label)}
-                                          data-testid={`button-bet-${betType.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
-                                        >
-                                          <span className="font-medium">{option.label}</span>
-                                          <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
-                                        </Button>
-                                      ))}
-                                    </div>
-                                  </AccordionContent>
-                                </AccordionItem>
-                              </Accordion>
-                            ))}
-                          </TabsContent>
+                              <TabsContent value="main" className="mt-4 space-y-4">
+                                {betTypes.main.map((betType, idx) => (
+                                  <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
+                                    <AccordionItem value={`item-${idx}`}>
+                                      <AccordionTrigger className="text-base font-medium" data-testid={`accordion-${betType.name.toLowerCase().replace(/\s+/g, '-')}`}>
+                                        {betType.name}
+                                      </AccordionTrigger>
+                                      <AccordionContent>
+                                        <div className="grid gap-2">
+                                          {betType.options.map((option, optIdx) => (
+                                            <Button
+                                              key={optIdx}
+                                              variant="outline"
+                                              className="w-full justify-between h-auto py-3"
+                                              onClick={() => handleOddsClick(selectedGame, option.selection, option.odds, option.label)}
+                                              data-testid={`button-bet-${betType.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
+                                            >
+                                              <span className="font-medium">{option.label}</span>
+                                              <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
+                                            </Button>
+                                          ))}
+                                        </div>
+                                      </AccordionContent>
+                                    </AccordionItem>
+                                  </Accordion>
+                                ))}
+                              </TabsContent>
 
-                          <TabsContent value="goals" className="mt-4 space-y-4">
-                            {generateBetTypes(selectedGame).goals.map((betType, idx) => (
-                              <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
-                                <AccordionItem value={`item-${idx}`}>
-                                  <AccordionTrigger className="text-base font-medium" data-testid={`accordion-goals-${betType.name.toLowerCase().replace(/\s+/g, '-')}`}>
-                                    {betType.name}
-                                  </AccordionTrigger>
-                                  <AccordionContent>
-                                    <div className="grid gap-2">
-                                      {betType.options.map((option, optIdx) => (
-                                        <Button
-                                          key={optIdx}
-                                          variant="outline"
-                                          className="w-full justify-between h-auto py-3"
-                                          onClick={() => handleOddsClick(selectedGame, option.selection, option.odds, option.label)}
-                                          data-testid={`button-bet-goals-${betType.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
-                                        >
-                                          <span className="font-medium">{option.label}</span>
-                                          <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
-                                        </Button>
-                                      ))}
-                                    </div>
-                                  </AccordionContent>
-                                </AccordionItem>
-                              </Accordion>
-                            ))}
-                          </TabsContent>
+                              <TabsContent value="totals" className="mt-4 space-y-4">
+                                {betTypes.totals.map((betType, idx) => (
+                                  <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
+                                    <AccordionItem value={`item-${idx}`}>
+                                      <AccordionTrigger className="text-base font-medium" data-testid={`accordion-totals-${betType.name.toLowerCase().replace(/\s+/g, '-')}`}>
+                                        {betType.name}
+                                      </AccordionTrigger>
+                                      <AccordionContent>
+                                        <div className="grid gap-2">
+                                          {betType.options.map((option, optIdx) => (
+                                            <Button
+                                              key={optIdx}
+                                              variant="outline"
+                                              className="w-full justify-between h-auto py-3"
+                                              onClick={() => handleOddsClick(selectedGame, option.selection, option.odds, option.label)}
+                                              data-testid={`button-bet-totals-${betType.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
+                                            >
+                                              <span className="font-medium">{option.label}</span>
+                                              <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
+                                            </Button>
+                                          ))}
+                                        </div>
+                                      </AccordionContent>
+                                    </AccordionItem>
+                                  </Accordion>
+                                ))}
+                              </TabsContent>
 
-                          <TabsContent value="corners" className="mt-4 space-y-4">
-                            {generateBetTypes(selectedGame).corners.map((betType, idx) => (
-                              <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
-                                <AccordionItem value={`item-${idx}`}>
-                                  <AccordionTrigger className="text-base font-medium" data-testid={`accordion-corners-${betType.name.toLowerCase().replace(/\s+/g, '-')}`}>
-                                    {betType.name}
-                                  </AccordionTrigger>
-                                  <AccordionContent>
-                                    <div className="grid gap-2">
-                                      {betType.options.map((option, optIdx) => (
-                                        <Button
-                                          key={optIdx}
-                                          variant="outline"
-                                          className="w-full justify-between h-auto py-3"
-                                          onClick={() => handleOddsClick(selectedGame, option.selection, option.odds, option.label)}
-                                          data-testid={`button-bet-corners-${betType.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
-                                        >
-                                          <span className="font-medium">{option.label}</span>
-                                          <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
-                                        </Button>
-                                      ))}
-                                    </div>
-                                  </AccordionContent>
-                                </AccordionItem>
-                              </Accordion>
-                            ))}
-                          </TabsContent>
+                              <TabsContent value="spreads" className="mt-4 space-y-4">
+                                {betTypes.spreads.map((betType, idx) => (
+                                  <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
+                                    <AccordionItem value={`item-${idx}`}>
+                                      <AccordionTrigger className="text-base font-medium" data-testid={`accordion-spreads-${betType.name.toLowerCase().replace(/\s+/g, '-')}`}>
+                                        {betType.name}
+                                      </AccordionTrigger>
+                                      <AccordionContent>
+                                        <div className="grid gap-2">
+                                          {betType.options.map((option, optIdx) => (
+                                            <Button
+                                              key={optIdx}
+                                              variant="outline"
+                                              className="w-full justify-between h-auto py-3"
+                                              onClick={() => handleOddsClick(selectedGame, option.selection, option.odds, option.label)}
+                                              data-testid={`button-bet-spreads-${betType.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
+                                            >
+                                              <span className="font-medium">{option.label}</span>
+                                              <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
+                                            </Button>
+                                          ))}
+                                        </div>
+                                      </AccordionContent>
+                                    </AccordionItem>
+                                  </Accordion>
+                                ))}
+                              </TabsContent>
 
-                          <TabsContent value="cards" className="mt-4 space-y-4">
-                            {generateBetTypes(selectedGame).cards.map((betType, idx) => (
-                              <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
-                                <AccordionItem value={`item-${idx}`}>
-                                  <AccordionTrigger className="text-base font-medium" data-testid={`accordion-cards-${betType.name.toLowerCase().replace(/\s+/g, '-')}`}>
-                                    {betType.name}
-                                  </AccordionTrigger>
-                                  <AccordionContent>
-                                    <div className="grid gap-2">
-                                      {betType.options.map((option, optIdx) => (
-                                        <Button
-                                          key={optIdx}
-                                          variant="outline"
-                                          className="w-full justify-between h-auto py-3"
-                                          onClick={() => handleOddsClick(selectedGame, option.selection, option.odds, option.label)}
-                                          data-testid={`button-bet-cards-${betType.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
-                                        >
-                                          <span className="font-medium">{option.label}</span>
-                                          <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
-                                        </Button>
-                                      ))}
-                                    </div>
-                                  </AccordionContent>
-                                </AccordionItem>
-                              </Accordion>
-                            ))}
-                          </TabsContent>
-                        </Tabs>
+                              <TabsContent value="other" className="mt-4 space-y-4">
+                                {betTypes.other.map((betType, idx) => (
+                                  <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
+                                    <AccordionItem value={`item-${idx}`}>
+                                      <AccordionTrigger className="text-base font-medium" data-testid={`accordion-other-${betType.name.toLowerCase().replace(/\s+/g, '-')}`}>
+                                        {betType.name}
+                                      </AccordionTrigger>
+                                      <AccordionContent>
+                                        <div className="grid gap-2">
+                                          {betType.options.map((option, optIdx) => (
+                                            <Button
+                                              key={optIdx}
+                                              variant="outline"
+                                              className="w-full justify-between h-auto py-3"
+                                              onClick={() => handleOddsClick(selectedGame, option.selection, option.odds, option.label)}
+                                              data-testid={`button-bet-other-${betType.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
+                                            >
+                                              <span className="font-medium">{option.label}</span>
+                                              <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
+                                            </Button>
+                                          ))}
+                                        </div>
+                                      </AccordionContent>
+                                    </AccordionItem>
+                                  </Accordion>
+                                ))}
+                              </TabsContent>
+                            </Tabs>
+                          );
+                        })()}
                       </div>
                     </div>
                   ) : (

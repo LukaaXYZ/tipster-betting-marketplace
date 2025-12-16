@@ -20,6 +20,7 @@ export interface OddsApiSport {
 export interface OddsApiOutcome {
   name: string;
   price: number;
+  point?: number; // For spreads/totals
 }
 
 export interface OddsApiMarket {
@@ -45,6 +46,18 @@ export interface OddsApiEvent {
   bookmakers: OddsApiBookmaker[];
 }
 
+// Transformed market structure for frontend
+export interface TransformedMarket {
+  key: string;
+  name: string;
+  outcomes: {
+    name: string;
+    label: string;
+    price: number;
+    point?: number;
+  }[];
+}
+
 export interface TransformedGame {
   id: string;
   eventId: string;
@@ -66,6 +79,7 @@ export interface TransformedGame {
   awayOdds: number;
   additionalBets: number;
   commenceTime: string;
+  markets: TransformedMarket[];
 }
 
 export interface TransformedChampionship {
@@ -143,12 +157,101 @@ function formatTime(isoString: string): string {
   return `${dayName}, ${monthDay} ${time}`;
 }
 
+// Market key to display name mapping
+const marketKeyToName: Record<string, string> = {
+  h2h: "Match Result (1x2)",
+  spreads: "Handicap",
+  totals: "Total Goals",
+  h2h_lay: "Lay Odds",
+  outrights: "Outright Winner",
+  btts: "Both Teams to Score",
+  draw_no_bet: "Draw No Bet",
+  double_chance: "Double Chance",
+  alternate_spreads: "Alternative Handicap",
+  alternate_totals: "Alternative Totals",
+  player_points: "Player Points",
+  player_rebounds: "Player Rebounds",
+  player_assists: "Player Assists",
+};
+
+function getMarketDisplayName(marketKey: string): string {
+  return marketKeyToName[marketKey] || marketKey.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function transformMarkets(
+  bookmaker: OddsApiBookmaker, 
+  homeTeam: string, 
+  awayTeam: string
+): TransformedMarket[] {
+  return bookmaker.markets.map(market => {
+    const outcomes = market.outcomes.map(outcome => {
+      let label = outcome.name;
+      
+      // Create better labels based on market type
+      if (market.key === "totals") {
+        label = outcome.name === "Over" 
+          ? `Over ${outcome.point}` 
+          : `Under ${outcome.point}`;
+      } else if (market.key === "spreads") {
+        const pointStr = outcome.point && outcome.point > 0 ? `+${outcome.point}` : `${outcome.point}`;
+        label = `${outcome.name} (${pointStr})`;
+      } else if (market.key === "h2h") {
+        // Keep team names as-is for h2h
+        label = outcome.name;
+      }
+      
+      return {
+        name: outcome.name,
+        label,
+        price: outcome.price,
+        point: outcome.point,
+      };
+    });
+    
+    return {
+      key: market.key,
+      name: getMarketDisplayName(market.key),
+      outcomes,
+    };
+  });
+}
+
+// Select the best bookmaker (one with the most markets)
+function selectBestBookmaker(bookmakers: OddsApiBookmaker[]): OddsApiBookmaker {
+  return bookmakers.reduce((best, current) => {
+    const bestMarketCount = best.markets.length;
+    const currentMarketCount = current.markets.length;
+    return currentMarketCount > bestMarketCount ? current : best;
+  }, bookmakers[0]);
+}
+
+// Merge markets from multiple bookmakers to get the best coverage
+function mergeBookmakerMarkets(bookmakers: OddsApiBookmaker[], homeTeam: string, awayTeam: string): TransformedMarket[] {
+  const marketMap = new Map<string, TransformedMarket>();
+  
+  for (const bookmaker of bookmakers) {
+    for (const market of bookmaker.markets) {
+      // Only add if we don't have this market yet, or if this one has more outcomes
+      const existing = marketMap.get(market.key);
+      if (!existing || market.outcomes.length > existing.outcomes.length) {
+        const transformed = transformMarkets({ ...bookmaker, markets: [market] }, homeTeam, awayTeam);
+        if (transformed.length > 0 && transformed[0].outcomes.length > 0) {
+          marketMap.set(market.key, transformed[0]);
+        }
+      }
+    }
+  }
+  
+  return Array.from(marketMap.values());
+}
+
 function transformEvent(event: OddsApiEvent): TransformedGame | null {
   if (!event.bookmakers || event.bookmakers.length === 0) {
     return null;
   }
 
-  const bookmaker = event.bookmakers[0];
+  // Select bookmaker with most markets for primary odds
+  const bookmaker = selectBestBookmaker(event.bookmakers);
   const h2hMarket = bookmaker.markets.find(m => m.key === "h2h");
   
   if (!h2hMarket) {
@@ -165,6 +268,10 @@ function transformEvent(event: OddsApiEvent): TransformedGame | null {
 
   const sportType = sportKeyToType[event.sport_key] || "soccer";
   const hasDraw = sportType === "soccer";
+  
+  // Merge markets from all bookmakers for best coverage
+  const markets = mergeBookmakerMarkets(event.bookmakers, event.home_team, event.away_team)
+    .filter(m => m.outcomes && m.outcomes.length > 0); // Filter out empty markets
 
   return {
     id: event.id,
@@ -185,8 +292,9 @@ function transformEvent(event: OddsApiEvent): TransformedGame | null {
     homeOdds: homeOutcome.price,
     drawOdds: hasDraw && drawOutcome ? drawOutcome.price : null,
     awayOdds: awayOutcome.price,
-    additionalBets: Math.floor(Math.random() * 50) + 10,
+    additionalBets: markets.length,
     commenceTime: event.commence_time,
+    markets,
   };
 }
 
@@ -255,6 +363,9 @@ export async function getUpcomingOdds(regions: string = "eu"): Promise<OddsApiEv
   return getOddsForSport("upcoming", regions, "h2h");
 }
 
+// Default markets to fetch - covers most common bet types
+const DEFAULT_MARKETS = "h2h,spreads,totals";
+
 export async function getChampionships(sportKeys: string[] = []): Promise<TransformedChampionship[]> {
   const defaultSportKeys = [
     "soccer_epl",
@@ -269,7 +380,8 @@ export async function getChampionships(sportKeys: string[] = []): Promise<Transf
 
   for (const sportKey of keysToFetch) {
     try {
-      const events = await getOddsForSport(sportKey);
+      // Fetch with multiple markets to get more betting options
+      const events = await getOddsForSport(sportKey, "eu", DEFAULT_MARKETS);
       const games = events
         .map(transformEvent)
         .filter((g): g is TransformedGame => g !== null);
