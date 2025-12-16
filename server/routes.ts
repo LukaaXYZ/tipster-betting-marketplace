@@ -7,7 +7,6 @@ import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClie
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { createPublicClient, http, parseAbi } from "viem";
 import { polygon, base, arbitrum, mainnet } from "viem/chains";
-import * as circleService from "./circle";
 
 // USDC contract addresses per chain
 const USDC_ADDRESSES: Record<string, `0x${string}`> = {
@@ -598,18 +597,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Request withdrawal - automated via Circle
+  // Request withdrawal
   app.post("/api/wallet/withdraw", async (req, res) => {
     try {
-      const { visitorId, amount, toAddress, chain = 'polygon' } = req.body;
+      const { visitorId, amount, toAddress } = req.body;
       
       if (!visitorId || !amount || !toAddress) {
         return res.status(400).json({ error: "Missing required fields" });
-      }
-
-      // Validate address format
-      if (!/^0x[a-fA-F0-9]{40}$/.test(toAddress)) {
-        return res.status(400).json({ error: "Invalid wallet address" });
       }
 
       const wallet = await storage.getWalletByVisitorId(visitorId);
@@ -620,77 +614,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const amountInCents = Math.round(amount * 100);
       
-      // Minimum withdrawal $1
-      if (amountInCents < 100) {
-        return res.status(400).json({ error: "Minimum withdrawal is $1.00" });
-      }
-      
       if (wallet.balance < amountInCents) {
         return res.status(400).json({ error: "Insufficient balance" });
       }
+
+      // Create pending withdrawal transaction
+      const transaction = await storage.createTransaction({
+        walletId: wallet.id,
+        type: 'withdrawal',
+        amount: amountInCents,
+        description: `USDC withdrawal request`,
+        toAddress,
+        chain: 'polygon',
+        status: 'pending',
+      });
 
       // Deduct from balance immediately (hold)
       const newBalance = wallet.balance - amountInCents;
       await storage.updateWalletBalance(wallet.id, newBalance);
 
-      // Check if Circle is configured
-      const platformWalletId = process.env.CIRCLE_PLATFORM_WALLET_ID;
-      
-      if (!platformWalletId || !circleService.circleSdk) {
-        // Create pending transaction for manual processing
-        const transaction = await storage.createTransaction({
-          walletId: wallet.id,
-          type: 'withdrawal',
-          amount: amountInCents,
-          description: `USDC withdrawal request (manual)`,
-          toAddress,
-          chain,
-          status: 'pending',
-        });
-
-        return res.json({ 
-          success: true, 
-          balance: newBalance,
-          transactionId: transaction.id,
-          message: "Withdrawal queued for processing."
-        });
-      }
-
-      // Execute automated withdrawal via Circle
-      const withdrawalResult = await circleService.executeWithdrawal(
-        platformWalletId,
-        toAddress,
-        amountInCents,
-        chain
-      );
-
-      if (!withdrawalResult.success) {
-        // Refund balance if Circle transaction failed
-        await storage.updateWalletBalance(wallet.id, wallet.balance);
-        return res.status(500).json({ 
-          error: withdrawalResult.error || "Withdrawal failed" 
-        });
-      }
-
-      // Create completed transaction record
-      const transaction = await storage.createTransaction({
-        walletId: wallet.id,
-        type: 'withdrawal',
-        amount: amountInCents,
-        description: `USDC withdrawal`,
-        toAddress,
-        chain,
-        status: 'completed',
-        txHash: withdrawalResult.transactionHash,
-        circleTransactionId: withdrawalResult.transactionId,
-      });
-
       return res.json({ 
         success: true, 
         balance: newBalance,
         transactionId: transaction.id,
-        txHash: withdrawalResult.transactionHash,
-        message: "Withdrawal processed successfully!"
+        message: "Withdrawal request submitted. Processing within 24 hours."
       });
     } catch (error) {
       console.error("Withdrawal error:", error);
@@ -892,75 +839,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Get sales error:", error);
       return res.status(500).json({ error: "Failed to get sales" });
-    }
-  });
-
-  // === ADMIN ENDPOINTS FOR CIRCLE SETUP ===
-
-  // Create wallet set and wallet for automated payouts
-  app.post("/api/admin/circle/setup", async (req, res) => {
-    try {
-      if (!circleService.circleSdk) {
-        return res.status(400).json({ 
-          error: "Circle SDK not initialized. Check CIRCLE_API_KEY and CIRCLE_ENTITY_SECRET." 
-        });
-      }
-
-      // Create wallet set
-      const walletSetResponse = await circleService.circleSdk.createWalletSet({
-        name: "Tipster Platform Treasury",
-      });
-
-      const walletSetId = (walletSetResponse.data as any)?.walletSet?.id;
-      if (!walletSetId) {
-        return res.status(500).json({ error: "Failed to create wallet set" });
-      }
-
-      // Create wallet on Polygon testnet for TEST API key, or mainnet for LIVE API key
-      const isTestKey = process.env.CIRCLE_API_KEY?.startsWith('TEST_');
-      const blockchain = isTestKey ? 'MATIC-AMOY' : 'MATIC';
-      
-      const walletResponse = await circleService.circleSdk.createWallets({
-        walletSetId,
-        blockchains: [blockchain as any],
-        count: 1,
-        accountType: 'EOA'
-      });
-
-      const wallet = (walletResponse.data as any)?.wallets?.[0];
-      if (!wallet) {
-        return res.status(500).json({ error: "Failed to create wallet" });
-      }
-
-      return res.json({
-        success: true,
-        message: "Circle wallet created successfully!",
-        walletSetId,
-        walletId: wallet.id,
-        walletAddress: wallet.address,
-        blockchain: wallet.blockchain,
-        instructions: `Add CIRCLE_PLATFORM_WALLET_ID=${wallet.id} to your environment secrets, then fund the wallet at ${wallet.address} with USDC on Polygon.`
-      });
-    } catch (error: any) {
-      console.error("Circle setup error:", error);
-      return res.status(500).json({ 
-        error: error.message || "Failed to setup Circle wallet" 
-      });
-    }
-  });
-
-  // Check Circle wallet balance
-  app.get("/api/admin/circle/balance", async (req, res) => {
-    try {
-      const walletId = process.env.CIRCLE_PLATFORM_WALLET_ID;
-      if (!walletId) {
-        return res.status(400).json({ error: "CIRCLE_PLATFORM_WALLET_ID not configured" });
-      }
-
-      const result = await circleService.getWalletBalance(walletId, 'polygon');
-      return res.json(result);
-    } catch (error: any) {
-      return res.status(500).json({ error: error.message });
     }
   });
 
