@@ -1,6 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { TrendingUp } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export default function Header() {
   const [location] = useLocation();
@@ -57,6 +58,7 @@ export default function Header() {
                 </Link>
               );
             })}
+            <ThemeToggle />
           </nav>
         </div>
       </div>
