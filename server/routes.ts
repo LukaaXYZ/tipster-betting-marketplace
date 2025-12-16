@@ -600,7 +600,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Request withdrawal
   app.post("/api/wallet/withdraw", async (req, res) => {
     try {
-      const { visitorId, amount, toAddress } = req.body;
+      const { visitorId, amount, toAddress, chain } = req.body;
       
       if (!visitorId || !amount || !toAddress) {
         return res.status(400).json({ error: "Missing required fields" });
@@ -625,13 +625,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
         amount: amountInCents,
         description: `USDC withdrawal request`,
         toAddress,
-        chain: 'polygon',
+        chain: chain || 'polygon',
         status: 'pending',
       });
 
       // Deduct from balance immediately (hold)
       const newBalance = wallet.balance - amountInCents;
       await storage.updateWalletBalance(wallet.id, newBalance);
+
+      // Auto-process withdrawal if system is configured
+      const { processWithdrawal, isWithdrawalConfigured } = await import('./withdrawalService');
+      
+      if (isWithdrawalConfigured()) {
+        const result = await processWithdrawal(transaction);
+        if (result.success) {
+          return res.json({ 
+            success: true, 
+            balance: newBalance,
+            transactionId: transaction.id,
+            txHash: result.txHash,
+            message: "Withdrawal processed successfully."
+          });
+        } else {
+          // Refund on failure
+          await storage.updateWalletBalance(wallet.id, wallet.balance);
+          return res.status(500).json({ 
+            error: result.error || "Withdrawal processing failed",
+            transactionId: transaction.id 
+          });
+        }
+      }
 
       return res.json({ 
         success: true, 
@@ -642,6 +665,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Withdrawal error:", error);
       return res.status(500).json({ error: "Failed to process withdrawal" });
+    }
+  });
+
+  // Admin: Process all pending withdrawals
+  app.post("/api/admin/process-withdrawals", async (req, res) => {
+    try {
+      const { adminKey } = req.body;
+      
+      // Simple admin key check - should match ADMIN_KEY secret
+      if (adminKey !== process.env.ADMIN_KEY) {
+        return res.status(403).json({ error: "Unauthorized" });
+      }
+
+      const { processPendingWithdrawals, isWithdrawalConfigured } = await import('./withdrawalService');
+      
+      if (!isWithdrawalConfigured()) {
+        return res.status(500).json({ error: "Withdrawal system not configured. Set WITHDRAWAL_PRIVATE_KEY secret." });
+      }
+
+      const result = await processPendingWithdrawals();
+      
+      return res.json(result);
+    } catch (error) {
+      console.error("Admin withdrawal processing error:", error);
+      return res.status(500).json({ error: "Failed to process withdrawals" });
+    }
+  });
+
+  // Admin: Check withdrawal system status
+  app.get("/api/admin/withdrawal-status", async (req, res) => {
+    try {
+      const { isWithdrawalConfigured } = await import('./withdrawalService');
+      const pendingWithdrawals = await storage.getPendingTransactionsByType('withdrawal');
+      
+      return res.json({
+        configured: isWithdrawalConfigured(),
+        pendingCount: pendingWithdrawals.length,
+        pendingTotal: pendingWithdrawals.reduce((sum, t) => sum + t.amount, 0) / 100,
+      });
+    } catch (error) {
+      return res.status(500).json({ error: "Failed to get status" });
     }
   });
 

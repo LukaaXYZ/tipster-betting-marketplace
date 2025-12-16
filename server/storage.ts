@@ -30,6 +30,7 @@ export interface IStorage {
   getTransactionByTxHash(txHash: string): Promise<Transaction | undefined>;
   getPendingTransactionsByType(type: string): Promise<Transaction[]>;
   updateTransactionStatus(id: string, status: string): Promise<Transaction>;
+  updateTransactionWithHash(id: string, txHash: string, status: string): Promise<Transaction>;
   
   // User-Wallet methods
   getWalletByUserId(userId: string): Promise<Wallet | undefined>;
@@ -141,6 +142,15 @@ export class DbStorage implements IStorage {
     const result = await db
       .update(transactions)
       .set({ status })
+      .where(eq(transactions.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async updateTransactionWithHash(id: string, txHash: string, status: string): Promise<Transaction> {
+    const result = await db
+      .update(transactions)
+      .set({ txHash, status })
       .where(eq(transactions.id, id))
       .returning();
     return result[0];
