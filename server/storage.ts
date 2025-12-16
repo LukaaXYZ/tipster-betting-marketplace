@@ -1,17 +1,14 @@
 import { 
-  type User, type InsertUser, 
   type Waitlist, type InsertWaitlist, 
   type Wallet, type InsertWallet,
   type Transaction, type InsertTransaction,
-  users, waitlist, wallets, transactions 
+  type Order, type InsertOrder,
+  waitlist, wallets, transactions, orders 
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql, desc } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
   
   // Waitlist methods
   addToWaitlist(email: InsertWaitlist): Promise<Waitlist>;
@@ -31,25 +28,22 @@ export interface IStorage {
   getTransactionsByWalletId(walletId: string): Promise<Transaction[]>;
   getTransactionByStripeSessionId(sessionId: string): Promise<Transaction | undefined>;
   getTransactionByTxHash(txHash: string): Promise<Transaction | undefined>;
+  getPendingTransactionsByType(type: string): Promise<Transaction[]>;
   updateTransactionStatus(id: string, status: string): Promise<Transaction>;
+  
+  // User-Wallet methods
+  getWalletByUserId(userId: string): Promise<Wallet | undefined>;
+  linkUserToWallet(walletId: string, userId: string): Promise<Wallet>;
+  
+  // Order methods
+  createOrder(order: InsertOrder): Promise<Order>;
+  getOrderById(id: string): Promise<Order | undefined>;
+  getOrdersByBuyerId(buyerId: string): Promise<Order[]>;
+  getOrdersBySellerId(sellerId: string): Promise<Order[]>;
+  updateOrderStatus(id: string, status: string, result?: string): Promise<Order>;
 }
 
 export class DbStorage implements IStorage {
-  async getUser(id: string): Promise<User | undefined> {
-    const result = await db.select().from(users).where(eq(users.id, id));
-    return result[0];
-  }
-
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    const result = await db.select().from(users).where(eq(users.username, username));
-    return result[0];
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const result = await db.insert(users).values(insertUser).returning();
-    return result[0];
-  }
-
   async addToWaitlist(insertWaitlist: InsertWaitlist): Promise<Waitlist> {
     const result = await db.insert(waitlist).values(insertWaitlist).returning();
     return result[0];
@@ -150,6 +144,68 @@ export class DbStorage implements IStorage {
       .where(eq(transactions.id, id))
       .returning();
     return result[0];
+  }
+
+  async getPendingTransactionsByType(type: string): Promise<Transaction[]> {
+    return await db
+      .select()
+      .from(transactions)
+      .where(sql`${transactions.type} = ${type} AND ${transactions.status} = 'pending'`)
+      .orderBy(transactions.createdAt);
+  }
+
+  async getWalletByUserId(userId: string): Promise<Wallet | undefined> {
+    const result = await db.select().from(wallets).where(eq(wallets.userId, userId));
+    return result[0];
+  }
+
+  async linkUserToWallet(walletId: string, userId: string): Promise<Wallet> {
+    const result = await db
+      .update(wallets)
+      .set({ userId, updatedAt: new Date() })
+      .where(eq(wallets.id, walletId))
+      .returning();
+    return result[0];
+  }
+
+  async createOrder(order: InsertOrder): Promise<Order> {
+    const result = await db.insert(orders).values(order).returning();
+    return result[0];
+  }
+
+  async getOrderById(id: string): Promise<Order | undefined> {
+    const result = await db.select().from(orders).where(eq(orders.id, id));
+    return result[0];
+  }
+
+  async getOrdersByBuyerId(buyerId: string): Promise<Order[]> {
+    return await db
+      .select()
+      .from(orders)
+      .where(eq(orders.buyerId, buyerId))
+      .orderBy(desc(orders.createdAt));
+  }
+
+  async getOrdersBySellerId(sellerId: string): Promise<Order[]> {
+    return await db
+      .select()
+      .from(orders)
+      .where(eq(orders.sellerId, sellerId))
+      .orderBy(desc(orders.createdAt));
+  }
+
+  async updateOrderStatus(id: string, status: string, result?: string): Promise<Order> {
+    const updateData: any = { status };
+    if (result !== undefined) {
+      updateData.result = result;
+      updateData.settledAt = new Date();
+    }
+    const resultRow = await db
+      .update(orders)
+      .set(updateData)
+      .where(eq(orders.id, id))
+      .returning();
+    return resultRow[0];
   }
 }
 

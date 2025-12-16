@@ -4,6 +4,114 @@ import { storage } from "./storage";
 import { insertWaitlistSchema } from "@shared/schema";
 import { Resend } from "resend";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
+import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
+import { createPublicClient, http, parseAbi } from "viem";
+import { polygon, base, arbitrum, mainnet } from "viem/chains";
+
+// USDC contract addresses per chain
+const USDC_ADDRESSES: Record<string, `0x${string}`> = {
+  polygon: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
+  base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  arbitrum: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+  ethereum: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+};
+
+// Platform wallet address
+const PLATFORM_WALLET = (process.env.PLATFORM_WALLET_ADDRESS || "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb0").toLowerCase();
+
+// Chain configs for viem
+const CHAINS: Record<string, any> = {
+  polygon,
+  base,
+  arbitrum,
+  ethereum: mainnet,
+};
+
+// Get RPC URL for chain (use public RPCs, can upgrade to Alchemy/Infura later)
+function getRpcUrl(chain: string): string {
+  const rpcUrls: Record<string, string> = {
+    polygon: process.env.POLYGON_RPC_URL || "https://polygon-rpc.com",
+    base: process.env.BASE_RPC_URL || "https://mainnet.base.org",
+    arbitrum: process.env.ARBITRUM_RPC_URL || "https://arb1.arbitrum.io/rpc",
+    ethereum: process.env.ETHEREUM_RPC_URL || "https://eth.llamarpc.com",
+  };
+  return rpcUrls[chain] || rpcUrls.polygon;
+}
+
+// Create viem client for a chain
+function getClient(chain: string) {
+  return createPublicClient({
+    chain: CHAINS[chain] || polygon,
+    transport: http(getRpcUrl(chain)),
+  });
+}
+
+// ERC20 Transfer event ABI for decoding
+const ERC20_ABI = parseAbi([
+  "event Transfer(address indexed from, address indexed to, uint256 value)",
+]);
+
+// Verify a USDC deposit transaction on-chain
+async function verifyUsdcDeposit(txHash: string, chain: string, expectedAmount: number): Promise<{
+  verified: boolean;
+  actualAmount?: number;
+  fromAddress?: string;
+  error?: string;
+}> {
+  try {
+    const client = getClient(chain);
+    const usdcAddress = USDC_ADDRESSES[chain];
+    
+    if (!usdcAddress) {
+      return { verified: false, error: `Unsupported chain: ${chain}` };
+    }
+
+    // Get transaction receipt
+    const receipt = await client.getTransactionReceipt({ hash: txHash as `0x${string}` });
+    
+    if (!receipt) {
+      return { verified: false, error: "Transaction not found" };
+    }
+
+    if (receipt.status !== "success") {
+      return { verified: false, error: "Transaction failed" };
+    }
+
+    // Find USDC Transfer event to platform wallet
+    for (const log of receipt.logs) {
+      if (log.address.toLowerCase() !== usdcAddress.toLowerCase()) continue;
+      
+      try {
+        // Decode the Transfer event
+        const [from, to, value] = [
+          `0x${log.topics[1]?.slice(26)}`.toLowerCase(),
+          `0x${log.topics[2]?.slice(26)}`.toLowerCase(),
+          BigInt(log.data),
+        ];
+
+        if (to === PLATFORM_WALLET) {
+          // USDC has 6 decimals
+          const amountInDollars = Number(value) / 1_000_000;
+          const amountInCents = Math.round(amountInDollars * 100);
+          
+          return {
+            verified: true,
+            actualAmount: amountInCents,
+            fromAddress: from,
+          };
+        }
+      } catch (e) {
+        // Not a valid Transfer event, continue
+        continue;
+      }
+    }
+
+    return { verified: false, error: "No USDC transfer to platform wallet found in transaction" };
+  } catch (error: any) {
+    console.error("Verification error:", error);
+    return { verified: false, error: error.message || "Verification failed" };
+  }
+}
 
 // Resend connector authentication (uses Replit's managed credentials)
 interface ResendCredentials {
@@ -137,6 +245,10 @@ async function sendWaitlistEmail(email: string): Promise<void> {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Setup authentication (BEFORE other routes)
+  await setupAuth(app);
+  registerAuthRoutes(app);
+
   // Waitlist registration endpoint
   app.post("/api/waitlist", async (req, res) => {
     try {
@@ -417,38 +529,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Record crypto deposit (called after on-chain transaction is confirmed)
+  // Record crypto deposit with on-chain verification
   app.post("/api/wallet/crypto-deposit", async (req, res) => {
     try {
-      const { visitorId, txHash, amount, chain, fromAddress } = req.body;
+      const { visitorId, txHash, amount, chain } = req.body;
       
-      if (!visitorId || !txHash || !amount || !chain || !fromAddress) {
+      if (!visitorId || !txHash || !chain) {
         return res.status(400).json({ error: "Missing required fields" });
       }
 
       // Check if transaction already processed
       const existingTx = await storage.getTransactionByTxHash(txHash);
       if (existingTx) {
+        const wallet = await storage.getWalletByVisitorId(visitorId);
         return res.status(200).json({ 
           success: true, 
           alreadyProcessed: true,
-          message: "Transaction already recorded"
+          message: "Transaction already recorded",
+          balance: wallet?.balance || 0
+        });
+      }
+
+      // Verify the transaction on-chain
+      console.log(`Verifying deposit: txHash=${txHash}, chain=${chain}`);
+      const verification = await verifyUsdcDeposit(txHash, chain, amount ? Math.round(amount * 100) : 0);
+      
+      if (!verification.verified) {
+        console.error(`Deposit verification failed: ${verification.error}`);
+        return res.status(400).json({ 
+          error: verification.error || "Transaction verification failed",
+          verified: false
         });
       }
 
       const wallet = await storage.getOrCreateWallet(visitorId);
-      const amountInCents = Math.round(amount * 100);
+      const amountInCents = verification.actualAmount!;
 
-      // Create transaction record
+      // Create verified transaction record
       const transaction = await storage.createTransaction({
         walletId: wallet.id,
         type: 'deposit',
         amount: amountInCents,
-        description: `USDC deposit on ${chain}`,
+        description: `USDC deposit on ${chain} (verified)`,
         txHash,
         chain,
-        fromAddress,
-        toAddress: process.env.PLATFORM_WALLET_ADDRESS || '0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb0',
+        fromAddress: verification.fromAddress,
+        toAddress: PLATFORM_WALLET,
         status: 'completed',
       });
 
@@ -456,9 +582,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const newBalance = wallet.balance + amountInCents;
       await storage.updateWalletBalance(wallet.id, newBalance);
 
+      console.log(`Deposit verified and credited: $${amountInCents / 100} to wallet ${wallet.id}`);
+
       return res.json({ 
         success: true, 
+        verified: true,
         balance: newBalance,
+        credited: amountInCents,
         transactionId: transaction.id
       });
     } catch (error) {
@@ -512,6 +642,203 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Withdrawal error:", error);
       return res.status(500).json({ error: "Failed to process withdrawal" });
+    }
+  });
+
+  // === AUTHENTICATED ENDPOINTS ===
+
+  // Get authenticated user's wallet (links visitor wallet to user account)
+  app.get("/api/user/wallet", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // First check if user already has a linked wallet
+      let wallet = await storage.getWalletByUserId(userId);
+      
+      if (!wallet) {
+        // Check if there's a visitorId in the request to migrate
+        const visitorId = req.query.visitorId as string;
+        if (visitorId) {
+          wallet = await storage.getWalletByVisitorId(visitorId);
+          if (wallet && !wallet.userId) {
+            // Link this visitor wallet to the authenticated user
+            wallet = await storage.linkUserToWallet(wallet.id, userId);
+          }
+        }
+      }
+
+      if (!wallet) {
+        // Create a new wallet for the user
+        const newVisitorId = `user_${userId}`;
+        wallet = await storage.getOrCreateWallet(newVisitorId);
+        wallet = await storage.linkUserToWallet(wallet.id, userId);
+      }
+
+      return res.json({
+        walletId: wallet.id,
+        balance: wallet.balance,
+        pendingBalance: wallet.pendingBalance,
+        walletAddress: wallet.walletAddress,
+      });
+    } catch (error) {
+      console.error("Get user wallet error:", error);
+      return res.status(500).json({ error: "Failed to get wallet" });
+    }
+  });
+
+  // Purchase a bet slip
+  app.post("/api/orders/purchase", isAuthenticated, async (req: any, res) => {
+    try {
+      const buyerId = req.user.claims.sub;
+      const { slipId, sellerId, price } = req.body;
+
+      if (!slipId || !sellerId || !price) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      // Get buyer's wallet
+      const buyerWallet = await storage.getWalletByUserId(buyerId);
+      if (!buyerWallet) {
+        return res.status(400).json({ error: "No wallet found. Please set up your wallet first." });
+      }
+
+      const priceInCents = Math.round(price * 100);
+
+      // Check sufficient balance
+      if (buyerWallet.balance < priceInCents) {
+        return res.status(400).json({ 
+          error: "Insufficient balance",
+          required: priceInCents,
+          available: buyerWallet.balance
+        });
+      }
+
+      // Create the order
+      const order = await storage.createOrder({
+        buyerId,
+        sellerId,
+        slipId,
+        amount: priceInCents,
+        status: 'active',
+      });
+
+      // Deduct from buyer's balance (funds held until settlement)
+      const newBalance = buyerWallet.balance - priceInCents;
+      await storage.updateWalletBalance(buyerWallet.id, newBalance);
+
+      // Record the transaction
+      await storage.createTransaction({
+        walletId: buyerWallet.id,
+        type: 'purchase',
+        amount: priceInCents,
+        description: `Purchase: Bet slip ${slipId}`,
+        status: 'completed',
+      });
+
+      return res.json({
+        success: true,
+        orderId: order.id,
+        balance: newBalance,
+        message: "Bet slip purchased successfully!"
+      });
+    } catch (error) {
+      console.error("Purchase error:", error);
+      return res.status(500).json({ error: "Failed to complete purchase" });
+    }
+  });
+
+  // Settle an order (win/lose) - typically called by admin or automated system
+  app.post("/api/orders/:orderId/settle", isAuthenticated, async (req: any, res) => {
+    try {
+      const { orderId } = req.params;
+      const { result } = req.body; // 'win' or 'lose'
+
+      if (!result || !['win', 'lose'].includes(result)) {
+        return res.status(400).json({ error: "Invalid result. Must be 'win' or 'lose'" });
+      }
+
+      const order = await storage.getOrderById(orderId);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+
+      if (order.status !== 'active') {
+        return res.status(400).json({ error: "Order already settled" });
+      }
+
+      if (result === 'win') {
+        // Bet won - credit the seller
+        const sellerWallet = await storage.getWalletByUserId(order.sellerId);
+        if (sellerWallet) {
+          // Calculate platform fee (10%)
+          const platformFee = Math.round(order.amount * 0.10);
+          const sellerPayout = order.amount - platformFee;
+
+          const newSellerBalance = sellerWallet.balance + sellerPayout;
+          await storage.updateWalletBalance(sellerWallet.id, newSellerBalance);
+
+          await storage.createTransaction({
+            walletId: sellerWallet.id,
+            type: 'sale',
+            amount: sellerPayout,
+            description: `Sale: Bet slip ${order.slipId} (winning tip)`,
+            status: 'completed',
+          });
+        }
+
+        await storage.updateOrderStatus(orderId, 'settled', 'win');
+      } else {
+        // Bet lost - refund the buyer
+        const buyerWallet = await storage.getWalletByUserId(order.buyerId);
+        if (buyerWallet) {
+          const newBuyerBalance = buyerWallet.balance + order.amount;
+          await storage.updateWalletBalance(buyerWallet.id, newBuyerBalance);
+
+          await storage.createTransaction({
+            walletId: buyerWallet.id,
+            type: 'refund',
+            amount: order.amount,
+            description: `Refund: Bet slip ${order.slipId} (losing tip)`,
+            status: 'completed',
+          });
+        }
+
+        await storage.updateOrderStatus(orderId, 'settled', 'lose');
+      }
+
+      return res.json({
+        success: true,
+        orderId,
+        result,
+        message: result === 'win' ? 'Seller paid' : 'Buyer refunded'
+      });
+    } catch (error) {
+      console.error("Settlement error:", error);
+      return res.status(500).json({ error: "Failed to settle order" });
+    }
+  });
+
+  // Get user's orders (as buyer)
+  app.get("/api/user/orders", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const orders = await storage.getOrdersByBuyerId(userId);
+      return res.json({ orders });
+    } catch (error) {
+      console.error("Get orders error:", error);
+      return res.status(500).json({ error: "Failed to get orders" });
+    }
+  });
+
+  // Get user's sales (as seller)
+  app.get("/api/user/sales", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const sales = await storage.getOrdersBySellerId(userId);
+      return res.json({ sales });
+    } catch (error) {
+      console.error("Get sales error:", error);
+      return res.status(500).json({ error: "Failed to get sales" });
     }
   });
 
