@@ -238,9 +238,11 @@ export async function getOddsForSport(
     const data = await response.json();
     eventsCache.set(cacheKey, { data, timestamp: Date.now() });
     
-    const remaining = response.headers.get("x-requests-remaining");
-    const used = response.headers.get("x-requests-used");
-    console.log(`[Odds API] Remaining: ${remaining}, Used: ${used}`);
+    if (process.env.NODE_ENV === 'development') {
+      const remaining = response.headers.get("x-requests-remaining");
+      const used = response.headers.get("x-requests-used");
+      console.log(`[Odds API] Remaining: ${remaining}, Used: ${used}`);
+    }
     
     return data;
   } catch (error) {

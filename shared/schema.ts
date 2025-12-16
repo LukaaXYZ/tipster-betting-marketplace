@@ -103,10 +103,32 @@ export const betSlips = pgTable("bet_slips", {
   expiresAt: timestamp("expires_at"),
 });
 
+// Zod schema for individual bet leg validation
+export const betLegSchema = z.object({
+  id: z.string(),
+  eventId: z.string(),
+  sportKey: z.string(),
+  event: z.string(),
+  selection: z.string(),
+  selectionLabel: z.string(),
+  odds: z.number().positive(),
+  commenceTime: z.string(),
+});
+
 export const insertBetSlipSchema = createInsertSchema(betSlips).omit({
   id: true,
   createdAt: true,
   salesCount: true,
+}).extend({
+  legs: z.string().refine((val) => {
+    try {
+      const parsed = JSON.parse(val);
+      if (!Array.isArray(parsed) || parsed.length === 0) return false;
+      return parsed.every((leg: unknown) => betLegSchema.safeParse(leg).success);
+    } catch {
+      return false;
+    }
+  }, { message: "Invalid legs format - must be a valid JSON array of bet legs" }),
 });
 
 export type InsertBetSlip = z.infer<typeof insertBetSlipSchema>;

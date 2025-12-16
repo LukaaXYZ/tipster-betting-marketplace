@@ -1,7 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertWaitlistSchema, insertBetSlipSchema } from "@shared/schema";
+import { insertWaitlistSchema, insertBetSlipSchema, betLegSchema } from "@shared/schema";
+import { z } from "zod";
 import { Resend } from "resend";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
@@ -977,19 +978,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const creatorId = req.user.claims.sub;
       const { title, description, legs, totalOdds, price, expiresAt } = req.body;
 
+      // Validate legs array
       if (!legs || !Array.isArray(legs) || legs.length === 0) {
         return res.status(400).json({ error: "At least one bet leg is required" });
       }
 
-      if (!price || price <= 0) {
-        return res.status(400).json({ error: "Price must be greater than 0" });
+      // Validate each leg against schema
+      const legsValidation = z.array(betLegSchema).safeParse(legs);
+      if (!legsValidation.success) {
+        return res.status(400).json({ 
+          error: "Invalid bet leg format", 
+          details: legsValidation.error.errors 
+        });
+      }
+
+      if (!price || typeof price !== 'number' || price <= 0) {
+        return res.status(400).json({ error: "Price must be a positive number" });
+      }
+
+      if (!totalOdds || typeof totalOdds !== 'number' || totalOdds <= 0) {
+        return res.status(400).json({ error: "Total odds must be a positive number" });
       }
 
       const slip = await storage.createBetSlip({
         creatorId,
         title: title || `${legs.length}-Leg Parlay`,
-        description,
-        legs: JSON.stringify(legs),
+        description: description || null,
+        legs: JSON.stringify(legsValidation.data),
         totalOdds: String(totalOdds),
         price: Math.round(price * 100), // Convert to cents
         status: "active",
