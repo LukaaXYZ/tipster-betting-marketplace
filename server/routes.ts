@@ -843,20 +843,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       if (result === 'win') {
-        // Bet won - credit the seller
+        // Bet won - credit the seller (full amount, no platform fee)
         const sellerWallet = await storage.getWalletByUserId(order.sellerId);
         if (sellerWallet) {
-          // Calculate platform fee (10%)
-          const platformFee = Math.round(order.amount * 0.10);
-          const sellerPayout = order.amount - platformFee;
-
-          const newSellerBalance = sellerWallet.balance + sellerPayout;
+          const newSellerBalance = sellerWallet.balance + order.amount;
           await storage.updateWalletBalance(sellerWallet.id, newSellerBalance);
 
           await storage.createTransaction({
             walletId: sellerWallet.id,
             type: 'sale',
-            amount: sellerPayout,
+            amount: order.amount,
             description: `Sale: Bet slip ${order.slipId} (winning tip)`,
             status: 'completed',
           });
