@@ -102,35 +102,59 @@ When ready to launch the full platform:
 3. Delete or comment out the waitlist-only routes
 4. Optionally keep the waitlist data for early access or promotional offers
 
-## Payment Integration (Stripe)
+## Payment Integration (Cryptocurrency/USDC)
 
-**Status**: Stripe payment integration is active for wallet top-ups.
+**Status**: USDC cryptocurrency payment integration is active for wallet deposits and withdrawals.
+
+**Architecture**: Custodial wallet model - users deposit USDC to platform wallet, balance tracked in database, purchases/refunds happen internally, users can withdraw anytime.
 
 **Implementation**:
-- **Stripe Client**: `server/stripeClient.ts` - Handles Stripe API credentials via Replit connector
-- **Webhook Handler**: `server/webhookHandlers.ts` - Processes Stripe webhooks via stripe-replit-sync
-- **Storage**: `server/storage.ts` - Wallet and transaction CRUD operations
+- **Web3 Config**: `client/src/lib/web3Config.tsx` - WalletConnect, wagmi config, USDC addresses
+- **Wallet Page**: `client/src/pages/Wallet.tsx` - Deposit/withdrawal UI with wagmi hooks
+- **Storage**: `server/storage.ts` - Wallet and transaction CRUD with crypto fields
+- **Routes**: `server/routes.ts` - Crypto deposit/withdrawal endpoints
+
+**Supported Chains**:
+- Polygon (recommended - lowest fees ~$0.01)
+- Base
+- Arbitrum
+- Ethereum mainnet
+
+**USDC Contract Addresses**:
+- Polygon: `0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359`
+- Base: `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`
+- Arbitrum: `0xaf88d065e77c8cC2239327C5EDb3A432268e5831`
+- Ethereum: `0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48`
+
+**Platform Wallet**: `0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb0`
 
 **API Endpoints**:
 - `GET /api/wallet/:visitorId` - Get wallet balance (auto-creates wallet if not exists)
 - `GET /api/wallet/:visitorId/transactions` - Get transaction history
-- `POST /api/wallet/topup` - Create Stripe checkout session for wallet top-up
-- `POST /api/wallet/verify-session` - Verify payment and credit wallet after Stripe redirect
-- `GET /api/stripe/publishable-key` - Get Stripe publishable key for frontend
+- `POST /api/wallet/link-address` - Link EVM wallet address to platform account
+- `POST /api/wallet/crypto-deposit` - Record confirmed USDC deposit and credit balance
+- `POST /api/wallet/withdraw` - Request USDC withdrawal
 
-**Flow**:
-1. User enters amount and clicks "Add Funds"
-2. Backend creates Stripe checkout session and pending transaction
-3. User redirects to Stripe hosted checkout
-4. After payment, user returns to /wallet?success=true&session_id=...
-5. Frontend calls verify-session to confirm payment and credit wallet
-6. Transaction status updated to 'completed'
+**Deposit Flow**:
+1. User connects wallet via WalletConnect/MetaMask
+2. EVM address automatically linked to platform account
+3. User enters amount and clicks "Deposit"
+4. USDC transfer transaction sent to platform wallet
+5. Frontend waits for on-chain confirmation
+6. Backend records deposit and credits wallet balance
+
+**Withdrawal Flow**:
+1. User enters amount and destination address
+2. Backend validates sufficient balance
+3. Pending withdrawal transaction created
+4. Balance deducted immediately (hold)
+5. Admin processes withdrawal within 24 hours
 
 **Security**:
 - Visitor ID stored in localStorage for anonymous users
-- Session verification validates visitorId matches transaction owner
-- Stripe payment_status checked before crediting wallet
-- Double-credit prevention via transaction status check
+- Transaction hash deduplication prevents double-crediting
+- Wallet address linked before deposits for audit trail
+- Balance held immediately on withdrawal request
 
 **Currency**: US Dollars (USD) - stored in cents internally
 
