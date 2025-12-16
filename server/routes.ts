@@ -895,6 +895,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // === ADMIN ENDPOINTS FOR CIRCLE SETUP ===
+
+  // Create wallet set and wallet for automated payouts
+  app.post("/api/admin/circle/setup", async (req, res) => {
+    try {
+      if (!circleService.circleSdk) {
+        return res.status(400).json({ 
+          error: "Circle SDK not initialized. Check CIRCLE_API_KEY and CIRCLE_ENTITY_SECRET." 
+        });
+      }
+
+      // Create wallet set
+      const walletSetResponse = await circleService.circleSdk.createWalletSet({
+        name: "Tipster Platform Treasury",
+      });
+
+      const walletSetId = (walletSetResponse.data as any)?.walletSet?.id;
+      if (!walletSetId) {
+        return res.status(500).json({ error: "Failed to create wallet set" });
+      }
+
+      // Create wallet on Polygon (lowest fees)
+      const walletResponse = await circleService.circleSdk.createWallets({
+        walletSetId,
+        blockchains: ['MATIC' as any],
+        count: 1,
+        accountType: 'EOA'
+      });
+
+      const wallet = (walletResponse.data as any)?.wallets?.[0];
+      if (!wallet) {
+        return res.status(500).json({ error: "Failed to create wallet" });
+      }
+
+      return res.json({
+        success: true,
+        message: "Circle wallet created successfully!",
+        walletSetId,
+        walletId: wallet.id,
+        walletAddress: wallet.address,
+        blockchain: wallet.blockchain,
+        instructions: `Add CIRCLE_PLATFORM_WALLET_ID=${wallet.id} to your environment secrets, then fund the wallet at ${wallet.address} with USDC on Polygon.`
+      });
+    } catch (error: any) {
+      console.error("Circle setup error:", error);
+      return res.status(500).json({ 
+        error: error.message || "Failed to setup Circle wallet" 
+      });
+    }
+  });
+
+  // Check Circle wallet balance
+  app.get("/api/admin/circle/balance", async (req, res) => {
+    try {
+      const walletId = process.env.CIRCLE_PLATFORM_WALLET_ID;
+      if (!walletId) {
+        return res.status(400).json({ error: "CIRCLE_PLATFORM_WALLET_ID not configured" });
+      }
+
+      const result = await circleService.getWalletBalance(walletId, 'polygon');
+      return res.json(result);
+    } catch (error: any) {
+      return res.status(500).json({ error: error.message });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
