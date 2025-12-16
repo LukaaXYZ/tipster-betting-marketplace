@@ -121,7 +121,7 @@ export default function SlipDetail() {
                   <CardContent className="p-4">
                     <div className="flex items-center gap-4">
                       <Avatar className="h-16 w-16">
-                        <AvatarFallback className="bg-primary text-primary-foreground text-xl">
+                        <AvatarFallback className="bg-primary text-[rgba(24,24,27,0.8)] text-xl">
                           {mockSlipDetails.creator.username.slice(0, 2).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
@@ -394,7 +394,7 @@ export default function SlipDetail() {
             <DialogHeader className="pb-4">
               <div className="flex items-start gap-4">
                 <Avatar className="h-20 w-20">
-                  <AvatarFallback className="text-2xl bg-primary text-primary-foreground">
+                  <AvatarFallback className="text-2xl bg-primary text-[rgba(24,24,27,0.8)]">
                     {mockSlipDetails.creator.username.slice(0, 2).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>

@@ -893,7 +893,7 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
         {/* Creator Header */}
         <div className="flex items-center gap-2">
           <Avatar className="h-10 w-10">
-            <AvatarFallback className="text-sm bg-primary text-primary-foreground">
+            <AvatarFallback className="text-sm bg-primary text-[rgba(24,24,27,0.8)]">
               {slip.creator.username.slice(0, 1).toUpperCase()}
             </AvatarFallback>
           </Avatar>
@@ -1115,7 +1115,7 @@ export default function Explore() {
               <>
                 <div className="flex items-center gap-3 mb-6">
                   <div className="rounded-full bg-primary p-2">
-                    <Flame className="h-6 w-6 text-primary-foreground" />
+                    <Flame className="h-6 w-6" style={{ color: 'rgba(24, 24, 27, 0.8)' }} />
                   </div>
                   <div>
                     <h2 className="text-3xl font-bold">Trending Bet Slips</h2>
@@ -1161,7 +1161,7 @@ export default function Explore() {
                         }}
                       >
                         <Avatar className="h-16 w-16">
-                          <AvatarFallback className="text-xl bg-primary text-primary-foreground">
+                          <AvatarFallback className="text-xl bg-primary text-[rgba(24,24,27,0.8)]">
                             {slip.creator.username.slice(0, 2).toUpperCase()}
                           </AvatarFallback>
                         </Avatar>
@@ -1346,7 +1346,7 @@ export default function Explore() {
                       {/* Avatar */}
                       <div className="mt-1 mb-1 md:mt-2 md:mb-4 flex justify-center">
                         <Avatar className="h-12 w-12 md:h-20 md:w-20">
-                          <AvatarFallback className="text-sm md:text-2xl bg-primary text-primary-foreground">
+                          <AvatarFallback className="text-sm md:text-2xl bg-primary text-[rgba(24,24,27,0.8)]">
                             {tipster.username.slice(0, 2).toUpperCase()}
                           </AvatarFallback>
                         </Avatar>
@@ -1414,7 +1414,7 @@ export default function Explore() {
                   {/* Avatar & Name */}
                   <div className="flex items-center gap-3 flex-1 min-w-0">
                     <Avatar className="h-10 w-10">
-                      <AvatarFallback className="text-xs bg-primary text-primary-foreground">
+                      <AvatarFallback className="text-xs bg-primary text-[rgba(24,24,27,0.8)]">
                         {tipster.username.slice(0, 2).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
@@ -1562,7 +1562,7 @@ export default function Explore() {
               <DialogHeader className="pb-4 flex-shrink-0">
                 <div className="flex items-start gap-4">
                   <Avatar className="h-20 w-20">
-                    <AvatarFallback className="text-2xl bg-primary text-primary-foreground">
+                    <AvatarFallback className="text-2xl bg-primary text-[rgba(24,24,27,0.8)]">
                       {selectedTipster.username.slice(0, 2).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
@@ -1665,7 +1665,7 @@ export default function Explore() {
                                   }}
                                 >
                                   <Avatar className="h-16 w-16">
-                                    <AvatarFallback className="text-xl bg-primary text-primary-foreground">
+                                    <AvatarFallback className="text-xl bg-primary text-[rgba(24,24,27,0.8)]">
                                       {slip.creator.username.slice(0, 2).toUpperCase()}
                                     </AvatarFallback>
                                   </Avatar>
@@ -1792,7 +1792,7 @@ export default function Explore() {
               <div className="flex items-center justify-between gap-4 flex-wrap">
                 <div className="flex items-center gap-3 min-w-0">
                   <Avatar className="h-12 w-12 flex-shrink-0">
-                    <AvatarFallback className="text-lg bg-primary text-primary-foreground">
+                    <AvatarFallback className="text-lg bg-primary text-[rgba(24,24,27,0.8)]">
                       {selectedSlip.creator.username.slice(0, 1).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>

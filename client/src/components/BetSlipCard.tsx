@@ -93,7 +93,7 @@ export default function BetSlipCard({ slip, variant = "default", onClick }: BetS
 
           <div className="flex items-center gap-2">
             <Avatar className="h-6 w-6">
-              <AvatarFallback className="text-xs bg-primary text-primary-foreground">
+              <AvatarFallback className="text-xs bg-primary text-[rgba(24,24,27,0.8)]">
                 {slip.creator.username.slice(0, 2).toUpperCase()}
               </AvatarFallback>
             </Avatar>
@@ -198,7 +198,7 @@ export default function BetSlipCard({ slip, variant = "default", onClick }: BetS
 
         <div className="flex items-center gap-2">
           <Avatar className="h-8 w-8">
-            <AvatarFallback className="text-xs bg-primary text-primary-foreground">
+            <AvatarFallback className="text-xs bg-primary text-[rgba(24,24,27,0.8)]">
               {slip.creator.username.slice(0, 2).toUpperCase()}
             </AvatarFallback>
           </Avatar>

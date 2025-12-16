@@ -234,7 +234,7 @@ export default function Profile() {
             <CardContent className="p-8">
               <div className="flex flex-col md:flex-row gap-6 items-start">
                 <Avatar className="h-24 w-24">
-                  <AvatarFallback className="text-3xl bg-primary text-primary-foreground">
+                  <AvatarFallback className="text-3xl bg-primary text-[rgba(24,24,27,0.8)]">
                     {username.slice(0, 2).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
@@ -432,7 +432,7 @@ export default function Profile() {
                           {/* Creator Info */}
                           <div className="flex items-center gap-4 p-4 bg-muted/30 rounded-lg">
                             <Avatar className="h-16 w-16">
-                              <AvatarFallback className="text-xl bg-primary text-primary-foreground">
+                              <AvatarFallback className="text-xl bg-primary text-[rgba(24,24,27,0.8)]">
                                 {slip.creator.slice(0, 2).toUpperCase()}
                               </AvatarFallback>
                             </Avatar>
@@ -577,7 +577,7 @@ export default function Profile() {
               <DialogHeader className="pb-4">
                 <div className="flex items-start gap-4">
                   <Avatar className="h-20 w-20">
-                    <AvatarFallback className="text-2xl bg-primary text-primary-foreground">
+                    <AvatarFallback className="text-2xl bg-primary text-[rgba(24,24,27,0.8)]">
                       {selectedTipster.username.slice(0, 2).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
@@ -664,7 +664,7 @@ export default function Profile() {
               <div className="space-y-3 pl-7">
                 <div className="flex items-center gap-4">
                   <Avatar className="h-20 w-20">
-                    <AvatarFallback className="text-2xl bg-primary text-primary-foreground">
+                    <AvatarFallback className="text-2xl bg-primary text-[rgba(24,24,27,0.8)]">
                       {username.slice(0, 2).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>

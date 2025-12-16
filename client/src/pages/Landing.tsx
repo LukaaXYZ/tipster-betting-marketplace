@@ -551,7 +551,7 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
         {/* Creator Header */}
         <div className="flex items-center gap-2">
           <Avatar className="h-10 w-10">
-            <AvatarFallback className="text-sm bg-primary text-primary-foreground">
+            <AvatarFallback className="text-sm bg-primary text-[rgba(24,24,27,0.8)]">
               {slip.creator.username.slice(0, 1).toUpperCase()}
             </AvatarFallback>
           </Avatar>
@@ -764,7 +764,7 @@ export default function Landing() {
                   {/* Avatar */}
                   <div className="mt-2 mb-4 flex justify-center">
                     <Avatar className="h-20 w-20">
-                      <AvatarFallback className="text-2xl bg-primary text-primary-foreground">
+                      <AvatarFallback className="text-2xl bg-primary text-[rgba(24,24,27,0.8)]">
                         {tipster.username.slice(0, 2).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
@@ -843,7 +843,7 @@ export default function Landing() {
                 {/* Creator Info */}
                 <div className="flex items-center gap-2">
                   <Avatar className="h-16 w-16">
-                    <AvatarFallback className="text-xl bg-primary text-primary-foreground">
+                    <AvatarFallback className="text-xl bg-primary text-[rgba(24,24,27,0.8)]">
                       {selectedSlip.creator.username.slice(0, 2).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
@@ -933,7 +933,7 @@ export default function Landing() {
               <DialogHeader className="pb-4">
                 <div className="flex items-start gap-4">
                   <Avatar className="h-20 w-20">
-                    <AvatarFallback className="text-2xl bg-primary text-primary-foreground">
+                    <AvatarFallback className="text-2xl bg-primary text-[rgba(24,24,27,0.8)]">
                       {selectedTipster.username.slice(0, 2).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>

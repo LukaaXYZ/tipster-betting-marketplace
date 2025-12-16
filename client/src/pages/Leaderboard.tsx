@@ -73,7 +73,7 @@ export default function Leaderboard() {
                 </div>
                 
                 <Avatar className="h-20 w-20 mx-auto mb-3">
-                  <AvatarFallback className="text-2xl bg-primary text-primary-foreground">
+                  <AvatarFallback className="text-2xl bg-primary text-[rgba(24,24,27,0.8)]">
                     {tipster.username.slice(0, 2).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
@@ -123,7 +123,7 @@ export default function Leaderboard() {
                     </div>
                     
                     <Avatar className="h-12 w-12">
-                      <AvatarFallback className="bg-primary text-primary-foreground">
+                      <AvatarFallback className="bg-primary text-[rgba(24,24,27,0.8)]">
                         {tipster.username.slice(0, 2).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>

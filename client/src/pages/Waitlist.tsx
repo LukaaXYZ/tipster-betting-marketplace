@@ -110,7 +110,7 @@ export default function Waitlist() {
             {/* Logo/Name */}
             <div className="flex items-center gap-3">
               <div className="h-10 w-10 rounded-lg bg-primary flex items-center justify-center">
-                <LogoIcon className="h-6 w-6 text-primary-foreground" />
+                <LogoIcon className="h-6 w-6" style={{ color: 'rgba(24, 24, 27, 0.8)' }} />
               </div>
               <span className="text-2xl font-bold" data-testid="text-logo">Tipster</span>
             </div>
@@ -305,9 +305,9 @@ export default function Waitlist() {
                       key={i}
                       className="flex items-center justify-between gap-4 px-4 py-2 rounded-lg bg-primary min-w-[200px]"
                     >
-                      <span className="text-sm font-medium text-primary-foreground">{item.team}</span>
+                      <span className="text-sm font-medium text-[rgba(24,24,27,0.8)]">{item.team}</span>
                       <span 
-                        className={`text-lg font-bold text-primary-foreground transition-transform duration-500 ${
+                        className={`text-lg font-bold text-[rgba(24,24,27,0.8)] transition-transform duration-500 ${
                           oddsChanged[i] ? 'scale-125' : 'scale-100'
                         }`}
                       >
@@ -383,7 +383,7 @@ export default function Waitlist() {
                   <div className="h-24 w-24 md:h-32 md:w-32 flex items-center justify-center">
                     <Upload className="h-12 w-12 md:h-16 md:w-16 text-primary" />
                   </div>
-                  <div className="absolute -top-2 -right-2 h-8 w-8 md:h-12 md:w-12 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-sm md:text-lg">
+                  <div className="absolute -top-2 -right-2 h-8 w-8 md:h-12 md:w-12 rounded-full bg-primary flex items-center justify-center text-[rgba(24,24,27,0.8)] font-bold text-sm md:text-lg">
                     1
                   </div>
                 </div>
@@ -403,7 +403,7 @@ export default function Waitlist() {
                   <div className="h-24 w-24 md:h-32 md:w-32 flex items-center justify-center">
                     <Users className="h-12 w-12 md:h-16 md:w-16 text-primary" />
                   </div>
-                  <div className="absolute -top-2 -right-2 h-8 w-8 md:h-12 md:w-12 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-sm md:text-lg">
+                  <div className="absolute -top-2 -right-2 h-8 w-8 md:h-12 md:w-12 rounded-full bg-primary flex items-center justify-center text-[rgba(24,24,27,0.8)] font-bold text-sm md:text-lg">
                     2
                   </div>
                 </div>
@@ -423,7 +423,7 @@ export default function Waitlist() {
                   <div className="h-24 w-24 md:h-32 md:w-32 flex items-center justify-center">
                     <DollarSign className="h-12 w-12 md:h-16 md:w-16 text-primary" />
                   </div>
-                  <div className="absolute -top-2 -right-2 h-8 w-8 md:h-12 md:w-12 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-sm md:text-lg">
+                  <div className="absolute -top-2 -right-2 h-8 w-8 md:h-12 md:w-12 rounded-full bg-primary flex items-center justify-center text-[rgba(24,24,27,0.8)] font-bold text-sm md:text-lg">
                     3
                   </div>
                 </div>

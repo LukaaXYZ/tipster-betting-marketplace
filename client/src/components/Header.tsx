@@ -28,7 +28,7 @@ export default function Header() {
               }}
             >
               <div className="h-10 w-10 rounded-lg bg-primary flex items-center justify-center">
-                <TrendingUp className="h-6 w-6 text-primary-foreground" />
+                <TrendingUp className="h-6 w-6" style={{ color: 'rgba(24, 24, 27, 0.8)' }} />
               </div>
               <span className="text-2xl font-bold">Tipster</span>
             </div>
