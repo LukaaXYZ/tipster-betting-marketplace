@@ -1048,7 +1048,7 @@ export default function Explore() {
         {/* Value Proposition Section */}
         <section className="bg-background py-16 relative">
           <div className="container mx-auto px-4 text-center relative z-10">
-            <Badge className="mx-auto bg-primary text-foreground/80 border-primary mb-6">
+            <Badge className="mx-auto bg-primary text-[rgba(24,24,27,0.8)] border-primary mb-6">
               Risk-Free Betting Tips
             </Badge>
             
