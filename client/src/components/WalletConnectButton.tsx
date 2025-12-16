@@ -1,5 +1,5 @@
 import { useWeb3Modal } from '@web3modal/wagmi/react'
-import { useAccount, useDisconnect } from 'wagmi'
+import { useAccount, useDisconnect, useConnect } from 'wagmi'
 import { Button } from '@/components/ui/button'
 import { Wallet, LogOut } from 'lucide-react'
 import {
@@ -9,14 +9,29 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Link } from 'wouter'
+import { hasValidProjectId } from '@/lib/web3Config'
 
 export function WalletConnectButton() {
   const { open } = useWeb3Modal()
   const { address, isConnected } = useAccount()
   const { disconnect } = useDisconnect()
+  const { connect, connectors } = useConnect()
 
   const formatAddress = (addr: string) => {
     return `${addr.slice(0, 6)}...${addr.slice(-4)}`
+  }
+
+  const handleConnect = () => {
+    if (hasValidProjectId) {
+      open()
+    } else {
+      const injected = connectors.find(c => c.id === 'injected')
+      if (injected) {
+        connect({ connector: injected })
+      } else {
+        open()
+      }
+    }
   }
 
   if (!isConnected) {
@@ -24,7 +39,7 @@ export function WalletConnectButton() {
       <Button
         variant="outline"
         size="sm"
-        onClick={() => open()}
+        onClick={handleConnect}
         className="text-xs md:text-sm px-2.5 md:px-3 min-h-9"
         data-testid="button-connect-wallet"
       >

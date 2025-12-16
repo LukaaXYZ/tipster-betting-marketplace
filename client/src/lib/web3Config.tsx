@@ -5,12 +5,13 @@ import { walletConnect, injected, coinbaseWallet } from 'wagmi/connectors'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { type ReactNode } from 'react'
 
-const projectId = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID || 'demo-project-id'
+const projectId = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID || 'placeholder_id'
+export const hasValidProjectId = Boolean(import.meta.env.VITE_WALLETCONNECT_PROJECT_ID && import.meta.env.VITE_WALLETCONNECT_PROJECT_ID.length > 10)
 
 const metadata = {
   name: 'Tipster',
   description: 'Betting slip marketplace with pay-on-win refunds',
-  url: 'https://tipster.markets',
+  url: typeof window !== 'undefined' ? window.location.origin : 'https://tipster.markets',
   icons: ['https://tipster.markets/icon.png']
 }
 
@@ -23,7 +24,6 @@ export const wagmiConfig = createConfig({
     [mainnet.id]: http(),
   },
   connectors: [
-    walletConnect({ projectId, metadata, showQrModal: false }),
     injected({ shimDisconnect: true }),
     coinbaseWallet({ appName: metadata.name })
   ]
