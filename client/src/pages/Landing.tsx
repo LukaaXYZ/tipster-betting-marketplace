@@ -825,7 +825,7 @@ export default function Landing() {
             Join thousands of users who are making smarter bets with Tipster
           </p>
           <Link href="/explore">
-            <Button size="lg" variant="outline" className="text-lg px-8 bg-white text-foreground hover:bg-white/90 border-white" data-testid="button-explore-cta">
+            <Button size="lg" variant="outline" className="text-lg px-8 bg-white text-gray-900 hover:bg-white/90 border-white" data-testid="button-explore-cta">
               Explore Bet Slips
               <ArrowRight className="ml-2 h-5 w-5" />
             </Button>
