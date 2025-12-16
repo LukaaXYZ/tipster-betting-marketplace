@@ -10,8 +10,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import SportIcon, { SportType } from "@/components/SportIcon";
-import { Clock, TrendingUp, Shield, Lock, Unlock, Flame, Trophy, User, Wallet, CreditCard, Trash2, ArrowLeft } from "lucide-react";
-import { SiApplepay, SiPaypal } from "react-icons/si";
+import { Clock, TrendingUp, Shield, Lock, Unlock, Flame, Trophy, User, Wallet, Trash2, ArrowLeft, AlertCircle } from "lucide-react";
+import { Link } from "wouter";
 
 const mockSlipDetails = {
   id: "1",
@@ -283,58 +283,64 @@ export default function SlipDetail() {
                 )}
 
                 {!isOwnSlip && !isPurchased && (
-                  <div className="space-y-3">
-                    <p className="text-sm font-medium text-muted-foreground">Select Payment Method</p>
+                  <div className="space-y-4">
+                    {/* Wallet Balance Display */}
+                    <div className="flex justify-between items-center p-3 bg-muted/30 rounded-lg">
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <Wallet className="h-4 w-4" />
+                        <span className="text-sm">Your Balance</span>
+                      </div>
+                      <span className="font-semibold" data-testid="text-wallet-balance">${walletBalance.toFixed(2)}</span>
+                    </div>
                     
-                    {/* Wallet Balance Option */}
-                    {walletBalance >= mockSlipDetails.price && (
-                      <Button 
-                        className="w-full justify-between" 
-                        size="lg" 
-                        variant="outline"
-                        onClick={handlePurchase}
-                        data-testid="button-pay-wallet"
-                      >
-                        <div className="flex items-center gap-2">
-                          <Wallet className="h-5 w-5" />
-                          <span>Wallet Balance</span>
+                    {walletBalance >= mockSlipDetails.price ? (
+                      <>
+                        {/* Sufficient Balance - Show Purchase Button */}
+                        <Button 
+                          className="w-full" 
+                          size="lg"
+                          onClick={handlePurchase}
+                          data-testid="button-pay-wallet"
+                        >
+                          <Wallet className="h-5 w-5 mr-2" />
+                          Pay ${mockSlipDetails.price} from Wallet
+                        </Button>
+                        <p className="text-xs text-center text-muted-foreground">
+                          Remaining balance after purchase: ${(walletBalance - mockSlipDetails.price).toFixed(2)}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        {/* Insufficient Balance - Show Deposit CTA */}
+                        <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4">
+                          <div className="flex items-start gap-3">
+                            <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
+                            <div className="space-y-1">
+                              <p className="font-medium text-sm text-amber-800 dark:text-amber-200">Insufficient Balance</p>
+                              <p className="text-xs text-amber-700 dark:text-amber-300">
+                                You need ${(mockSlipDetails.price - walletBalance).toFixed(2)} more to purchase this slip.
+                              </p>
+                            </div>
+                          </div>
                         </div>
-                        <span className="font-semibold">${walletBalance.toFixed(2)}</span>
-                      </Button>
+                        
+                        <Link href="/wallet">
+                          <Button 
+                            className="w-full" 
+                            size="lg"
+                            variant="outline"
+                            data-testid="button-deposit-funds"
+                          >
+                            <Wallet className="h-5 w-5 mr-2" />
+                            Deposit USDC to Wallet
+                          </Button>
+                        </Link>
+                        
+                        <p className="text-xs text-center text-muted-foreground">
+                          Deposit USDC on Polygon, Base, or Arbitrum for the lowest fees
+                        </p>
+                      </>
                     )}
-                    
-                    {/* Apple Pay */}
-                    <Button 
-                      className="w-full justify-start bg-black hover:bg-black/90 text-white" 
-                      size="lg"
-                      onClick={handlePurchase}
-                      data-testid="button-pay-apple"
-                    >
-                      <SiApplepay className="h-6 w-6 mr-2" />
-                      <span>Pay with Apple Pay</span>
-                    </Button>
-                    
-                    {/* PayPal */}
-                    <Button 
-                      className="w-full justify-start bg-[#0070ba] hover:bg-[#005ea6] text-white" 
-                      size="lg"
-                      onClick={handlePurchase}
-                      data-testid="button-pay-paypal"
-                    >
-                      <SiPaypal className="h-5 w-5 mr-2" />
-                      <span>Pay with PayPal</span>
-                    </Button>
-                    
-                    {/* Credit/Debit Card */}
-                    <Button 
-                      className="w-full justify-start" 
-                      size="lg"
-                      onClick={handlePurchase}
-                      data-testid="button-pay-card"
-                    >
-                      <CreditCard className="h-5 w-5 mr-2" />
-                      <span>Pay with Card</span>
-                    </Button>
                   </div>
                 )}
 
