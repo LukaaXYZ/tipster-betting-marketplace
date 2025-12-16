@@ -78,14 +78,11 @@ export async function processWithdrawal(transaction: Transaction): Promise<Withd
     return { success: false, error: `USDC not supported on chain: ${transaction.chain}` };
   }
 
+  let txHash: string | undefined;
+  
   try {
     const formattedKey = privateKey.startsWith('0x') ? privateKey as `0x${string}` : `0x${privateKey}` as `0x${string}`;
     const account = privateKeyToAccount(formattedKey);
-
-    const publicClient = createPublicClient({
-      chain,
-      transport: http(),
-    });
 
     const walletClient = createWalletClient({
       account,
@@ -101,25 +98,43 @@ export async function processWithdrawal(transaction: Transaction): Promise<Withd
       args: [transaction.toAddress as `0x${string}`, usdcAmount],
     });
 
-    const hash = await walletClient.sendTransaction({
+    // Mark as processing before sending to prevent double-processing
+    await storage.updateTransactionStatus(transaction.id, 'processing');
+
+    // Send the transaction
+    txHash = await walletClient.sendTransaction({
       to: usdcAddress,
       data,
     });
 
-    console.log(`Withdrawal sent: ${hash} for transaction ${transaction.id}`);
+    console.log(`Withdrawal sent: ${txHash} for transaction ${transaction.id}`);
 
-    await storage.updateTransactionWithHash(transaction.id, hash, 'completed');
+    // Update with hash - if this fails, tx was still sent successfully
+    try {
+      await storage.updateTransactionWithHash(transaction.id, txHash, 'completed');
+    } catch (storageError) {
+      console.error(`Storage update failed after successful tx ${txHash}:`, storageError);
+      // Still return success since funds were sent
+    }
 
-    return { success: true, txHash: hash };
+    return { success: true, txHash };
 
   } catch (error: any) {
     console.error(`Withdrawal failed for transaction ${transaction.id}:`, error);
     
-    await storage.updateTransactionStatus(transaction.id, 'failed');
+    // Only mark as failed if we haven't sent the transaction yet
+    if (!txHash) {
+      try {
+        await storage.updateTransactionStatus(transaction.id, 'failed');
+      } catch (e) {
+        console.error('Failed to update transaction status:', e);
+      }
+    }
     
     return { 
-      success: false, 
-      error: error.message || 'Transaction failed' 
+      success: !txHash, // If txHash exists, tx was sent successfully despite error
+      txHash,
+      error: txHash ? undefined : (error.message || 'Transaction failed')
     };
   }
 }

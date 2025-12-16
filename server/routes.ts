@@ -638,6 +638,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (isWithdrawalConfigured()) {
         const result = await processWithdrawal(transaction);
+        
+        // If txHash exists, transaction was sent on-chain (even if other errors occurred)
+        if (result.txHash) {
+          return res.json({ 
+            success: true, 
+            balance: newBalance,
+            transactionId: transaction.id,
+            txHash: result.txHash,
+            message: "Withdrawal processed successfully."
+          });
+        }
+        
         if (result.success) {
           return res.json({ 
             success: true, 
@@ -647,7 +659,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             message: "Withdrawal processed successfully."
           });
         } else {
-          // Refund on failure
+          // Only refund if no txHash - meaning no funds were actually sent
           await storage.updateWalletBalance(wallet.id, wallet.balance);
           return res.status(500).json({ 
             error: result.error || "Withdrawal processing failed",
