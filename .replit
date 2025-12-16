@@ -45,3 +45,4 @@ integrations = ["resend:1.0.0", "stripe:2.0.0", "javascript_replit_auth:2.0.0"]
 
 [userenv.shared]
 VITE_WALLETCONNECT_PROJECT_ID = "7f7f87ce7c93649b8af5971f9fd81f8f"
+PLATFORM_WALLET_ADDRESS = "0xbb45dbf61d84205e8d4b08b97bcb88f9ac513ce6"
