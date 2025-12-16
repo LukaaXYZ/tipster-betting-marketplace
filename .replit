@@ -40,3 +40,8 @@ waitForPort = 5000
 
 [agent]
 integrations = ["resend:1.0.0", "stripe:2.0.0", "javascript_replit_auth:2.0.0"]
+
+[userenv]
+
+[userenv.shared]
+VITE_WALLETCONNECT_PROJECT_ID = "7f7f87ce7c93649b8af5971f9fd81f8f"
