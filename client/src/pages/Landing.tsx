@@ -723,7 +723,7 @@ export default function Landing() {
               <Card key={idx} className="no-default-hover-elevate">
                 <CardContent className="p-6">
                   <div className="rounded-lg bg-primary p-3 w-fit mb-4">
-                    <feature.icon className="h-6 w-6 text-foreground/80" />
+                    <feature.icon className="h-6 w-6" style={{ color: 'rgba(24, 24, 27, 0.8)' }} />
                   </div>
                   <h3 className="text-lg font-semibold mb-2">{feature.title}</h3>
                   <p className="text-sm text-muted-foreground">{feature.description}</p>
