@@ -37,6 +37,7 @@ export const transactions = pgTable("transactions", {
   chain: text("chain"),
   fromAddress: text("from_address"),
   toAddress: text("to_address"),
+  circleTransactionId: text("circle_transaction_id"),
   status: text("status").notNull().default("pending"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

@@ -7,6 +7,7 @@ import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClie
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { createPublicClient, http, parseAbi } from "viem";
 import { polygon, base, arbitrum, mainnet } from "viem/chains";
+import * as circleService from "./circle";
 
 // USDC contract addresses per chain
 const USDC_ADDRESSES: Record<string, `0x${string}`> = {
@@ -597,13 +598,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Request withdrawal
+  // Request withdrawal - automated via Circle
   app.post("/api/wallet/withdraw", async (req, res) => {
     try {
-      const { visitorId, amount, toAddress } = req.body;
+      const { visitorId, amount, toAddress, chain = 'polygon' } = req.body;
       
       if (!visitorId || !amount || !toAddress) {
         return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      // Validate address format
+      if (!/^0x[a-fA-F0-9]{40}$/.test(toAddress)) {
+        return res.status(400).json({ error: "Invalid wallet address" });
       }
 
       const wallet = await storage.getWalletByVisitorId(visitorId);
@@ -614,30 +620,77 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const amountInCents = Math.round(amount * 100);
       
+      // Minimum withdrawal $1
+      if (amountInCents < 100) {
+        return res.status(400).json({ error: "Minimum withdrawal is $1.00" });
+      }
+      
       if (wallet.balance < amountInCents) {
         return res.status(400).json({ error: "Insufficient balance" });
       }
-
-      // Create pending withdrawal transaction
-      const transaction = await storage.createTransaction({
-        walletId: wallet.id,
-        type: 'withdrawal',
-        amount: amountInCents,
-        description: `USDC withdrawal request`,
-        toAddress,
-        chain: 'polygon',
-        status: 'pending',
-      });
 
       // Deduct from balance immediately (hold)
       const newBalance = wallet.balance - amountInCents;
       await storage.updateWalletBalance(wallet.id, newBalance);
 
+      // Check if Circle is configured
+      const platformWalletId = process.env.CIRCLE_PLATFORM_WALLET_ID;
+      
+      if (!platformWalletId || !circleService.circleSdk) {
+        // Create pending transaction for manual processing
+        const transaction = await storage.createTransaction({
+          walletId: wallet.id,
+          type: 'withdrawal',
+          amount: amountInCents,
+          description: `USDC withdrawal request (manual)`,
+          toAddress,
+          chain,
+          status: 'pending',
+        });
+
+        return res.json({ 
+          success: true, 
+          balance: newBalance,
+          transactionId: transaction.id,
+          message: "Withdrawal queued for processing."
+        });
+      }
+
+      // Execute automated withdrawal via Circle
+      const withdrawalResult = await circleService.executeWithdrawal(
+        platformWalletId,
+        toAddress,
+        amountInCents,
+        chain
+      );
+
+      if (!withdrawalResult.success) {
+        // Refund balance if Circle transaction failed
+        await storage.updateWalletBalance(wallet.id, wallet.balance);
+        return res.status(500).json({ 
+          error: withdrawalResult.error || "Withdrawal failed" 
+        });
+      }
+
+      // Create completed transaction record
+      const transaction = await storage.createTransaction({
+        walletId: wallet.id,
+        type: 'withdrawal',
+        amount: amountInCents,
+        description: `USDC withdrawal`,
+        toAddress,
+        chain,
+        status: 'completed',
+        txHash: withdrawalResult.transactionHash,
+        circleTransactionId: withdrawalResult.transactionId,
+      });
+
       return res.json({ 
         success: true, 
         balance: newBalance,
         transactionId: transaction.id,
-        message: "Withdrawal request submitted. Processing within 24 hours."
+        txHash: withdrawalResult.transactionHash,
+        message: "Withdrawal processed successfully!"
       });
     } catch (error) {
       console.error("Withdrawal error:", error);
