@@ -24,11 +24,13 @@ export interface IStorage {
   getWalletByVisitorId(visitorId: string): Promise<Wallet | undefined>;
   getOrCreateWallet(visitorId: string): Promise<Wallet>;
   updateWalletBalance(walletId: string, newBalance: number): Promise<Wallet>;
+  updateWalletAddress(walletId: string, walletAddress: string): Promise<Wallet>;
   
   // Transaction methods
   createTransaction(transaction: InsertTransaction): Promise<Transaction>;
   getTransactionsByWalletId(walletId: string): Promise<Transaction[]>;
   getTransactionByStripeSessionId(sessionId: string): Promise<Transaction | undefined>;
+  getTransactionByTxHash(txHash: string): Promise<Transaction | undefined>;
   updateTransactionStatus(id: string, status: string): Promise<Transaction>;
 }
 
@@ -103,6 +105,15 @@ export class DbStorage implements IStorage {
     return result[0];
   }
 
+  async updateWalletAddress(walletId: string, walletAddress: string): Promise<Wallet> {
+    const result = await db
+      .update(wallets)
+      .set({ walletAddress, updatedAt: new Date() })
+      .where(eq(wallets.id, walletId))
+      .returning();
+    return result[0];
+  }
+
   async createTransaction(transaction: InsertTransaction): Promise<Transaction> {
     const result = await db.insert(transactions).values(transaction).returning();
     return result[0];
@@ -121,6 +132,14 @@ export class DbStorage implements IStorage {
       .select()
       .from(transactions)
       .where(eq(transactions.stripeSessionId, sessionId));
+    return result[0];
+  }
+
+  async getTransactionByTxHash(txHash: string): Promise<Transaction | undefined> {
+    const result = await db
+      .select()
+      .from(transactions)
+      .where(eq(transactions.txHash, txHash));
     return result[0];
   }
 

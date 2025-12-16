@@ -13,6 +13,7 @@ export const users = pgTable("users", {
 export const wallets = pgTable("wallets", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   visitorId: text("visitor_id").notNull().unique(),
+  walletAddress: text("wallet_address"),
   balance: integer("balance").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -34,6 +35,10 @@ export const transactions = pgTable("transactions", {
   amount: integer("amount").notNull(),
   description: text("description"),
   stripeSessionId: text("stripe_session_id"),
+  txHash: text("tx_hash"),
+  chain: text("chain"),
+  fromAddress: text("from_address"),
+  toAddress: text("to_address"),
   status: text("status").notNull().default("pending"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

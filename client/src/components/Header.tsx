@@ -2,6 +2,7 @@ import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { TrendingUp } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { WalletConnectButton } from "@/components/WalletConnectButton";
 
 export default function Header() {
   const [location] = useLocation();
@@ -9,7 +10,6 @@ export default function Header() {
   const navItems = [
     { path: "/explore", label: "Explore", mobileLabel: "Explore" },
     { path: "/create", label: "Create Slip", mobileLabel: "Create" },
-    { path: "/wallet", label: "Wallet", mobileLabel: "Wallet" },
     { path: "/profile", label: "Profile", mobileLabel: "Me" },
   ];
 
@@ -58,6 +58,7 @@ export default function Header() {
                 </Link>
               );
             })}
+            <WalletConnectButton />
             <ThemeToggle />
           </nav>
         </div>

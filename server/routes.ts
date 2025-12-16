@@ -398,6 +398,123 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Link wallet address to platform account
+  app.post("/api/wallet/link-address", async (req, res) => {
+    try {
+      const { visitorId, walletAddress } = req.body;
+      
+      if (!visitorId || !walletAddress) {
+        return res.status(400).json({ error: "Missing visitor ID or wallet address" });
+      }
+
+      const wallet = await storage.getOrCreateWallet(visitorId);
+      await storage.updateWalletAddress(wallet.id, walletAddress);
+      
+      return res.json({ success: true, walletId: wallet.id });
+    } catch (error) {
+      console.error("Link wallet address error:", error);
+      return res.status(500).json({ error: "Failed to link wallet address" });
+    }
+  });
+
+  // Record crypto deposit (called after on-chain transaction is confirmed)
+  app.post("/api/wallet/crypto-deposit", async (req, res) => {
+    try {
+      const { visitorId, txHash, amount, chain, fromAddress } = req.body;
+      
+      if (!visitorId || !txHash || !amount || !chain || !fromAddress) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      // Check if transaction already processed
+      const existingTx = await storage.getTransactionByTxHash(txHash);
+      if (existingTx) {
+        return res.status(200).json({ 
+          success: true, 
+          alreadyProcessed: true,
+          message: "Transaction already recorded"
+        });
+      }
+
+      const wallet = await storage.getOrCreateWallet(visitorId);
+      const amountInCents = Math.round(amount * 100);
+
+      // Create transaction record
+      const transaction = await storage.createTransaction({
+        walletId: wallet.id,
+        type: 'deposit',
+        amount: amountInCents,
+        description: `USDC deposit on ${chain}`,
+        txHash,
+        chain,
+        fromAddress,
+        toAddress: process.env.PLATFORM_WALLET_ADDRESS || '0x742d35Cc6634C0532925a3b844Bc9e7595f9dE8B',
+        status: 'completed',
+      });
+
+      // Credit wallet balance
+      const newBalance = wallet.balance + amountInCents;
+      await storage.updateWalletBalance(wallet.id, newBalance);
+
+      return res.json({ 
+        success: true, 
+        balance: newBalance,
+        transactionId: transaction.id
+      });
+    } catch (error) {
+      console.error("Crypto deposit error:", error);
+      return res.status(500).json({ error: "Failed to record deposit" });
+    }
+  });
+
+  // Request withdrawal
+  app.post("/api/wallet/withdraw", async (req, res) => {
+    try {
+      const { visitorId, amount, toAddress } = req.body;
+      
+      if (!visitorId || !amount || !toAddress) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      const wallet = await storage.getWalletByVisitorId(visitorId);
+      
+      if (!wallet) {
+        return res.status(404).json({ error: "Wallet not found" });
+      }
+
+      const amountInCents = Math.round(amount * 100);
+      
+      if (wallet.balance < amountInCents) {
+        return res.status(400).json({ error: "Insufficient balance" });
+      }
+
+      // Create pending withdrawal transaction
+      const transaction = await storage.createTransaction({
+        walletId: wallet.id,
+        type: 'withdrawal',
+        amount: amountInCents,
+        description: `USDC withdrawal request`,
+        toAddress,
+        chain: 'polygon',
+        status: 'pending',
+      });
+
+      // Deduct from balance immediately (hold)
+      const newBalance = wallet.balance - amountInCents;
+      await storage.updateWalletBalance(wallet.id, newBalance);
+
+      return res.json({ 
+        success: true, 
+        balance: newBalance,
+        transactionId: transaction.id,
+        message: "Withdrawal request submitted. Processing within 24 hours."
+      });
+    } catch (error) {
+      console.error("Withdrawal error:", error);
+      return res.status(500).json({ error: "Failed to process withdrawal" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
