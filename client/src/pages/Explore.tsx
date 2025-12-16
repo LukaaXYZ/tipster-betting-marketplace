@@ -905,7 +905,7 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
         </div>
 
         {/* Dashed Box - Leg Info */}
-        <div className="border-2 border-dashed border-muted-foreground/30 rounded-lg p-4 text-center flex-1 flex flex-col min-h-[120px]">
+        <div className="border border-muted/60 bg-muted/20 rounded-lg p-4 text-center flex-1 flex flex-col min-h-[120px]">
           <div>
             <h3 className="text-lg font-semibold mb-1">
               {slip.legsCount} Leg{slip.legsCount !== 1 ? 's' : ''}
