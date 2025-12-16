@@ -909,7 +909,7 @@ export default function Landing() {
               </div>
 
               {/* Fixed Purchase Button */}
-              <div className="shrink-0 border-t bg-card p-6 space-y-2 shadow-lg">
+              <div className="shrink-0 border-t bg-card p-6 space-y-2 shadow-lg rounded-b-lg">
                 <Link href={`/slip/${selectedSlip.id}`}>
                   <Button className="w-full" size="lg" data-testid="button-purchase-dialog">
                     Purchase for ${selectedSlip.price}
