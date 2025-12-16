@@ -40,3 +40,8 @@ waitForPort = 5000
 
 [agent]
 integrations = ["resend:1.0.0", "stripe:2.0.0", "javascript_replit_auth:2.0.0"]
+
+[userenv]
+
+[userenv.shared]
+CIRCLE_PLATFORM_WALLET_ID = "636279b0-3199-5bae-a098-6d1d8b81b445"

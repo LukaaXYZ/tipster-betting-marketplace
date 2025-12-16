@@ -916,10 +916,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(500).json({ error: "Failed to create wallet set" });
       }
 
-      // Create wallet on Polygon (lowest fees)
+      // Create wallet on Polygon testnet for TEST API key, or mainnet for LIVE API key
+      const isTestKey = process.env.CIRCLE_API_KEY?.startsWith('TEST_');
+      const blockchain = isTestKey ? 'MATIC-AMOY' : 'MATIC';
+      
       const walletResponse = await circleService.circleSdk.createWallets({
         walletSetId,
-        blockchains: ['MATIC' as any],
+        blockchains: [blockchain as any],
         count: 1,
         accountType: 'EOA'
       });
