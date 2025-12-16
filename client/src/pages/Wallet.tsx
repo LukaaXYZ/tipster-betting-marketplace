@@ -76,6 +76,24 @@ export default function Wallet() {
     window.scrollTo(0, 0);
   }, []);
 
+  // Link wallet address to platform account when connected
+  useEffect(() => {
+    if (isConnected && address) {
+      const linkAddress = async () => {
+        try {
+          await fetch('/api/wallet/link-address', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ visitorId, walletAddress: address }),
+          });
+        } catch (error) {
+          console.error('Failed to link wallet address:', error);
+        }
+      };
+      linkAddress();
+    }
+  }, [isConnected, address, visitorId]);
+
   useEffect(() => {
     if (txHash) {
       setPendingTxHash(txHash);

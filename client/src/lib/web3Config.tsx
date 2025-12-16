@@ -89,4 +89,4 @@ export const USDC_ABI = [
   }
 ] as const
 
-export const PLATFORM_WALLET = '0x742d35Cc6634C0532925a3b844Bc9e7595f9dE8B' as const
+export const PLATFORM_WALLET = '0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb0' as const
