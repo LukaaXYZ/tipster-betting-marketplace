@@ -1089,11 +1089,11 @@ export default function Explore() {
             {/* View Toggle */}
             <div className="flex justify-center mb-8">
               <Tabs value={bottomView} onValueChange={(value) => setBottomView(value as "trending" | "leaderboard")}>
-                <TabsList className="grid grid-cols-2 w-full sm:w-[400px] p-0 h-auto bg-muted">
+                <TabsList className="grid grid-cols-2 w-full sm:w-[400px] p-1 h-auto bg-muted gap-1">
                   <TabsTrigger 
                     value="trending" 
                     data-testid="tab-trending"
-                    className="data-[state=active]:bg-[#E1F33F] data-[state=active]:text-[rgba(24,24,27,0.8)] data-[state=active]:shadow-none rounded-md py-2 px-3 m-1 h-full"
+                    className="data-[state=active]:bg-[#E1F33F] data-[state=active]:text-[rgba(24,24,27,0.8)] data-[state=active]:shadow-none rounded-md py-2 px-3"
                   >
                     <Flame className="h-4 w-4 mr-1 sm:mr-2 flex-shrink-0" />
                     <span className="text-sm sm:text-base font-medium">Trending Slips</span>
@@ -1101,7 +1101,7 @@ export default function Explore() {
                   <TabsTrigger 
                     value="leaderboard" 
                     data-testid="tab-leaderboard"
-                    className="data-[state=active]:bg-[#E1F33F] data-[state=active]:text-[rgba(24,24,27,0.8)] data-[state=active]:shadow-none rounded-md py-2 px-3 m-1 h-full"
+                    className="data-[state=active]:bg-[#E1F33F] data-[state=active]:text-[rgba(24,24,27,0.8)] data-[state=active]:shadow-none rounded-md py-2 px-3"
                   >
                     <Trophy className="h-4 w-4 mr-1 sm:mr-2 flex-shrink-0" />
                     <span className="text-sm sm:text-base font-medium">Leaderboard</span>
