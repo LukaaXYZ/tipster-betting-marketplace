@@ -10,8 +10,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import SportIcon, { SportType } from "@/components/SportIcon";
-import { Clock, TrendingUp, Shield, Lock, Unlock, Flame, Trophy, User, Wallet, Trash2, ArrowLeft, AlertCircle } from "lucide-react";
+import { Clock, TrendingUp, Shield, Lock, Unlock, Flame, Trophy, User, Wallet, Trash2, ArrowLeft, ExternalLink } from "lucide-react";
 import { Link } from "wouter";
+import { useAccount } from 'wagmi';
+import { useWeb3Modal } from '@web3modal/wagmi/react';
 
 const mockSlipDetails = {
   id: "1",
@@ -62,8 +64,13 @@ export default function SlipDetail() {
   const [isPurchased, setIsPurchased] = useState(false);
   const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false);
   
+  // Web3 wallet connection
+  const { address, isConnected } = useAccount();
+  const { open } = useWeb3Modal();
+  
   // Mock wallet balance - in real app this would come from user data
   const walletBalance = 25.50;
+  const hasSufficientBalance = walletBalance >= mockSlipDetails.price;
   
   // Check if this is the user's own slip (IDs starting with 'c' are created by user)
   const isOwnSlip = params?.id?.startsWith('c');
@@ -79,6 +86,21 @@ export default function SlipDetail() {
       description: "Bet details unlocked! You'll only be charged if it wins.",
     });
     console.log("Purchased slip:", params?.id);
+  };
+
+  const handleDirectPay = () => {
+    if (!isConnected) {
+      open();
+      return;
+    }
+    // In production, this would trigger a USDC transfer
+    // For now, mock the purchase
+    setIsPurchased(true);
+    toast({
+      title: "Slip Purchased!",
+      description: "Payment confirmed! Bet details unlocked.",
+    });
+    console.log("Direct pay for slip:", params?.id, "from:", address);
   };
 
   const handleDelete = () => {
@@ -284,63 +306,68 @@ export default function SlipDetail() {
 
                 {!isOwnSlip && !isPurchased && (
                   <div className="space-y-4">
-                    {/* Wallet Balance Display */}
-                    <div className="flex justify-between items-center p-3 bg-muted/30 rounded-lg">
-                      <div className="flex items-center gap-2 text-muted-foreground">
-                        <Wallet className="h-4 w-4" />
-                        <span className="text-sm">Your Balance</span>
-                      </div>
-                      <span className="font-semibold" data-testid="text-wallet-balance">${walletBalance.toFixed(2)}</span>
-                    </div>
+                    <p className="text-sm font-medium text-muted-foreground">Payment Options</p>
                     
-                    {walletBalance >= mockSlipDetails.price ? (
-                      <>
-                        {/* Sufficient Balance - Show Purchase Button */}
-                        <Button 
-                          className="w-full" 
-                          size="lg"
-                          onClick={handlePurchase}
-                          data-testid="button-pay-wallet"
-                        >
-                          <Wallet className="h-5 w-5 mr-2" />
-                          Pay ${mockSlipDetails.price} from Wallet
-                        </Button>
-                        <p className="text-xs text-center text-muted-foreground">
-                          Remaining balance after purchase: ${(walletBalance - mockSlipDetails.price).toFixed(2)}
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        {/* Insufficient Balance - Show Deposit CTA */}
-                        <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4">
-                          <div className="flex items-start gap-3">
-                            <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
-                            <div className="space-y-1">
-                              <p className="font-medium text-sm text-amber-800 dark:text-amber-200">Insufficient Balance</p>
-                              <p className="text-xs text-amber-700 dark:text-amber-300">
-                                You need ${(mockSlipDetails.price - walletBalance).toFixed(2)} more to purchase this slip.
-                              </p>
-                            </div>
-                          </div>
+                    {/* Option 1: Pay from Tipster Wallet */}
+                    <div className="space-y-2">
+                      <Button 
+                        className="w-full justify-between" 
+                        size="lg"
+                        variant={hasSufficientBalance ? "default" : "outline"}
+                        onClick={handlePurchase}
+                        disabled={!hasSufficientBalance}
+                        data-testid="button-pay-wallet"
+                      >
+                        <div className="flex items-center gap-2">
+                          <Wallet className="h-5 w-5" />
+                          <span>Pay from Wallet</span>
                         </div>
-                        
-                        <Link href="/wallet">
-                          <Button 
-                            className="w-full" 
-                            size="lg"
-                            variant="outline"
-                            data-testid="button-deposit-funds"
-                          >
-                            <Wallet className="h-5 w-5 mr-2" />
-                            Deposit USDC to Wallet
-                          </Button>
-                        </Link>
-                        
+                        <span className={hasSufficientBalance ? "" : "text-muted-foreground"}>
+                          ${walletBalance.toFixed(2)}
+                        </span>
+                      </Button>
+                      {hasSufficientBalance ? (
                         <p className="text-xs text-center text-muted-foreground">
-                          Deposit USDC on Polygon, Base, or Arbitrum for the lowest fees
+                          Remaining after purchase: ${(walletBalance - mockSlipDetails.price).toFixed(2)}
                         </p>
-                      </>
-                    )}
+                      ) : (
+                        <p className="text-xs text-center text-muted-foreground">
+                          Need ${(mockSlipDetails.price - walletBalance).toFixed(2)} more · <Link href="/wallet" className="text-primary hover:underline">Deposit funds</Link>
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="relative">
+                      <div className="absolute inset-0 flex items-center">
+                        <span className="w-full border-t" />
+                      </div>
+                      <div className="relative flex justify-center text-xs uppercase">
+                        <span className="bg-card px-2 text-muted-foreground">or</span>
+                      </div>
+                    </div>
+
+                    {/* Option 2: Pay directly with crypto wallet */}
+                    <div className="space-y-2">
+                      <Button 
+                        className="w-full justify-between" 
+                        size="lg"
+                        variant="outline"
+                        onClick={handleDirectPay}
+                        data-testid="button-pay-crypto"
+                      >
+                        <div className="flex items-center gap-2">
+                          <ExternalLink className="h-5 w-5" />
+                          <span>{isConnected ? "Pay with Connected Wallet" : "Connect Wallet to Pay"}</span>
+                        </div>
+                        <span className="text-xs text-muted-foreground">USDC</span>
+                      </Button>
+                      <p className="text-xs text-center text-muted-foreground">
+                        {isConnected 
+                          ? `Connected: ${address?.slice(0, 6)}...${address?.slice(-4)} · Refunds go to your Tipster wallet`
+                          : "Pay directly via MetaMask, WalletConnect, etc."
+                        }
+                      </p>
+                    </div>
                   </div>
                 )}
 
