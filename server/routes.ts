@@ -1,12 +1,13 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertWaitlistSchema } from "@shared/schema";
+import { insertWaitlistSchema, insertBetSlipSchema } from "@shared/schema";
 import { Resend } from "resend";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { createPublicClient, http, parseAbi } from "viem";
 import { polygon, base, arbitrum, mainnet } from "viem/chains";
+import { getSports, getOddsForSport, getChampionships, getUpcomingOdds } from "./oddsService";
 
 // USDC contract addresses per chain
 const USDC_ADDRESSES: Record<string, `0x${string}`> = {
@@ -911,6 +912,165 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Get sales error:", error);
       return res.status(500).json({ error: "Failed to get sales" });
+    }
+  });
+
+  // ==================== ODDS API ROUTES ====================
+
+  // Get available sports
+  app.get("/api/sports", async (req, res) => {
+    try {
+      const sports = await getSports();
+      return res.json({ sports });
+    } catch (error) {
+      console.error("Get sports error:", error);
+      return res.status(500).json({ error: "Failed to fetch sports" });
+    }
+  });
+
+  // Get odds for a specific sport
+  app.get("/api/events/:sportKey", async (req, res) => {
+    try {
+      const { sportKey } = req.params;
+      const regions = (req.query.regions as string) || "eu";
+      const markets = (req.query.markets as string) || "h2h";
+      
+      const events = await getOddsForSport(sportKey, regions, markets);
+      return res.json({ events });
+    } catch (error) {
+      console.error("Get events error:", error);
+      return res.status(500).json({ error: "Failed to fetch events" });
+    }
+  });
+
+  // Get championships with games (transformed for frontend)
+  app.get("/api/championships", async (req, res) => {
+    try {
+      const sportKeys = req.query.sports 
+        ? (req.query.sports as string).split(",") 
+        : [];
+      const championships = await getChampionships(sportKeys);
+      return res.json({ championships });
+    } catch (error) {
+      console.error("Get championships error:", error);
+      return res.status(500).json({ error: "Failed to fetch championships" });
+    }
+  });
+
+  // Get upcoming odds across all sports
+  app.get("/api/upcoming", async (req, res) => {
+    try {
+      const regions = (req.query.regions as string) || "eu";
+      const events = await getUpcomingOdds(regions);
+      return res.json({ events });
+    } catch (error) {
+      console.error("Get upcoming error:", error);
+      return res.status(500).json({ error: "Failed to fetch upcoming events" });
+    }
+  });
+
+  // ==================== BET SLIP ROUTES ====================
+
+  // Create a new bet slip
+  app.post("/api/slips", isAuthenticated, async (req: any, res) => {
+    try {
+      const creatorId = req.user.claims.sub;
+      const { title, description, legs, totalOdds, price, expiresAt } = req.body;
+
+      if (!legs || !Array.isArray(legs) || legs.length === 0) {
+        return res.status(400).json({ error: "At least one bet leg is required" });
+      }
+
+      if (!price || price <= 0) {
+        return res.status(400).json({ error: "Price must be greater than 0" });
+      }
+
+      const slip = await storage.createBetSlip({
+        creatorId,
+        title: title || `${legs.length}-Leg Parlay`,
+        description,
+        legs: JSON.stringify(legs),
+        totalOdds: String(totalOdds),
+        price: Math.round(price * 100), // Convert to cents
+        status: "active",
+        expiresAt: expiresAt ? new Date(expiresAt) : null,
+      });
+
+      return res.json({ 
+        success: true, 
+        slip: {
+          ...slip,
+          legs: JSON.parse(slip.legs),
+          price: slip.price / 100,
+        }
+      });
+    } catch (error) {
+      console.error("Create slip error:", error);
+      return res.status(500).json({ error: "Failed to create bet slip" });
+    }
+  });
+
+  // Get all active bet slips (marketplace)
+  app.get("/api/slips", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+      const slips = await storage.getActiveBetSlips(limit);
+      
+      const formattedSlips = slips.map(slip => ({
+        ...slip,
+        legs: JSON.parse(slip.legs),
+        price: slip.price / 100,
+        totalOdds: parseFloat(slip.totalOdds),
+      }));
+
+      return res.json({ slips: formattedSlips });
+    } catch (error) {
+      console.error("Get slips error:", error);
+      return res.status(500).json({ error: "Failed to fetch bet slips" });
+    }
+  });
+
+  // Get a specific bet slip
+  app.get("/api/slips/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const slip = await storage.getBetSlipById(id);
+      
+      if (!slip) {
+        return res.status(404).json({ error: "Bet slip not found" });
+      }
+
+      return res.json({ 
+        slip: {
+          ...slip,
+          legs: JSON.parse(slip.legs),
+          price: slip.price / 100,
+          totalOdds: parseFloat(slip.totalOdds),
+        }
+      });
+    } catch (error) {
+      console.error("Get slip error:", error);
+      return res.status(500).json({ error: "Failed to fetch bet slip" });
+    }
+  });
+
+  // Get user's created slips
+  app.get("/api/user/slips", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const slips = await storage.getBetSlipsByCreatorId(userId);
+      
+      const formattedSlips = slips.map(slip => ({
+        ...slip,
+        legs: JSON.parse(slip.legs),
+        price: slip.price / 100,
+        totalOdds: parseFloat(slip.totalOdds),
+      }));
+
+      return res.json({ slips: formattedSlips });
+    } catch (error) {
+      console.error("Get user slips error:", error);
+      return res.status(500).json({ error: "Failed to fetch your bet slips" });
     }
   });
 

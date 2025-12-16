@@ -86,3 +86,40 @@ export const insertOrderSchema = createInsertSchema(orders).omit({
 
 export type InsertOrder = z.infer<typeof insertOrderSchema>;
 export type Order = typeof orders.$inferSelect;
+
+// Bet Slips table for storing created slips
+export const betSlips = pgTable("bet_slips", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  creatorId: varchar("creator_id").notNull(),
+  title: text("title"),
+  description: text("description"),
+  legs: text("legs").notNull(), // JSON string of bet legs
+  totalOdds: text("total_odds").notNull(), // Stored as string for precision
+  price: integer("price").notNull(), // Price in cents
+  status: text("status").notNull().default("active"), // active, settled
+  result: text("result"), // win, lose, pending
+  salesCount: integer("sales_count").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  expiresAt: timestamp("expires_at"),
+});
+
+export const insertBetSlipSchema = createInsertSchema(betSlips).omit({
+  id: true,
+  createdAt: true,
+  salesCount: true,
+});
+
+export type InsertBetSlip = z.infer<typeof insertBetSlipSchema>;
+export type BetSlip = typeof betSlips.$inferSelect;
+
+// Type for individual bet leg within a slip
+export interface BetLeg {
+  id: string;
+  eventId: string;
+  sportKey: string;
+  event: string; // "Team A vs Team B"
+  selection: string; // "home", "away", "draw"
+  selectionLabel: string; // "Team A to Win"
+  odds: number;
+  commenceTime: string;
+}

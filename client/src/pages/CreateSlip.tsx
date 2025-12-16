@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -14,9 +16,10 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import SportIcon, { SportType } from "@/components/SportIcon";
-import { Plus, Trash2, ChevronUp, ChevronDown, ArrowLeft, Search, X, ShoppingCart } from "lucide-react";
+import { Plus, Trash2, ChevronUp, ChevronDown, ArrowLeft, Search, X, ShoppingCart, Loader2 } from "lucide-react";
 import { GiSoccerBall, GiTennisBall, GiBasketballBall, GiBaseballBat, GiAmericanFootballBall, GiHockey } from "react-icons/gi";
 
 interface BetLeg {
@@ -310,10 +313,58 @@ export default function CreateSlip() {
   
   // Mock user authentication check - replace with actual auth later
   const [isUserRegistered, setIsUserRegistered] = useState(true);
-  const [selectedChampionship, setSelectedChampionship] = useState<Championship>(mockChampionships[0]);
   const [visibleGamesCount, setVisibleGamesCount] = useState<Record<string, number>>({});
   const [selectedGame, setSelectedGame] = useState<Game | null>(null);
   const [betCategory, setBetCategory] = useState("main");
+  const [selectedChampionshipId, setSelectedChampionshipId] = useState<string | null>(null);
+
+  // Fetch live odds from API
+  const { data: championshipsData, isLoading: isLoadingChampionships } = useQuery<{ championships: Championship[] }>({
+    queryKey: ['/api/championships'],
+  });
+
+  // Use API data or fallback to mock data
+  const championships = championshipsData?.championships?.length 
+    ? championshipsData.championships 
+    : mockChampionships;
+
+  // Get selected championship (or first available)
+  const selectedChampionship = selectedChampionshipId 
+    ? championships.find(c => c.id === selectedChampionshipId) || championships[0]
+    : championships[0];
+
+  // Update selection when data loads
+  useEffect(() => {
+    if (championships.length > 0 && !selectedChampionshipId) {
+      setSelectedChampionshipId(championships[0].id);
+    }
+  }, [championships, selectedChampionshipId]);
+
+  const setSelectedChampionship = (championship: Championship) => {
+    setSelectedChampionshipId(championship.id);
+  };
+
+  // Create bet slip mutation
+  const createSlipMutation = useMutation({
+    mutationFn: async (slipData: { title: string; description: string; legs: any[]; totalOdds: number; price: number }) => {
+      const response = await apiRequest('POST', '/api/slips', slipData);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/slips'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/user/slips'] });
+      setShowConfirmDialog(false);
+      setShowSuccessDialog(true);
+      setLegs([]);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create bet slip",
+        variant: "destructive",
+      });
+    },
+  });
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -378,11 +429,23 @@ export default function CreateSlip() {
   };
 
   const confirmListSlip = () => {
-    // Logic to list the slip for sale
-    setShowConfirmDialog(false);
-    setShowSuccessDialog(true);
-    // Reset the slip after listing
-    setLegs([]);
+    // Create the bet slip via API
+    createSlipMutation.mutate({
+      title: title || `${legs.length}-Leg Parlay`,
+      description: insight,
+      legs: legs.map(leg => ({
+        id: leg.id,
+        eventId: leg.id,
+        sportKey: leg.sport,
+        event: leg.event,
+        selection: leg.selection,
+        selectionLabel: leg.selection,
+        odds: leg.odds,
+        commenceTime: new Date().toISOString(),
+      })),
+      totalOdds: calculateCombinedOdds(),
+      price: price,
+    });
   };
 
   const goToMySlips = () => {
