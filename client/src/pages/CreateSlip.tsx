@@ -273,8 +273,39 @@ export default function CreateSlip() {
 
   const hasRealOdds = matchOdds?.markets && matchOdds.markets.length > 0;
   
+  // Define the specific markets to show under "Main" tab (like Stake does)
+  const MAIN_MARKET_PATTERNS = [
+    // 1x2 (Match Result)
+    { pattern: /^(1x2|match result|match winner|full\s*time\s*result)$/i, name: '1X2' },
+    { pattern: /1x2/i, name: '1X2' },
+    { pattern: /match\s*(result|winner)/i, name: '1X2' },
+    // Draw No Bet
+    { pattern: /draw\s*no\s*bet|dnb/i, name: 'Draw No Bet' },
+    // Double Chance
+    { pattern: /double\s*chance/i, name: 'Double Chance' },
+    // Asian Total (Over/Under with .25, .75 lines)
+    { pattern: /asian\s*total|asian\s*(over|under)|total\s*goals?\s*asian/i, name: 'Asian Total' },
+    // Asian Handicap
+    { pattern: /asian\s*handicap|ah\s*[+-]?\d/i, name: 'Asian Handicap' },
+    // Both Teams to Score
+    { pattern: /both\s*teams?\s*to\s*score|btts/i, name: 'Both Teams to Score' },
+    // 1X2 & Both Teams to Score (combo)
+    { pattern: /(1x2|result).*(both|btts)|(both|btts).*(1x2|result)|match\s*result.*both|both.*match\s*result/i, name: '1X2 & Both Teams to Score' },
+    // Halftime/Fulltime
+    { pattern: /half\s*time.*full\s*time|ht.*ft|halftime.*fulltime/i, name: 'Halftime/Fulltime' },
+    // Anytime Goal Scorer
+    { pattern: /anytime\s*goal\s*scorer|anytime\s*scorer/i, name: 'Anytime Goal Scorer' },
+  ];
+
+  const isMainMarket = (marketName: string): boolean => {
+    return MAIN_MARKET_PATTERNS.some(({ pattern }) => pattern.test(marketName));
+  };
+
   const classifyMarket = (marketName: string): 'main' | 'goals' | 'corners' | 'cards' | 'other' => {
     const lowerName = marketName.toLowerCase().replace(/[^a-z0-9]/g, ' ').replace(/\s+/g, ' ');
+    
+    // First check if it's one of the specific main markets
+    if (isMainMarket(marketName)) return 'main';
     
     const cornerPatterns = ['corner', 'corners'];
     if (cornerPatterns.some(p => lowerName.includes(p))) return 'corners';
@@ -290,6 +321,7 @@ export default function CreateSlip() {
     ];
     if (goalPatterns.some(p => lowerName.includes(p))) return 'goals';
     
+    // Legacy main patterns for fallback
     const mainPatterns = [
       '1x2', 'fulltime', 'full time', 'match winner', 'match result', 
       'home draw away', 'home away', 'double chance', 'both team', 'btts',
@@ -347,19 +379,11 @@ export default function CreateSlip() {
 
   const categorizedMarkets = getCategorizedMarkets(matchOdds);
   
-  const allMarkets = matchOdds?.markets?.map(market => ({
-    name: market.name,
-    options: market.outcomes.map(outcome => ({
-      label: outcome.label,
-      odds: outcome.odds,
-      selection: `${outcome.label} (${market.name})`,
-      bookmaker: outcome.bookmaker
-    }))
-  })) || [];
-  
-  const mainMarketsToShow = categorizedMarkets.main.length > 0 
-    ? categorizedMarkets.main 
-    : allMarkets;
+  // Filter main markets to only show the specific markets we want (like Stake)
+  // Only display markets if they have odds data available
+  const mainMarketsToShow = categorizedMarkets.main.filter(market => 
+    isMainMarket(market.name) && market.options.length > 0
+  );
 
   return (
     <div className="flex flex-col h-screen overflow-hidden">
