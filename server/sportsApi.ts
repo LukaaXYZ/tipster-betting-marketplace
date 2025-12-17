@@ -238,44 +238,71 @@ export function transformLeague(league: League): TransformedLeague {
   };
 }
 
-export interface TransformedOdds {
-  matchId: string;
-  markets: {
-    name: string;
-    outcomes: {
-      label: string;
-      odds: number;
-      bookmaker: string;
-    }[];
-  }[];
+// Stable machine-readable keys for storage and auditing
+export type MarketKey = 'h2h' | 'double_chance' | 'btts' | 'totals_goals' | 'asian_handicap';
+export type OutcomeKey = 'home' | 'draw' | 'away' | 'home_or_draw' | 'home_or_away' | 'draw_or_away' | 'yes' | 'no' | 'over' | 'under';
+export type Side = 'home' | 'away';
+
+export interface TransformedOutcome {
+  label: string;           // UI display label
+  odds: number;
+  bookmaker: string;
+  marketKey: MarketKey;    // Stable machine-readable key
+  outcomeKey: OutcomeKey;  // Stable outcome identifier
+  line?: number;           // For totals/handicaps (e.g., 2.5)
+  side?: Side;             // For Asian Handicap (home/away)
 }
 
-// Market definitions mapping API field keys to human-readable names
-const MARKET_DEFINITIONS = {
-  // Match Result (1X2)
-  'Match Result': [
-    { key: 'odd_1', label: 'Home Win' },
-    { key: 'odd_x', label: 'Draw' },
-    { key: 'odd_2', label: 'Away Win' },
-  ],
-  // Double Chance
-  'Double Chance': [
-    { key: 'odd_1x', label: 'Home or Draw' },
-    { key: 'odd_12', label: 'Home or Away' },
-    { key: 'odd_x2', label: 'Draw or Away' },
-  ],
-  // Both Teams to Score
-  'Both Teams to Score': [
-    { key: 'bts_yes', label: 'Yes' },
-    { key: 'bts_no', label: 'No' },
-  ],
-};
+export interface TransformedMarket {
+  name: string;            // UI display name
+  marketKey: MarketKey;    // Stable machine-readable key
+  outcomes: TransformedOutcome[];
+}
 
-// Over/Under goal thresholds to look for
-const GOAL_THRESHOLDS = ['0.5', '1', '1.5', '2', '2.5', '3', '3.5', '4', '4.5', '5', '5.5'];
+export interface TransformedOdds {
+  matchId: string;
+  markets: TransformedMarket[];
+}
 
-// Asian Handicap thresholds
-const AH_THRESHOLDS = ['-4.5', '-4', '-3.5', '-3', '-2.5', '-2', '-1.5', '-1', '0', '+0.5', '+1', '+1.5', '+2', '+2.5', '+3', '+3.5', '+4', '+4.5'];
+// Market definitions with stable keys
+const MARKET_DEFINITIONS: {
+  name: string;
+  marketKey: MarketKey;
+  outcomes: { apiKey: string; label: string; outcomeKey: OutcomeKey }[];
+}[] = [
+  {
+    name: 'Match Result',
+    marketKey: 'h2h',
+    outcomes: [
+      { apiKey: 'odd_1', label: 'Home Win', outcomeKey: 'home' },
+      { apiKey: 'odd_x', label: 'Draw', outcomeKey: 'draw' },
+      { apiKey: 'odd_2', label: 'Away Win', outcomeKey: 'away' },
+    ],
+  },
+  {
+    name: 'Double Chance',
+    marketKey: 'double_chance',
+    outcomes: [
+      { apiKey: 'odd_1x', label: 'Home or Draw', outcomeKey: 'home_or_draw' },
+      { apiKey: 'odd_12', label: 'Home or Away', outcomeKey: 'home_or_away' },
+      { apiKey: 'odd_x2', label: 'Draw or Away', outcomeKey: 'draw_or_away' },
+    ],
+  },
+  {
+    name: 'Both Teams to Score',
+    marketKey: 'btts',
+    outcomes: [
+      { apiKey: 'bts_yes', label: 'Yes', outcomeKey: 'yes' },
+      { apiKey: 'bts_no', label: 'No', outcomeKey: 'no' },
+    ],
+  },
+];
+
+// Over/Under goal thresholds - sorted ascending
+const GOAL_THRESHOLDS = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5];
+
+// Asian Handicap thresholds - sorted numerically from negative to positive
+const AH_THRESHOLDS = [-4.5, -4, -3.5, -3, -2.5, -2, -1.5, -1, 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5];
 
 export function transformOdds(matchId: string, oddsData: OddsData | null | undefined): TransformedOdds {
   // Handle null, undefined, or empty odds data
@@ -292,42 +319,52 @@ export function transformOdds(matchId: string, oddsData: OddsData | null | undef
   const bookmakerData = bookmakerArray[0];
   const bookmakerName = bookmakerData.odd_bookmakers || 'Unknown';
 
-  const markets: TransformedOdds['markets'] = [];
+  const markets: TransformedMarket[] = [];
 
   try {
-    // Process predefined markets
-    for (const [marketName, outcomes] of Object.entries(MARKET_DEFINITIONS)) {
-      const outcomeList: TransformedOdds['markets'][0]['outcomes'] = [];
+    // Process predefined markets (h2h, double_chance, btts)
+    for (const marketDef of MARKET_DEFINITIONS) {
+      const outcomeList: TransformedOutcome[] = [];
       
-      for (const { key, label } of outcomes) {
-        const oddsValue = bookmakerData[key];
+      for (const { apiKey, label, outcomeKey } of marketDef.outcomes) {
+        const oddsValue = bookmakerData[apiKey];
         if (oddsValue !== null && oddsValue !== undefined && typeof oddsValue === 'number') {
           outcomeList.push({
             label,
             odds: oddsValue,
             bookmaker: bookmakerName,
+            marketKey: marketDef.marketKey,
+            outcomeKey,
           });
         }
       }
       
       if (outcomeList.length > 0) {
-        markets.push({ name: marketName, outcomes: outcomeList });
+        markets.push({
+          name: marketDef.name,
+          marketKey: marketDef.marketKey,
+          outcomes: outcomeList,
+        });
       }
     }
 
-    // Process Over/Under Goals dynamically
-    const overUnderOutcomes: TransformedOdds['markets'][0]['outcomes'] = [];
+    // Process Over/Under Goals - sorted ascending by line, Over then Under within each line
+    const overUnderOutcomes: TransformedOutcome[] = [];
     for (const threshold of GOAL_THRESHOLDS) {
       const overKey = `o+${threshold}`;
       const underKey = `u+${threshold}`;
       const overValue = bookmakerData[overKey];
       const underValue = bookmakerData[underKey];
       
+      // Over first, then Under for each line
       if (overValue !== null && overValue !== undefined && typeof overValue === 'number') {
         overUnderOutcomes.push({
           label: `Over ${threshold}`,
           odds: overValue,
           bookmaker: bookmakerName,
+          marketKey: 'totals_goals',
+          outcomeKey: 'over',
+          line: threshold,
         });
       }
       if (underValue !== null && underValue !== undefined && typeof underValue === 'number') {
@@ -335,39 +372,64 @@ export function transformOdds(matchId: string, oddsData: OddsData | null | undef
           label: `Under ${threshold}`,
           odds: underValue,
           bookmaker: bookmakerName,
+          marketKey: 'totals_goals',
+          outcomeKey: 'under',
+          line: threshold,
         });
       }
     }
     if (overUnderOutcomes.length > 0) {
-      markets.push({ name: 'Over/Under Goals', outcomes: overUnderOutcomes });
+      markets.push({
+        name: 'Over/Under Goals',
+        marketKey: 'totals_goals',
+        outcomes: overUnderOutcomes,
+      });
     }
 
-    // Process Asian Handicap dynamically
-    const ahOutcomes: TransformedOdds['markets'][0]['outcomes'] = [];
+    // Process Asian Handicap - sorted numerically, Home then Away within each line
+    const ahOutcomes: TransformedOutcome[] = [];
     for (const threshold of AH_THRESHOLDS) {
-      const keyNormalized = threshold.replace('+', '+').replace('-', '-');
-      const homeKey = `ah${keyNormalized}_1`;
-      const awayKey = `ah${keyNormalized}_2`;
+      // Build API key based on threshold sign
+      const apiKeyPrefix = threshold >= 0 ? `ah+${threshold}` : `ah${threshold}`;
+      const homeKey = `${apiKeyPrefix}_1`;
+      const awayKey = `${apiKeyPrefix}_2`;
       const homeValue = bookmakerData[homeKey];
       const awayValue = bookmakerData[awayKey];
       
+      // Calculate opposite handicap for display (home -2 means away +2)
+      const oppositeThreshold = -threshold;
+      const formatLine = (n: number) => n >= 0 ? `+${n}` : `${n}`;
+      
+      // Home first, then Away for each line
       if (homeValue !== null && homeValue !== undefined && typeof homeValue === 'number') {
         ahOutcomes.push({
-          label: `Home ${threshold}`,
+          label: `Home ${formatLine(threshold)}`,
           odds: homeValue,
           bookmaker: bookmakerName,
+          marketKey: 'asian_handicap',
+          outcomeKey: 'home',
+          line: threshold,
+          side: 'home',
         });
       }
       if (awayValue !== null && awayValue !== undefined && typeof awayValue === 'number') {
         ahOutcomes.push({
-          label: `Away ${threshold.startsWith('-') ? '+' + threshold.substring(1) : '-' + threshold.substring(1)}`,
+          label: `Away ${formatLine(oppositeThreshold)}`,
           odds: awayValue,
           bookmaker: bookmakerName,
+          marketKey: 'asian_handicap',
+          outcomeKey: 'away',
+          line: threshold,
+          side: 'away',
         });
       }
     }
     if (ahOutcomes.length > 0) {
-      markets.push({ name: 'Asian Handicap', outcomes: ahOutcomes });
+      markets.push({
+        name: 'Asian Handicap',
+        marketKey: 'asian_handicap',
+        outcomes: ahOutcomes,
+      });
     }
 
   } catch (error) {
