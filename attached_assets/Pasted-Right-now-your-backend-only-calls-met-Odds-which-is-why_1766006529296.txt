@@ -1,0 +1,140 @@
+Right now your backend only calls met=Odds, which is why your “Corners/Cards” tabs are empty. You need to add:
+
+Backend: met=FullOdds fetch + normalization + caching
+API route: GET /api/sports/full-odds/:matchId
+Frontend: query /api/sports/full-odds/:matchId (fallback to /odds/:matchId if FullOdds fails)
+Because I don’t have your full file contents in this IDE, I can’t patch them directly here—but you can paste the following blocks into your Replit project exactly.
+
+1) Backend: add FullOdds fetch + memoization
+Add types (near your odds types)
+ts
+export type FullOddsRaw = Record<
+  string, // matchId
+  Record<
+    string, // market name e.g. "Cards Over/Under 3.5"
+    Record<
+      string, // outcome label e.g. "Over"
+      Record<string, string | number | null> // bookmaker => price
+    >
+  >
+>;
+Add a raw fetch function
+ts
+async function getFullOddsRaw(matchId: string): Promise<FullOddsRaw> {
+  return fetchFromApi('', { met: 'FullOdds', matchId });
+}
+Memoize it (FullOdds can be big; cache at least 60s–5m)
+ts
+export const getFullOdds = memoizee(getFullOddsRaw, {
+  maxAge: 60 * 1000, // start with 1 min; you can bump to 2–5 min
+  promise: true,
+});
+2) Backend: normalize FullOdds into the same UI-friendly shape
+You already have ApiOdds-style output: { matchId, markets: [{ name, outcomes: [...] }] }.
+
+Implement a transformFullOdds(matchId, fullOddsRaw) that outputs that same shape, but with many markets.
+
+Minimal normalizer (works immediately)
+Keeps market.name exactly as provided (so your classifier finds “cards”, “corners”, “goalscorer”)
+Flattens bookmaker prices to one selected bookmaker (or first available)
+ts
+export interface TransformedOddsMarket {
+  name: string;
+  outcomes: { label: string; odds: number; bookmaker: string }[];
+}
+export interface TransformedOdds {
+  matchId: string;
+  markets: TransformedOddsMarket[];
+}
+function pickFirstBookmakerPrice(bookmakerMap: Record<string, any>) {
+  for (const [book, price] of Object.entries(bookmakerMap)) {
+    const n = typeof price === 'string' ? parseFloat(price) : Number(price);
+    if (Number.isFinite(n)) return { bookmaker: book, odds: n };
+  }
+  return null;
+}
+export function transformFullOdds(matchId: string, raw: FullOddsRaw): TransformedOdds {
+  const matchNode = raw?.[matchId];
+  if (!matchNode || typeof matchNode !== 'object') return { matchId, markets: [] };
+  const markets: TransformedOddsMarket[] = [];
+  for (const [marketName, outcomesObj] of Object.entries(matchNode)) {
+    if (!outcomesObj || typeof outcomesObj !== 'object') continue;
+    const outcomes: { label: string; odds: number; bookmaker: string }[] = [];
+    for (const [outcomeLabel, bookmakerMap] of Object.entries(outcomesObj as any)) {
+      if (!bookmakerMap || typeof bookmakerMap !== 'object') continue;
+      const picked = pickFirstBookmakerPrice(bookmakerMap as any);
+      if (!picked) continue;
+      outcomes.push({
+        label: outcomeLabel,
+        odds: picked.odds,
+        bookmaker: picked.bookmaker,
+      });
+    }
+    if (outcomes.length) {
+      markets.push({ name: marketName, outcomes });
+    }
+  }
+  return { matchId, markets };
+}
+Important note (marketplace integrity)
+This “first bookmaker” approach is okay to get the UI working. For a real marketplace, you should later:
+
+return multiple bookmakers, or
+pick a deterministic “default bookmaker” (same every time) and store it in the betslip
+We can upgrade that next.
+
+3) Backend: expose a new route /api/sports/full-odds/:matchId
+In server/routes.ts, add:
+
+ts
+app.get("/api/sports/full-odds/:matchId", async (req, res) => {
+  try {
+    const { matchId } = req.params;
+    const raw = await sportsApi.getFullOdds(matchId);       // new memoized fn
+    const odds = sportsApi.transformFullOdds(matchId, raw); // new transform
+    return res.json({ odds });
+  } catch (error) {
+    return res.status(500).json({ error: "Failed to fetch full odds" });
+  }
+});
+Also ensure sportsApi exports getFullOdds + transformFullOdds.
+
+4) Frontend: prefer FullOdds, fallback to basic Odds
+In CreateSlip.tsx, replace your odds query with:
+
+ts
+const { data: oddsData, isLoading: oddsLoading } = useQuery<{ odds: ApiOdds }>({
+  queryKey: ['fullOdds', selectedFixture?.id],
+  queryFn: async () => {
+    const matchId = selectedFixture?.id;
+    if (!matchId) return { odds: { matchId: "", markets: [] } };
+    // Try FullOdds first
+    const fullRes = await fetch(`/api/sports/full-odds/${matchId}`);
+    if (fullRes.ok) return fullRes.json();
+    // Fallback to basic Odds
+    const basicRes = await fetch(`/api/sports/odds/${matchId}`);
+    return basicRes.json();
+  },
+  enabled: !!selectedFixture?.id,
+});
+Now your existing classifyMarket() will start categorizing correctly because market names contain:
+
+“Goalscorer”
+“Cards”
+“Corners”
+etc.
+5) Avoid UI blow-ups (Correct Score can have hundreds of outcomes)
+Before rendering a market’s options, add a safety cap for very large markets:
+
+If market.outcomes.length > 60, show:
+a search box, or
+“Show first 60” with “Load more”
+Minimum quick fix:
+
+ts
+const MAX_OUTCOMES = 60;
+const limitedOutcomes = market.outcomes.slice(0, MAX_OUTCOMES);
+Render limitedOutcomes, and show a small text “Showing 60 of 300”.
+
+6) One more thing: rotate your keys
+You posted sensitive key-like strings earlier. Rotate them and keep them only in Replit Secrets.

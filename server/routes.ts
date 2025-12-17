@@ -399,7 +399,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get odds for a specific match
+  // Get odds for a specific match (basic)
   app.get("/api/sports/odds/:matchId", async (req, res) => {
     try {
       const { matchId } = req.params;
@@ -408,6 +408,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Get odds error:", error);
       return res.status(500).json({ error: "Failed to fetch odds" });
+    }
+  });
+
+  // Get full odds with all markets (100+ markets including cards, corners, goalscorer)
+  app.get("/api/sports/full-odds/:matchId", async (req, res) => {
+    try {
+      const { matchId } = req.params;
+      const odds = await sportsApi.getMatchFullOdds(matchId);
+      return res.json({ odds });
+    } catch (error) {
+      console.error("Get full odds error:", error);
+      return res.status(500).json({ error: "Failed to fetch full odds" });
     }
   });
 

@@ -104,13 +104,27 @@ export default function CreateSlip() {
     enabled: !!selectedLeagueId,
   });
 
-  // Fetch odds for selected match
+  // Fetch odds for selected match (prefer FullOdds, fallback to basic Odds)
   const { data: oddsData, isLoading: oddsLoading } = useQuery<{ odds: ApiOdds }>({
-    queryKey: ['odds', selectedFixture?.id],
+    queryKey: ['fullOdds', selectedFixture?.id],
     queryFn: async () => {
-      const res = await fetch(`/api/sports/odds/${selectedFixture?.id}`);
-      if (!res.ok) throw new Error('Failed to fetch odds');
-      return res.json();
+      const matchId = selectedFixture?.id;
+      if (!matchId) return { odds: { matchId: "", markets: [] } };
+      
+      // Try FullOdds first (100+ markets including cards, corners, goalscorer)
+      try {
+        const fullRes = await fetch(`/api/sports/full-odds/${matchId}`);
+        if (fullRes.ok) {
+          return fullRes.json();
+        }
+      } catch (e) {
+        console.warn('FullOdds failed, falling back to basic odds');
+      }
+      
+      // Fallback to basic Odds
+      const basicRes = await fetch(`/api/sports/odds/${matchId}`);
+      if (!basicRes.ok) throw new Error('Failed to fetch odds');
+      return basicRes.json();
     },
     enabled: !!selectedFixture?.id,
   });
@@ -227,7 +241,14 @@ export default function CreateSlip() {
   };
 
   type MarketCategory = 'main' | 'goals' | 'corners' | 'cards' | 'other';
-  type FormattedMarket = { name: string; options: Array<{ label: string; odds: number; selection: string; bookmaker: string }> };
+  type FormattedMarket = { 
+    name: string; 
+    options: Array<{ label: string; odds: number; selection: string; bookmaker: string }>;
+    totalCount?: number; // Track total for showing "X of Y" when capped
+  };
+
+  // Safety cap for very large markets (e.g., Correct Score can have 100+ outcomes)
+  const MAX_OUTCOMES = 60;
 
   // Transform and classify API odds into curated categories
   const getCategorizedMarkets = (odds?: ApiOdds): Record<MarketCategory, FormattedMarket[]> => {
@@ -245,15 +266,17 @@ export default function CreateSlip() {
 
     odds.markets.forEach(market => {
       const category = classifyMarket(market.name);
+      const allOptions = market.outcomes.map(outcome => ({
+        label: outcome.label,
+        odds: outcome.odds,
+        selection: `${outcome.label} (${market.name})`,
+        bookmaker: outcome.bookmaker
+      }));
 
       const formattedMarket: FormattedMarket = {
         name: market.name,
-        options: market.outcomes.map(outcome => ({
-          label: outcome.label,
-          odds: outcome.odds,
-          selection: `${outcome.label} (${market.name})`,
-          bookmaker: outcome.bookmaker
-        }))
+        options: allOptions.slice(0, MAX_OUTCOMES), // Cap at MAX_OUTCOMES
+        totalCount: allOptions.length > MAX_OUTCOMES ? allOptions.length : undefined
       };
 
       result[category].push(formattedMarket);

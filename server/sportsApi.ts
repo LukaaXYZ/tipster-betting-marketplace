@@ -63,6 +63,18 @@ interface OddsData {
   [matchId: string]: BookmakerOdds[];
 }
 
+// FullOdds structure: nested objects with market -> outcome -> bookmaker -> price
+export type FullOddsRaw = Record<
+  string, // matchId
+  Record<
+    string, // market name e.g. "Cards Over/Under 3.5"
+    Record<
+      string, // outcome label e.g. "Over"
+      Record<string, string | number | null> // bookmaker => price
+    >
+  >
+>;
+
 async function fetchFromApi(endpoint: string, params: Record<string, string> = {}): Promise<any> {
   if (!ALLSPORTS_API_KEY) {
     throw new Error('ALLSPORTS_API_KEY is not configured');
@@ -124,6 +136,10 @@ async function getOddsRaw(matchId: string): Promise<OddsData> {
   return fetchFromApi('', { met: 'Odds', matchId });
 }
 
+async function getFullOddsRaw(matchId: string): Promise<FullOddsRaw> {
+  return fetchFromApi('', { met: 'FullOdds', matchId });
+}
+
 export const getCountries = memoizee(getCountriesRaw, {
   maxAge: 24 * 60 * 60 * 1000,
   promise: true,
@@ -141,6 +157,11 @@ export const getFixtures = memoizee(getFixturesRaw, {
 
 export const getOdds = memoizee(getOddsRaw, {
   maxAge: 60 * 1000,
+  promise: true,
+});
+
+export const getFullOdds = memoizee(getFullOddsRaw, {
+  maxAge: 2 * 60 * 1000, // 2 minute cache (FullOdds is larger)
   promise: true,
 });
 
@@ -438,6 +459,116 @@ export function transformOdds(matchId: string, oddsData: OddsData | null | undef
   }
 
   return { matchId, markets };
+}
+
+// Helper to pick the first available bookmaker price
+function pickFirstBookmakerPrice(bookmakerMap: Record<string, any>): { bookmaker: string; odds: number } | null {
+  for (const [book, price] of Object.entries(bookmakerMap)) {
+    const n = typeof price === 'string' ? parseFloat(price) : Number(price);
+    if (Number.isFinite(n) && n > 0) {
+      return { bookmaker: book, odds: n };
+    }
+  }
+  return null;
+}
+
+// Transform FullOdds API response into UI-friendly format
+export function transformFullOdds(matchId: string, raw: FullOddsRaw | null | undefined): TransformedOdds {
+  if (!raw || typeof raw !== 'object') {
+    return { matchId, markets: [] };
+  }
+
+  const matchNode = raw[matchId];
+  if (!matchNode || typeof matchNode !== 'object') {
+    return { matchId, markets: [] };
+  }
+
+  const markets: TransformedMarket[] = [];
+
+  for (const [marketName, outcomesObj] of Object.entries(matchNode)) {
+    if (!outcomesObj || typeof outcomesObj !== 'object') continue;
+
+    const outcomes: TransformedOutcome[] = [];
+
+    for (const [outcomeLabel, bookmakerMap] of Object.entries(outcomesObj as Record<string, Record<string, any>>)) {
+      if (!bookmakerMap || typeof bookmakerMap !== 'object') continue;
+
+      const picked = pickFirstBookmakerPrice(bookmakerMap);
+      if (!picked) continue;
+
+      // Determine marketKey based on market name patterns
+      let marketKey: MarketKey = 'h2h';
+      const lowerName = marketName.toLowerCase();
+      if (lowerName.includes('over') || lowerName.includes('under') || lowerName.includes('total') || lowerName.includes('goal line')) {
+        marketKey = 'totals_goals';
+      } else if (lowerName.includes('handicap')) {
+        marketKey = 'asian_handicap';
+      } else if (lowerName.includes('both team') || lowerName.includes('btts')) {
+        marketKey = 'btts';
+      } else if (lowerName.includes('double chance')) {
+        marketKey = 'double_chance';
+      }
+
+      // Determine outcomeKey based on label patterns
+      let outcomeKey: OutcomeKey = 'home';
+      const lowerLabel = outcomeLabel.toLowerCase();
+      if (lowerLabel === 'draw' || lowerLabel === 'x') {
+        outcomeKey = 'draw';
+      } else if (lowerLabel === 'away' || lowerLabel === '2') {
+        outcomeKey = 'away';
+      } else if (lowerLabel === 'yes') {
+        outcomeKey = 'yes';
+      } else if (lowerLabel === 'no') {
+        outcomeKey = 'no';
+      } else if (lowerLabel === 'over' || lowerLabel.startsWith('over')) {
+        outcomeKey = 'over';
+      } else if (lowerLabel === 'under' || lowerLabel.startsWith('under')) {
+        outcomeKey = 'under';
+      }
+
+      outcomes.push({
+        label: outcomeLabel,
+        odds: picked.odds,
+        bookmaker: picked.bookmaker,
+        marketKey,
+        outcomeKey,
+      });
+    }
+
+    if (outcomes.length > 0) {
+      // Determine market-level key
+      let mKey: MarketKey = 'h2h';
+      const lowerName = marketName.toLowerCase();
+      if (lowerName.includes('over') || lowerName.includes('under') || lowerName.includes('total') || lowerName.includes('goal line')) {
+        mKey = 'totals_goals';
+      } else if (lowerName.includes('handicap')) {
+        mKey = 'asian_handicap';
+      } else if (lowerName.includes('both team') || lowerName.includes('btts')) {
+        mKey = 'btts';
+      } else if (lowerName.includes('double chance')) {
+        mKey = 'double_chance';
+      }
+
+      markets.push({
+        name: marketName,
+        marketKey: mKey,
+        outcomes,
+      });
+    }
+  }
+
+  return { matchId, markets };
+}
+
+// Get full odds with all markets
+export async function getMatchFullOdds(matchId: string): Promise<TransformedOdds> {
+  try {
+    const raw = await getFullOdds(matchId);
+    return transformFullOdds(matchId, raw);
+  } catch (error) {
+    console.error('Error fetching full odds for match', matchId, error);
+    return { matchId, markets: [] };
+  }
 }
 
 export async function getUpcomingFixtures(leagueId?: string, days: number = 7): Promise<TransformedFixture[]> {
