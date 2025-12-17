@@ -141,6 +141,30 @@ function MarketWithSearch({
 type MarketOption = { label: string; odds: number; selection: string; bookmaker: string };
 type FormattedMarketType = { name: string; options: MarketOption[]; totalCount?: number };
 
+// Market display name mapping - maps API names to display names (e.g., "Match Winner" -> "1X2")
+const MARKET_DISPLAY_NAMES: { pattern: RegExp; displayName: string }[] = [
+  { pattern: /^(1x2|match result|match winner|full\s*time\s*result)$/i, displayName: '1X2' },
+  { pattern: /1x2/i, displayName: '1X2' },
+  { pattern: /match\s*(result|winner)/i, displayName: '1X2' },
+  { pattern: /draw\s*no\s*bet|dnb/i, displayName: 'Draw No Bet' },
+  { pattern: /double\s*chance/i, displayName: 'Double Chance' },
+  { pattern: /asian\s*total|asian\s*(over|under)|total\s*goals?\s*asian/i, displayName: 'Asian Total' },
+  { pattern: /asian\s*handicap|ah\s*[+-]?\d/i, displayName: 'Asian Handicap' },
+  { pattern: /both\s*teams?\s*to\s*score|btts/i, displayName: 'Both Teams to Score' },
+  { pattern: /(1x2|result).*(both|btts)|(both|btts).*(1x2|result)|match\s*result.*both|both.*match\s*result/i, displayName: '1X2 & Both Teams to Score' },
+  { pattern: /half\s*time.*full\s*time|ht.*ft|halftime.*fulltime/i, displayName: 'Halftime/Fulltime' },
+  { pattern: /anytime\s*goal\s*scorer|anytime\s*scorer/i, displayName: 'Anytime Goal Scorer' },
+];
+
+function getMarketDisplayName(marketName: string): string {
+  for (const { pattern, displayName } of MARKET_DISPLAY_NAMES) {
+    if (pattern.test(marketName)) {
+      return displayName;
+    }
+  }
+  return marketName;
+}
+
 // Detect market layout type based on market name
 function getMarketLayoutType(marketName: string): 'row-3' | 'row-2' | 'grid-3' | 'table-2-col' | 'grid' {
   const name = marketName.toLowerCase();
@@ -438,11 +462,13 @@ function MainMarketRenderer({
     }
   };
   
+  const displayName = getMarketDisplayName(market.name);
+  
   return (
     <Accordion type="multiple" defaultValue={[`item-${market.name}`]}>
       <AccordionItem value={`item-${market.name}`} className="border rounded-lg mb-3 px-4">
         <AccordionTrigger className="text-base font-semibold hover:no-underline">
-          {market.name}
+          {displayName}
         </AccordionTrigger>
         <AccordionContent className="pb-4">
           {renderContent()}
