@@ -3,8 +3,7 @@ import {
   type Wallet, type InsertWallet,
   type Transaction, type InsertTransaction,
   type Order, type InsertOrder,
-  type BetSlip, type InsertBetSlip,
-  waitlist, wallets, transactions, orders, betSlips 
+  waitlist, wallets, transactions, orders 
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql, desc } from "drizzle-orm";
@@ -43,14 +42,6 @@ export interface IStorage {
   getOrdersByBuyerId(buyerId: string): Promise<Order[]>;
   getOrdersBySellerId(sellerId: string): Promise<Order[]>;
   updateOrderStatus(id: string, status: string, result?: string): Promise<Order>;
-  
-  // Bet Slip methods
-  createBetSlip(slip: InsertBetSlip): Promise<BetSlip>;
-  getBetSlipById(id: string): Promise<BetSlip | undefined>;
-  getBetSlipsByCreatorId(creatorId: string): Promise<BetSlip[]>;
-  getActiveBetSlips(limit?: number): Promise<BetSlip[]>;
-  updateBetSlipStatus(id: string, status: string, result?: string): Promise<BetSlip>;
-  incrementSlipSalesCount(id: string): Promise<BetSlip>;
 }
 
 export class DbStorage implements IStorage {
@@ -225,55 +216,6 @@ export class DbStorage implements IStorage {
       .where(eq(orders.id, id))
       .returning();
     return resultRow[0];
-  }
-
-  async createBetSlip(slip: InsertBetSlip): Promise<BetSlip> {
-    const result = await db.insert(betSlips).values(slip).returning();
-    return result[0];
-  }
-
-  async getBetSlipById(id: string): Promise<BetSlip | undefined> {
-    const result = await db.select().from(betSlips).where(eq(betSlips.id, id));
-    return result[0];
-  }
-
-  async getBetSlipsByCreatorId(creatorId: string): Promise<BetSlip[]> {
-    return await db
-      .select()
-      .from(betSlips)
-      .where(eq(betSlips.creatorId, creatorId))
-      .orderBy(desc(betSlips.createdAt));
-  }
-
-  async getActiveBetSlips(limit: number = 50): Promise<BetSlip[]> {
-    return await db
-      .select()
-      .from(betSlips)
-      .where(eq(betSlips.status, "active"))
-      .orderBy(desc(betSlips.createdAt))
-      .limit(limit);
-  }
-
-  async updateBetSlipStatus(id: string, status: string, result?: string): Promise<BetSlip> {
-    const updateData: any = { status };
-    if (result !== undefined) {
-      updateData.result = result;
-    }
-    const resultRow = await db
-      .update(betSlips)
-      .set(updateData)
-      .where(eq(betSlips.id, id))
-      .returning();
-    return resultRow[0];
-  }
-
-  async incrementSlipSalesCount(id: string): Promise<BetSlip> {
-    const result = await db
-      .update(betSlips)
-      .set({ salesCount: sql`${betSlips.salesCount} + 1` })
-      .where(eq(betSlips.id, id))
-      .returning();
-    return result[0];
   }
 }
 
