@@ -165,6 +165,43 @@ function getMarketDisplayName(marketName: string): string {
   return marketName;
 }
 
+// Maps generic labels like "Home", "Away" to actual team names
+function getDisplayLabel(label: string, fixture: ApiFixture): string {
+  const lowerLabel = label.toLowerCase().trim();
+  
+  // Direct mappings for 1X2 markets
+  if (lowerLabel === 'home' || lowerLabel === '1') {
+    return fixture.homeTeam.name;
+  }
+  if (lowerLabel === 'away' || lowerLabel === '2') {
+    return fixture.awayTeam.name;
+  }
+  if (lowerLabel === 'draw' || lowerLabel === 'x') {
+    return 'Draw';
+  }
+  
+  // Handle "Home or Draw", "Draw or Away", "Home or Away" for Double Chance
+  if (/^home\s*(or|\/)\s*draw$/i.test(label)) {
+    return `${fixture.homeTeam.name} or Draw`;
+  }
+  if (/^draw\s*(or|\/)\s*away$/i.test(label)) {
+    return `Draw or ${fixture.awayTeam.name}`;
+  }
+  if (/^home\s*(or|\/)\s*away$/i.test(label)) {
+    return `${fixture.homeTeam.name} or ${fixture.awayTeam.name}`;
+  }
+  
+  // Handle Draw No Bet labels
+  if (/^home$/i.test(label)) {
+    return fixture.homeTeam.name;
+  }
+  if (/^away$/i.test(label)) {
+    return fixture.awayTeam.name;
+  }
+  
+  return label;
+}
+
 // Detect market layout type based on market name
 function getMarketLayoutType(marketName: string): 'row-3' | 'row-2' | 'grid-3' | 'table-2-col' | 'grid' {
   const name = marketName.toLowerCase();
@@ -368,17 +405,20 @@ function MainMarketRenderer({
         // 3 buttons in a horizontal row (1x2, Double Chance)
         return (
           <div className="grid grid-cols-3 gap-2">
-            {options.slice(0, 3).map((opt, idx) => (
-              <Button
-                key={idx}
-                variant="outline"
-                className="justify-between h-auto py-3 px-3"
-                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-              >
-                <span className="font-medium text-sm truncate flex-1 text-left">{opt.label}</span>
-                <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
-              </Button>
-            ))}
+            {options.slice(0, 3).map((opt, idx) => {
+              const displayLabel = getDisplayLabel(opt.label, fixture);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className="justify-between h-auto py-3 px-3"
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
+                >
+                  <span className="font-medium text-sm truncate flex-1 text-left">{displayLabel}</span>
+                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
         
@@ -386,17 +426,20 @@ function MainMarketRenderer({
         // 2 buttons in a horizontal row (Draw No Bet, BTTS)
         return (
           <div className="grid grid-cols-2 gap-2">
-            {options.slice(0, 2).map((opt, idx) => (
-              <Button
-                key={idx}
-                variant="outline"
-                className="justify-between h-auto py-3 px-4"
-                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-              >
-                <span className="font-medium">{opt.label}</span>
-                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-              </Button>
-            ))}
+            {options.slice(0, 2).map((opt, idx) => {
+              const displayLabel = getDisplayLabel(opt.label, fixture);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className="justify-between h-auto py-3 px-4"
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
+                >
+                  <span className="font-medium">{displayLabel}</span>
+                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
         
@@ -419,17 +462,20 @@ function MainMarketRenderer({
               />
             )}
             <div className="grid grid-cols-3 gap-2">
-              {displayOptions.map((opt, idx) => (
-                <Button
-                  key={idx}
-                  variant="outline"
-                  className="justify-between h-auto py-3 px-3"
-                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                >
-                  <span className="font-medium text-sm truncate flex-1 text-left">{opt.label}</span>
-                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
-                </Button>
-              ))}
+              {displayOptions.map((opt, idx) => {
+                const displayLabel = getDisplayLabel(opt.label, fixture);
+                return (
+                  <Button
+                    key={idx}
+                    variant="outline"
+                    className="justify-between h-auto py-3 px-3"
+                    onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
+                  >
+                    <span className="font-medium text-sm truncate flex-1 text-left">{displayLabel}</span>
+                    <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
+                  </Button>
+                );
+              })}
             </div>
             {showSearch && !search && options.length > 21 && (
               <p className="text-sm text-muted-foreground text-center py-2">
@@ -446,17 +492,20 @@ function MainMarketRenderer({
         // Default grid layout
         return (
           <div className="grid gap-2">
-            {options.map((opt, idx) => (
-              <Button
-                key={idx}
-                variant="outline"
-                className="w-full justify-between h-auto py-3"
-                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-              >
-                <span className="font-medium">{opt.label}</span>
-                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-              </Button>
-            ))}
+            {options.map((opt, idx) => {
+              const displayLabel = getDisplayLabel(opt.label, fixture);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className="w-full justify-between h-auto py-3"
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
+                >
+                  <span className="font-medium">{displayLabel}</span>
+                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
     }
