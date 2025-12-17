@@ -1,0 +1,262 @@
+The problem with your current display
+Looking at your code, you're showing all 226 markets across tabs, including obscure ones like "ShotOnTarget 1x2" and dozens of Asian Handicap lines. The classifyMarket() function is working, but the sheer volume makes the UI overwhelming.
+
+Here's the fix: Curate to ~20 popular markets
+1) Backend: Add market filtering in transformFullOdds()
+In server/sportsApi.ts, add a whitelist right after the transformFullOdds function:
+
+ts
+// Popular markets whitelist (curated for betslip marketplace)
+const POPULAR_MARKETS = new Set([
+  // Main markets
+  'Match Winner',
+  'Match Result',
+  'Full Time Result',
+  'Double Chance',
+  'Draw No Bet',
+  'Both Teams To Score',
+  'Both Teams to Score',
+  
+  // Goals markets
+  'Over/Under 1.5',
+  'Over/Under 2.5', 
+  'Over/Under 3.5',
+  'Total Goals Over/Under',
+  'First Goal Scorer',
+  'Anytime Goal Scorer',
+  'Correct Score',
+  
+  // Handicap
+  'Asian Handicap',
+  'Asian Handicap -1.5',
+  'Asian Handicap -0.5',
+  'Asian Handicap +0.5',
+  'Asian Handicap +1.5',
+  
+  // Cards/Corners (if you want them)
+  'Total Corners',
+  'Corners Over/Under 9.5',
+  'Corners Over/Under 10.5',
+  'Cards Over/Under 3.5',
+  'Total Cards Over/Under',
+  
+  // Half markets
+  '1st Half Winner',
+  'HT/FT Double',
+  'Half Time/Full Time'
+]);
+// Add a new function to filter markets
+export function filterPopularMarkets(odds: TransformedOdds): TransformedOdds {
+  return {
+    ...odds,
+    markets: odds.markets.filter(m => {
+      // Check exact match first
+      if (POPULAR_MARKETS.has(m.name)) return true;
+      
+      // Check partial matches for dynamic lines
+      const lowerName = m.name.toLowerCase();
+      if (lowerName.includes('over/under') && lowerName.match(/\d+\.5/)) {
+        // Keep common O/U lines
+        return lowerName.includes('1.5') || 
+               lowerName.includes('2.5') || 
+               lowerName.includes('3.5');
+      }
+      if (lowerName.includes('asian handicap') && lowerName.match(/[+-]\d+\.5/)) {
+        // Keep common AH lines
+        return lowerName.includes('0.5') || 
+               lowerName.includes('1.5') || 
+               lowerName.includes('2.5');
+      }
+      
+      return false;
+    })
+  };
+}
+// Update getMatchFullOdds to use filtering by default
+export async function getMatchFullOdds(matchId: string, allMarkets = false): Promise<TransformedOdds> {
+  try {
+    const raw = await getFullOdds(matchId);
+    const transformed = transformFullOdds(matchId, raw);
+    
+    // Return filtered popular markets by default
+    return allMarkets ? transformed : filterPopularMarkets(transformed);
+  } catch (error) {
+    console.error('Error fetching full odds for match', matchId, error);
+    return { matchId, markets: [] };
+  }
+}
+2) Backend: Update route to support allMarkets query param
+In server/routes.ts:
+
+ts
+app.get("/api/sports/full-odds/:matchId", async (req, res) => {
+  try {
+    const { matchId } = req.params;
+    const allMarkets = req.query.all === 'true'; // ?all=true for all 226 markets
+    
+    const odds = await sportsApi.getMatchFullOdds(matchId, allMarkets);
+    return res.json({ odds });
+  } catch (error) {
+    console.error("Get full odds error:", error);
+    return res.status(500).json({ error: "Failed to fetch full odds" });
+  }
+});
+3) Frontend: Add "Show all markets" toggle
+In CreateSlip.tsx, add state and toggle:
+
+tsx
+// Add this state near other states (around line 80)
+const [showAllMarkets, setShowAllMarkets] = useState(false);
+// Update the odds query to use the toggle
+const { data: oddsData, isLoading: oddsLoading } = useQuery<{ odds: ApiOdds }>({
+  queryKey: ['fullOdds', selectedFixture?.id, showAllMarkets],
+  queryFn: async () => {
+    const matchId = selectedFixture?.id;
+    if (!matchId) return { odds: { matchId: "", markets: [] } };
+    
+    // Add ?all=true if showing all markets
+    const url = showAllMarkets 
+      ? `/api/sports/full-odds/${matchId}?all=true`
+      : `/api/sports/full-odds/${matchId}`;
+    
+    try {
+      const fullRes = await fetch(url);
+      if (fullRes.ok) return fullRes.json();
+    } catch (e) {
+      console.warn('FullOdds failed, falling back to basic odds');
+    }
+    
+    const basicRes = await fetch(`/api/sports/odds/${matchId}`);
+    if (!basicRes.ok) throw new Error('Failed to fetch odds');
+    return basicRes.json();
+  },
+  enabled: !!selectedFixture?.id,
+});
+// Add toggle button right before the Tabs component (around line 290)
+{selectedFixture && (
+  <div>
+    {/* Market count and toggle */}
+    {hasRealOdds && (
+      <div className="flex items-center justify-between mb-4 px-1">
+        <span className="text-sm text-muted-foreground">
+          Showing {matchOdds?.markets?.length || 0} markets
+        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setShowAllMarkets(!showAllMarkets)}
+        >
+          {showAllMarkets ? 'Show Popular' : 'Show All Markets'}
+        </Button>
+      </div>
+    )}
+    
+    {/* Existing Tabs component */}
+    <Tabs value={betCategory} onValueChange={setBetCategory}>
+      {/* ... rest of tabs ... */}
+4) Frontend: Better handling for huge markets (Correct Score, Goalscorers)
+For markets with 60+ outcomes, add search:
+
+tsx
+// Add this component before the CreateSlip function
+function MarketWithSearch({ 
+  market, 
+  onSelect, 
+  fixture 
+}: { 
+  market: FormattedMarket; 
+  onSelect: (fixture: any, selection: string, odds: number, label: string) => void;
+  fixture: ApiFixture;
+}) {
+  const [search, setSearch] = useState('');
+  
+  const filtered = market.options.filter(opt => 
+    opt.label.toLowerCase().includes(search.toLowerCase())
+  );
+  
+  const displayOptions = search ? filtered : filtered.slice(0, 20);
+  
+  return (
+    <AccordionItem value={`item-${market.name}`}>
+      <AccordionTrigger className="text-base font-medium">
+        {market.name} {market.totalCount && `(${market.totalCount} options)`}
+      </AccordionTrigger>
+      <AccordionContent>
+        {market.options.length > 20 && (
+          <div className="mb-3">
+            <Input
+              placeholder="Search options..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full"
+            />
+          </div>
+        )}
+        <div className="grid gap-2 max-h-96 overflow-y-auto">
+          {displayOptions.map((option, idx) => (
+            <Button
+              key={idx}
+              variant="outline"
+              className="w-full justify-between h-auto py-3"
+              onClick={() => onSelect(fixture, option.selection, option.odds, option.label)}
+            >
+              <span className="font-medium">{option.label}</span>
+              <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
+            </Button>
+          ))}
+          {!search && filtered.length > 20 && (
+            <p className="text-sm text-muted-foreground text-center py-2">
+              Showing 20 of {filtered.length}. Type to search all.
+            </p>
+          )}
+        </div>
+      </AccordionContent>
+    </AccordionItem>
+  );
+}
+Then use it for markets with many outcomes:
+
+tsx
+// In each TabsContent, replace the Accordion mapping with:
+{categorizedMarkets.goals.map((market, idx) => (
+  <Accordion key={idx} type="multiple" defaultValue={market.options.length <= 10 ? [`item-${market.name}`] : []}>
+    {market.options.length > 60 ? (
+      <MarketWithSearch 
+        market={market} 
+        fixture={selectedFixture} 
+        onSelect={handleOddsClick} 
+      />
+    ) : (
+      // Existing AccordionItem code
+      <AccordionItem value={`item-${market.name}`}>
+        {/* ... existing code ... */}
+      </AccordionItem>
+    )}
+  </Accordion>
+))}
+5) Sort outcomes properly
+In transformFullOdds(), add sorting for specific market types:
+
+ts
+// After creating outcomes array, before pushing to markets
+if (marketName.toLowerCase().includes('correct score')) {
+  // Sort by home goals, then away goals
+  outcomes.sort((a, b) => {
+    const parseScore = (label: string) => {
+      const match = label.match(/(\d+)[:\-](\d+)/);
+      return match ? [parseInt(match[1]), parseInt(match[2])] : [99, 99];
+    };
+    const [aHome, aAway] = parseScore(a.label);
+    const [bHome, bAway] = parseScore(b.label);
+    return aHome !== bHome ? aHome - bHome : aAway - bAway;
+  });
+}
+Summary
+These changes will:
+
+Default to ~20-30 popular markets (instead of 226)
+Add "Show All Markets" toggle for power users
+Add search for large markets (Correct Score, Goalscorers)
+Sort outcomes logically (scores by goals, totals by line)
+The UI will be much cleaner and load faster, while still allowing access to all markets when needed.
+

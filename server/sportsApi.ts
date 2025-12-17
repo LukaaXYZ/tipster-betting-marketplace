@@ -560,11 +560,153 @@ export function transformFullOdds(matchId: string, raw: FullOddsRaw | null | und
   return { matchId, markets };
 }
 
-// Get full odds with all markets
-export async function getMatchFullOdds(matchId: string): Promise<TransformedOdds> {
+// Popular markets whitelist (curated for betslip marketplace)
+const POPULAR_MARKETS = new Set([
+  // Main markets
+  'Match Winner',
+  'Match Result',
+  'Full Time Result',
+  'Fulltime Result',
+  '1X2',
+  'Double Chance',
+  'Draw No Bet',
+  'Both Teams To Score',
+  'Both Teams to Score',
+  'BTTS',
+  
+  // Goals markets
+  'Over/Under 1.5',
+  'Over/Under 2.5', 
+  'Over/Under 3.5',
+  'Goals Over/Under 1.5',
+  'Goals Over/Under 2.5',
+  'Goals Over/Under 3.5',
+  'Total Goals Over/Under',
+  'First Goal Scorer',
+  'Anytime Goal Scorer',
+  'Correct Score',
+  'First Team To Score',
+  'Last Team To Score',
+  
+  // Handicap
+  'Asian Handicap',
+  'Asian Handicap -1.5',
+  'Asian Handicap -0.5',
+  'Asian Handicap +0.5',
+  'Asian Handicap +1.5',
+  'European Handicap',
+  
+  // Cards/Corners
+  'Total Corners',
+  'Corners Over/Under 9.5',
+  'Corners Over/Under 10.5',
+  'Cards Over/Under 3.5',
+  'Total Cards Over/Under',
+  'Match Corners',
+  'Match Cards',
+  
+  // Half markets
+  '1st Half Winner',
+  'First Half Winner',
+  'HT/FT Double',
+  'Half Time/Full Time',
+  'Halftime/Fulltime',
+]);
+
+// Filter to popular markets only
+export function filterPopularMarkets(odds: TransformedOdds): TransformedOdds {
+  return {
+    ...odds,
+    markets: odds.markets.filter(m => {
+      // Check exact match first
+      if (POPULAR_MARKETS.has(m.name)) return true;
+      
+      // Check partial matches for dynamic lines
+      const lowerName = m.name.toLowerCase();
+      
+      // Keep common O/U lines (1.5, 2.5, 3.5)
+      if (lowerName.includes('over/under') && lowerName.match(/\d+\.5/)) {
+        return lowerName.includes('1.5') || 
+               lowerName.includes('2.5') || 
+               lowerName.includes('3.5');
+      }
+      
+      // Keep common Asian Handicap lines
+      if (lowerName.includes('asian handicap') && lowerName.match(/[+-]?\d+\.5/)) {
+        return lowerName.includes('0.5') || 
+               lowerName.includes('1.5') || 
+               lowerName.includes('2.5');
+      }
+      
+      // Keep corners O/U with common lines
+      if (lowerName.includes('corner') && lowerName.match(/\d+\.5/)) {
+        return lowerName.includes('9.5') || 
+               lowerName.includes('10.5') ||
+               lowerName.includes('8.5');
+      }
+      
+      // Keep cards O/U with common lines
+      if (lowerName.includes('card') && lowerName.match(/\d+\.5/)) {
+        return lowerName.includes('3.5') || 
+               lowerName.includes('4.5');
+      }
+      
+      return false;
+    })
+  };
+}
+
+// Sort outcomes within markets for better UX
+function sortMarketOutcomes(markets: TransformedMarket[]): TransformedMarket[] {
+  return markets.map(market => {
+    const lowerName = market.name.toLowerCase();
+    let sortedOutcomes = [...market.outcomes];
+    
+    // Sort Correct Score by home goals, then away goals
+    if (lowerName.includes('correct score')) {
+      sortedOutcomes.sort((a, b) => {
+        const parseScore = (label: string) => {
+          const match = label.match(/(\d+)[:\-](\d+)/);
+          return match ? [parseInt(match[1]), parseInt(match[2])] : [99, 99];
+        };
+        const [aHome, aAway] = parseScore(a.label);
+        const [bHome, bAway] = parseScore(b.label);
+        return aHome !== bHome ? aHome - bHome : aAway - bAway;
+      });
+    }
+    
+    // Sort Over/Under by line ascending, Over before Under
+    if (lowerName.includes('over') && lowerName.includes('under')) {
+      sortedOutcomes.sort((a, b) => {
+        const getLine = (label: string) => {
+          const match = label.match(/(\d+\.?\d*)/);
+          return match ? parseFloat(match[1]) : 999;
+        };
+        const aLine = getLine(a.label);
+        const bLine = getLine(b.label);
+        if (aLine !== bLine) return aLine - bLine;
+        // Over before Under within same line
+        const aIsOver = a.label.toLowerCase().includes('over');
+        const bIsOver = b.label.toLowerCase().includes('over');
+        return aIsOver === bIsOver ? 0 : aIsOver ? -1 : 1;
+      });
+    }
+    
+    return { ...market, outcomes: sortedOutcomes };
+  });
+}
+
+// Get full odds with market filtering option
+export async function getMatchFullOdds(matchId: string, allMarkets = false): Promise<TransformedOdds> {
   try {
     const raw = await getFullOdds(matchId);
-    return transformFullOdds(matchId, raw);
+    let transformed = transformFullOdds(matchId, raw);
+    
+    // Sort outcomes within markets
+    transformed = { ...transformed, markets: sortMarketOutcomes(transformed.markets) };
+    
+    // Return filtered popular markets by default, all if requested
+    return allMarkets ? transformed : filterPopularMarkets(transformed);
   } catch (error) {
     console.error('Error fetching full odds for match', matchId, error);
     return { matchId, markets: [] };

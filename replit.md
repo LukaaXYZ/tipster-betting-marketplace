@@ -194,29 +194,58 @@ When ready to launch the full platform:
 **Status**: Live football/soccer data integration is active for the Create Slip flow.
 
 **Implementation**:
-- **Backend Service**: `server/sportsApi.ts` - API client with memoization and error handling
+- **Backend Service**: `server/sportsApi.ts` - API client with memoization, market filtering, and outcome sorting
 - **API Routes**: `server/routes.ts` - Endpoints for leagues, fixtures, and odds
-- **Frontend**: `client/src/pages/CreateSlip.tsx` - Live data display with market classification
+- **Frontend**: `client/src/pages/CreateSlip.tsx` - Live data display with market classification and search
 
 **API Endpoints**:
-- `GET /api/sports/leagues/popular` - Returns popular football leagues
+- `GET /api/sports/leagues/popular` - Returns popular football leagues (8 curated)
 - `GET /api/sports/fixtures?leagueId={id}` - Returns upcoming fixtures for a league
-- `GET /api/sports/odds?fixtureId={id}` - Returns betting odds for a match
+- `GET /api/sports/odds/:matchId` - Returns basic betting odds (5 markets)
+- `GET /api/sports/full-odds/:matchId` - Returns curated popular markets (~20-30)
+- `GET /api/sports/full-odds/:matchId?all=true` - Returns all 200+ markets
 
 **Environment Variables**:
 - `ALLSPORTS_API_KEY` - API key for AllSportsAPI (required)
 
-**Known Limitations**:
-- Odds are not always available for all matches (especially far-future fixtures)
-- Market classification uses heuristic string matching - some markets may appear in "Other" tab
-- API rate limits apply - responses are memoized for 5 minutes
+**Caching**:
+- Leagues/Countries: 24 hours
+- Fixtures: 5 minutes
+- Basic Odds: 1 minute
+- Full Odds: 2 minutes
+
+**Market Filtering**:
+By default, `getMatchFullOdds()` filters to ~20-30 popular markets using a whitelist:
+- **Main**: Match Winner, Double Chance, Draw No Bet, BTTS
+- **Goals**: Over/Under 1.5/2.5/3.5, Correct Score, First Goal Scorer
+- **Handicap**: Asian Handicap -1.5/-0.5/+0.5/+1.5
+- **Corners**: Corners O/U 8.5/9.5/10.5
+- **Cards**: Cards O/U 3.5/4.5
+- **Half**: 1st Half Winner, HT/FT Double
+
+Power users can toggle "Show All Markets" to access all 200+ markets.
+
+**Outcome Sorting**:
+- Correct Score: Sorted by home goals, then away goals (0-0, 0-1, 0-2..., 1-0, 1-1...)
+- Over/Under: Sorted by line ascending (0.5, 1.5, 2.5...), Over before Under
+
+**Large Market Handling**:
+Markets with >20 outcomes use `MarketWithSearch` component:
+- Shows first 20 outcomes by default
+- Adds search input to filter outcomes
+- Indicates total count (e.g., "60 options")
 
 **Market Categories**:
 - Main: 1X2, Match Winner, Double Chance, BTTS, Handicap
-- Goals: Over/Under, Total Goals, First/Last Scorer
+- Goals: Over/Under, Total Goals, First/Last Scorer, Correct Score
 - Corners: Corner markets
 - Cards: Booking/Card markets
 - Other: Catch-all for uncategorized markets
+
+**Known Limitations**:
+- Odds are not always available for all matches (especially far-future fixtures)
+- Market classification uses heuristic string matching - some markets may appear in "Other" tab
+- API rate limits apply - responses are memoized as described above
 
 **Future Improvements**:
 - Replace heuristic classification with stable market ID mapping

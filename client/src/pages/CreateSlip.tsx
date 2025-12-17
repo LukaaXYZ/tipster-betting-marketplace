@@ -71,6 +71,72 @@ interface BetLeg {
   odds: number;
 }
 
+// Component for markets with many outcomes (adds search functionality)
+function MarketWithSearch({ 
+  market, 
+  onSelect, 
+  fixture,
+  testIdPrefix
+}: { 
+  market: { name: string; options: Array<{ label: string; odds: number; selection: string; bookmaker: string }>; totalCount?: number }; 
+  onSelect: (fixture: any, selection: string, odds: number, label: string) => void;
+  fixture: any;
+  testIdPrefix: string;
+}) {
+  const [search, setSearch] = useState('');
+  
+  const filtered = market.options.filter(opt => 
+    opt.label.toLowerCase().includes(search.toLowerCase())
+  );
+  
+  const displayOptions = search ? filtered : filtered.slice(0, 20);
+  
+  return (
+    <AccordionItem value={`item-${market.name}`}>
+      <AccordionTrigger className="text-base font-medium" data-testid={`accordion-${testIdPrefix}-${market.name.toLowerCase().replace(/\s+/g, '-')}`}>
+        {market.name} {market.totalCount && <span className="text-muted-foreground text-sm ml-2">({market.totalCount} options)</span>}
+      </AccordionTrigger>
+      <AccordionContent>
+        {market.options.length > 20 && (
+          <div className="mb-3">
+            <Input
+              placeholder="Search options..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full"
+              data-testid={`input-search-${market.name.toLowerCase().replace(/\s+/g, '-')}`}
+            />
+          </div>
+        )}
+        <div className="grid gap-2 max-h-96 overflow-y-auto">
+          {displayOptions.map((option, idx) => (
+            <Button
+              key={idx}
+              variant="outline"
+              className="w-full justify-between h-auto py-3"
+              onClick={() => onSelect(fixture, option.selection, option.odds, option.label)}
+              data-testid={`button-bet-${testIdPrefix}-${market.name.toLowerCase().replace(/\s+/g, '-')}-${idx}`}
+            >
+              <span className="font-medium">{option.label}</span>
+              <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
+            </Button>
+          ))}
+          {!search && filtered.length > 20 && (
+            <p className="text-sm text-muted-foreground text-center py-2">
+              Showing 20 of {filtered.length}. Type to search all.
+            </p>
+          )}
+          {search && displayOptions.length === 0 && (
+            <p className="text-sm text-muted-foreground text-center py-2">
+              No matches found for "{search}"
+            </p>
+          )}
+        </div>
+      </AccordionContent>
+    </AccordionItem>
+  );
+}
+
 export default function CreateSlip() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -87,6 +153,7 @@ export default function CreateSlip() {
   const [selectedLeagueId, setSelectedLeagueId] = useState<string | null>(null);
   const [selectedFixture, setSelectedFixture] = useState<ApiFixture | null>(null);
   const [betCategory, setBetCategory] = useState("main");
+  const [showAllMarkets, setShowAllMarkets] = useState(false);
 
   // Fetch popular leagues from API
   const { data: leaguesData, isLoading: leaguesLoading } = useQuery<{ leagues: ApiLeague[] }>({
@@ -105,15 +172,21 @@ export default function CreateSlip() {
   });
 
   // Fetch odds for selected match (prefer FullOdds, fallback to basic Odds)
+  // Default: ~20-30 popular markets. With showAllMarkets: all 200+ markets
   const { data: oddsData, isLoading: oddsLoading } = useQuery<{ odds: ApiOdds }>({
-    queryKey: ['fullOdds', selectedFixture?.id],
+    queryKey: ['fullOdds', selectedFixture?.id, showAllMarkets],
     queryFn: async () => {
       const matchId = selectedFixture?.id;
       if (!matchId) return { odds: { matchId: "", markets: [] } };
       
-      // Try FullOdds first (100+ markets including cards, corners, goalscorer)
+      // Build URL with optional all=true parameter for all markets
+      const url = showAllMarkets 
+        ? `/api/sports/full-odds/${matchId}?all=true`
+        : `/api/sports/full-odds/${matchId}`;
+      
+      // Try FullOdds first (curated popular markets by default, all if toggled)
       try {
-        const fullRes = await fetch(`/api/sports/full-odds/${matchId}`);
+        const fullRes = await fetch(url);
         if (fullRes.ok) {
           return fullRes.json();
         }
@@ -497,6 +570,23 @@ export default function CreateSlip() {
                           />
                         </div>
 
+                        {/* Market count and Show All toggle */}
+                        {hasRealOdds && (
+                          <div className="flex items-center justify-between mb-4 px-1">
+                            <span className="text-sm text-muted-foreground" data-testid="text-market-count">
+                              Showing {matchOdds?.markets?.length || 0} markets
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setShowAllMarkets(!showAllMarkets)}
+                              data-testid="button-toggle-all-markets"
+                            >
+                              {showAllMarkets ? 'Show Popular' : 'Show All Markets'}
+                            </Button>
+                          </div>
+                        )}
+
                         {/* Tabs for bet categories */}
                         <Tabs value={betCategory} onValueChange={setBetCategory}>
                           <TabsList className="w-full justify-start overflow-x-auto flex-wrap h-auto gap-1">
@@ -571,28 +661,41 @@ export default function CreateSlip() {
                               </div>
                             ) : categorizedMarkets.goals.length > 0 ? (
                               categorizedMarkets.goals.map((market, idx) => (
-                                <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
-                                  <AccordionItem value={`item-${idx}`}>
-                                    <AccordionTrigger className="text-base font-medium" data-testid={`accordion-goals-${market.name.toLowerCase().replace(/\s+/g, '-')}`}>
-                                      {market.name}
-                                    </AccordionTrigger>
-                                    <AccordionContent>
-                                      <div className="grid gap-2">
-                                        {market.options.map((option, optIdx) => (
-                                          <Button
-                                            key={optIdx}
-                                            variant="outline"
-                                            className="w-full justify-between h-auto py-3"
-                                            onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}
-                                            data-testid={`button-bet-goals-${market.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
-                                          >
-                                            <span className="font-medium">{option.label}</span>
-                                            <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
-                                          </Button>
-                                        ))}
-                                      </div>
-                                    </AccordionContent>
-                                  </AccordionItem>
+                                <Accordion 
+                                  key={idx} 
+                                  type="multiple" 
+                                  defaultValue={market.options.length <= 10 ? [`item-${market.name}`] : []}
+                                >
+                                  {market.options.length > 20 ? (
+                                    <MarketWithSearch
+                                      market={market}
+                                      fixture={selectedFixture}
+                                      onSelect={handleOddsClick}
+                                      testIdPrefix="goals"
+                                    />
+                                  ) : (
+                                    <AccordionItem value={`item-${market.name}`}>
+                                      <AccordionTrigger className="text-base font-medium" data-testid={`accordion-goals-${market.name.toLowerCase().replace(/\s+/g, '-')}`}>
+                                        {market.name}
+                                      </AccordionTrigger>
+                                      <AccordionContent>
+                                        <div className="grid gap-2">
+                                          {market.options.map((option, optIdx) => (
+                                            <Button
+                                              key={optIdx}
+                                              variant="outline"
+                                              className="w-full justify-between h-auto py-3"
+                                              onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}
+                                              data-testid={`button-bet-goals-${market.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
+                                            >
+                                              <span className="font-medium">{option.label}</span>
+                                              <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
+                                            </Button>
+                                          ))}
+                                        </div>
+                                      </AccordionContent>
+                                    </AccordionItem>
+                                  )}
                                 </Accordion>
                               ))
                             ) : (
@@ -692,28 +795,41 @@ export default function CreateSlip() {
                           {categorizedMarkets.other.length > 0 && (
                             <TabsContent value="other" className="mt-4 space-y-4">
                               {categorizedMarkets.other.map((market, idx) => (
-                                <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
-                                  <AccordionItem value={`item-${idx}`}>
-                                    <AccordionTrigger className="text-base font-medium" data-testid={`accordion-other-${market.name.toLowerCase().replace(/\s+/g, '-')}`}>
-                                      {market.name}
-                                    </AccordionTrigger>
-                                    <AccordionContent>
-                                      <div className="grid gap-2">
-                                        {market.options.map((option, optIdx) => (
-                                          <Button
-                                            key={optIdx}
-                                            variant="outline"
-                                            className="w-full justify-between h-auto py-3"
-                                            onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}
-                                            data-testid={`button-bet-other-${market.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
-                                          >
-                                            <span className="font-medium">{option.label}</span>
-                                            <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
-                                          </Button>
-                                        ))}
-                                      </div>
-                                    </AccordionContent>
-                                  </AccordionItem>
+                                <Accordion 
+                                  key={idx} 
+                                  type="multiple" 
+                                  defaultValue={market.options.length <= 10 ? [`item-${market.name}`] : []}
+                                >
+                                  {market.options.length > 20 ? (
+                                    <MarketWithSearch
+                                      market={market}
+                                      fixture={selectedFixture}
+                                      onSelect={handleOddsClick}
+                                      testIdPrefix="other"
+                                    />
+                                  ) : (
+                                    <AccordionItem value={`item-${market.name}`}>
+                                      <AccordionTrigger className="text-base font-medium" data-testid={`accordion-other-${market.name.toLowerCase().replace(/\s+/g, '-')}`}>
+                                        {market.name}
+                                      </AccordionTrigger>
+                                      <AccordionContent>
+                                        <div className="grid gap-2">
+                                          {market.options.map((option, optIdx) => (
+                                            <Button
+                                              key={optIdx}
+                                              variant="outline"
+                                              className="w-full justify-between h-auto py-3"
+                                              onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}
+                                              data-testid={`button-bet-other-${market.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
+                                            >
+                                              <span className="font-medium">{option.label}</span>
+                                              <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
+                                            </Button>
+                                          ))}
+                                        </div>
+                                      </AccordionContent>
+                                    </AccordionItem>
+                                  )}
                                 </Accordion>
                               ))}
                             </TabsContent>
