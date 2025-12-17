@@ -366,15 +366,15 @@ export default function CreateSlip() {
       <Header />
       
       <main className="flex-1 flex overflow-hidden">
-        {/* Left Sidebar (Desktop only) */}
-        <aside className="hidden md:block w-72 border-r bg-card p-4 space-y-4 overflow-y-auto">
+        {/* Left Sidebar (Desktop only) - w-[255px] per dimensions */}
+        <aside className="hidden md:block w-[255px] border-r bg-card p-3 space-y-4 overflow-y-auto">
           <div>
             <h3 className="text-sm font-semibold text-muted-foreground mb-3 px-3">Top Sports</h3>
             
             <Accordion type="multiple" defaultValue={["soccer"]} className="space-y-1">
-              {/* Soccer */}
+              {/* Soccer - h-[48px], p-[12px], text-[16px] */}
               <AccordionItem value="soccer" className="border-none">
-                <AccordionTrigger className="py-3 px-3 hover:no-underline rounded-md hover-elevate">
+                <AccordionTrigger className="flex flex-1 items-center justify-between font-medium h-[48px] px-3 hover:no-underline rounded-md hover-elevate text-[16px]">
                   <div className="flex items-center gap-3">
                     <GiSoccerBall className="h-5 w-5 text-purple-600" />
                     <span className="font-medium">Soccer</span>
@@ -382,17 +382,18 @@ export default function CreateSlip() {
                 </AccordionTrigger>
                 <AccordionContent className="px-3 pb-0">
                   {leaguesLoading ? (
-                    <div className="space-y-1 pl-8">
+                    <div className="space-y-1 pl-4">
                       {[1, 2, 3].map((i) => (
-                        <Skeleton key={i} className="h-8 w-full" />
+                        <Skeleton key={i} className="h-[36px] w-[199px]" />
                       ))}
                     </div>
                   ) : (
                     <div className="space-y-1 pl-4">
+                      {/* League items: w-[199px], h-[36px], py-[8px] px-[12px], text-[14px] */}
                       {leagues.map((league) => (
                         <button 
                           key={league.id}
-                          className={`w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2 flex items-center gap-2 ${selectedLeagueId === league.id.toString() ? 'bg-accent' : ''}`}
+                          className={`w-[199px] text-left h-[36px] py-2 px-3 rounded-md text-[14px] hover-elevate active-elevate-2 flex items-center gap-2 ${selectedLeagueId === league.id.toString() ? 'bg-accent' : ''}`}
                           onClick={() => {
                             setSelectedLeagueId(league.id.toString());
                             setSelectedFixture(null);
@@ -415,100 +416,100 @@ export default function CreateSlip() {
                 </AccordionContent>
               </AccordionItem>
 
-              {/* Tennis */}
+              {/* Tennis - h-[48px], p-[12px], text-[16px] */}
               <AccordionItem value="tennis" className="border-none">
-                <AccordionTrigger className="py-3 px-3 hover:no-underline rounded-md hover-elevate">
+                <AccordionTrigger className="flex flex-1 items-center justify-between font-medium h-[48px] px-3 hover:no-underline rounded-md hover-elevate text-[16px]">
                   <div className="flex items-center gap-3">
                     <GiTennisBall className="h-5 w-5 text-green-600" />
                     <span className="font-medium">Tennis</span>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-3 pb-0">
-                  <div className="space-y-1 pl-8">
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-atp">
+                  <div className="space-y-1 pl-4">
+                    <button className="w-[199px] text-left h-[36px] py-2 px-3 rounded-md text-[14px] hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-atp">
                       ATP Tour
                     </button>
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-wta">
+                    <button className="w-[199px] text-left h-[36px] py-2 px-3 rounded-md text-[14px] hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-wta">
                       WTA Tour
                     </button>
                   </div>
                 </AccordionContent>
               </AccordionItem>
 
-              {/* Basketball */}
+              {/* Basketball - h-[48px], p-[12px], text-[16px] */}
               <AccordionItem value="basketball" className="border-none">
-                <AccordionTrigger className="py-3 px-3 hover:no-underline rounded-md hover-elevate">
+                <AccordionTrigger className="flex flex-1 items-center justify-between font-medium h-[48px] px-3 hover:no-underline rounded-md hover-elevate text-[16px]">
                   <div className="flex items-center gap-3">
                     <GiBasketballBall className="h-5 w-5 text-orange-500" />
                     <span className="font-medium">Basketball</span>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-3 pb-0">
-                  <div className="space-y-1 pl-8">
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-nba">
+                  <div className="space-y-1 pl-4">
+                    <button className="w-[199px] text-left h-[36px] py-2 px-3 rounded-md text-[14px] hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-nba">
                       NBA
                     </button>
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-euroleague">
+                    <button className="w-[199px] text-left h-[36px] py-2 px-3 rounded-md text-[14px] hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-euroleague">
                       EuroLeague
                     </button>
                   </div>
                 </AccordionContent>
               </AccordionItem>
 
-              {/* Baseball */}
+              {/* Baseball - h-[48px], p-[12px], text-[16px] */}
               <AccordionItem value="baseball" className="border-none">
-                <AccordionTrigger className="py-3 px-3 hover:no-underline rounded-md hover-elevate">
+                <AccordionTrigger className="flex flex-1 items-center justify-between font-medium h-[48px] px-3 hover:no-underline rounded-md hover-elevate text-[16px]">
                   <div className="flex items-center gap-3">
                     <GiBaseballBat className="h-5 w-5 text-blue-500" />
                     <span className="font-medium">Baseball</span>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-3 pb-0">
-                  <div className="space-y-1 pl-8">
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-mlb">
+                  <div className="space-y-1 pl-4">
+                    <button className="w-[199px] text-left h-[36px] py-2 px-3 rounded-md text-[14px] hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-mlb">
                       MLB
                     </button>
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-npb">
+                    <button className="w-[199px] text-left h-[36px] py-2 px-3 rounded-md text-[14px] hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-npb">
                       NPB
                     </button>
                   </div>
                 </AccordionContent>
               </AccordionItem>
 
-              {/* American Football */}
+              {/* American Football - h-[48px], p-[12px], text-[16px] */}
               <AccordionItem value="football" className="border-none">
-                <AccordionTrigger className="py-3 px-3 hover:no-underline rounded-md hover-elevate">
+                <AccordionTrigger className="flex flex-1 items-center justify-between font-medium h-[48px] px-3 hover:no-underline rounded-md hover-elevate text-[16px]">
                   <div className="flex items-center gap-3">
                     <GiAmericanFootballBall className="h-5 w-5 text-blue-600" />
                     <span className="font-medium">American Football</span>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-3 pb-0">
-                  <div className="space-y-1 pl-8">
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-nfl">
+                  <div className="space-y-1 pl-4">
+                    <button className="w-[199px] text-left h-[36px] py-2 px-3 rounded-md text-[14px] hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-nfl">
                       NFL
                     </button>
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-ncaaf">
+                    <button className="w-[199px] text-left h-[36px] py-2 px-3 rounded-md text-[14px] hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-ncaaf">
                       NCAA Football
                     </button>
                   </div>
                 </AccordionContent>
               </AccordionItem>
 
-              {/* Ice Hockey */}
+              {/* Ice Hockey - h-[48px], p-[12px], text-[16px] */}
               <AccordionItem value="hockey" className="border-none">
-                <AccordionTrigger className="py-3 px-3 hover:no-underline rounded-md hover-elevate">
+                <AccordionTrigger className="flex flex-1 items-center justify-between font-medium h-[48px] px-3 hover:no-underline rounded-md hover-elevate text-[16px]">
                   <div className="flex items-center gap-3">
                     <GiHockey className="h-5 w-5 text-slate-600" />
                     <span className="font-medium">Ice Hockey</span>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-3 pb-0">
-                  <div className="space-y-1 pl-8">
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-nhl">
+                  <div className="space-y-1 pl-4">
+                    <button className="w-[199px] text-left h-[36px] py-2 px-3 rounded-md text-[14px] hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-nhl">
                       NHL
                     </button>
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-khl">
+                    <button className="w-[199px] text-left h-[36px] py-2 px-3 rounded-md text-[14px] hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-khl">
                       KHL
                     </button>
                   </div>
@@ -1040,6 +1041,8 @@ export default function CreateSlip() {
 }
 
 // Fixture Row Component - matches original design with clickable teams
+// Dimensions from spec: Team rows: max-w-[483px], h-[32px], p-[4px], text-[16px]
+// Odds buttons: w-[150px], h-[58px], p-[8px], text-[12px]
 function FixtureRow({ 
   fixture, 
   onOddsClick, 
@@ -1086,17 +1089,17 @@ function FixtureRow({
       data-testid={`game-${fixture.id}`}
     >
       <div className="flex items-start gap-2 md:gap-6">
-        {/* Left side - Time and Teams (Clickable) */}
-        <div className="flex-1 min-w-0 space-y-1 md:space-y-2">
+        {/* Left side - Time and Teams (Clickable) - max-w-[483px] per spec */}
+        <div className="flex-1 min-w-0 max-w-[483px] space-y-1 md:space-y-2">
           <div className="flex items-center gap-2 text-xs md:text-sm text-muted-foreground">
             <span className="hidden md:inline">{fixture.time}</span>
             <span className="md:hidden text-[10px]">{fixture.time}</span>
           </div>
           
-          {/* Home Team - Clickable */}
+          {/* Home Team - h-[32px], p-[4px], text-[16px] */}
           <button
             onClick={onViewMore}
-            className="flex items-center gap-1.5 md:gap-2 hover-elevate active-elevate-2 rounded-md p-1 -ml-1 w-full text-left"
+            className="flex items-center gap-1.5 md:gap-2 hover-elevate active-elevate-2 rounded-md p-1 -ml-1 w-full max-w-[483px] h-[32px] text-left"
             data-testid={`button-home-team-${fixture.id}`}
           >
             <Avatar className="h-5 w-5 md:h-6 md:w-6 shrink-0">
@@ -1105,13 +1108,13 @@ function FixtureRow({
                 {fixture.homeTeam.abbr}
               </AvatarFallback>
             </Avatar>
-            <span className="text-xs md:text-sm font-medium truncate">{fixture.homeTeam.name}</span>
+            <span className="text-sm md:text-[16px] font-medium truncate">{fixture.homeTeam.name}</span>
           </button>
           
-          {/* Away Team - Clickable */}
+          {/* Away Team - h-[32px], p-[4px], text-[16px] */}
           <button
             onClick={onViewMore}
-            className="flex items-center gap-1.5 md:gap-2 hover-elevate active-elevate-2 rounded-md p-1 -ml-1 w-full text-left"
+            className="flex items-center gap-1.5 md:gap-2 hover-elevate active-elevate-2 rounded-md p-1 -ml-1 w-full max-w-[483px] h-[32px] text-left"
             data-testid={`button-away-team-${fixture.id}`}
           >
             <Avatar className="h-5 w-5 md:h-6 md:w-6 shrink-0">
@@ -1120,11 +1123,11 @@ function FixtureRow({
                 {fixture.awayTeam.abbr}
               </AvatarFallback>
             </Avatar>
-            <span className="text-xs md:text-sm font-medium truncate">{fixture.awayTeam.name}</span>
+            <span className="text-sm md:text-[16px] font-medium truncate">{fixture.awayTeam.name}</span>
           </button>
         </div>
 
-        {/* Right side - Odds buttons with 1x2 label above Draw */}
+        {/* Right side - Odds buttons: w-[150px], h-[58px], p-[8px], text-[12px] */}
         <div className="flex items-center gap-0.5 md:gap-1 shrink-0">
           {/* Home Win */}
           <div className="flex flex-col gap-1 md:gap-2">
@@ -1132,12 +1135,12 @@ function FixtureRow({
             <Button
               variant="outline"
               size="sm"
-              className="w-[58px] md:w-[80px] flex flex-col items-center gap-0.5 md:gap-1 h-auto py-1.5 md:py-2 px-0.5 md:px-2 shrink-0"
+              className="w-[58px] md:w-[150px] flex flex-col items-center justify-center gap-0.5 md:gap-1 h-auto md:h-[58px] py-1.5 md:py-2 px-0.5 md:px-2 shrink-0 whitespace-nowrap font-medium"
               onClick={() => homeOdds && onOddsClick(fixture, `${fixture.homeTeam.name} to win`, homeOdds.odds, fixture.homeTeam.abbr)}
               disabled={!homeOdds}
               data-testid={`button-odds-home-${fixture.id}`}
             >
-              <span className="text-[9px] md:text-xs text-muted-foreground truncate w-full text-center">{fixture.homeTeam.abbr}</span>
+              <span className="text-[9px] md:text-[12px] text-muted-foreground truncate w-full text-center">{fixture.homeTeam.abbr}</span>
               <span className="text-sm md:text-base font-semibold text-foreground">{homeOdds?.odds?.toFixed(2) || '-'}</span>
             </Button>
           </div>
@@ -1148,12 +1151,12 @@ function FixtureRow({
             <Button
               variant="outline"
               size="sm"
-              className="w-[58px] md:w-[80px] flex flex-col items-center gap-0.5 md:gap-1 h-auto py-1.5 md:py-2 px-0.5 md:px-2 shrink-0"
+              className="w-[58px] md:w-[150px] flex flex-col items-center justify-center gap-0.5 md:gap-1 h-auto md:h-[58px] py-1.5 md:py-2 px-0.5 md:px-2 shrink-0 whitespace-nowrap font-medium"
               onClick={() => drawOdds && onOddsClick(fixture, 'Draw', drawOdds.odds, 'Draw')}
               disabled={!drawOdds}
               data-testid={`button-odds-draw-${fixture.id}`}
             >
-              <span className="text-[9px] md:text-xs text-muted-foreground">Draw</span>
+              <span className="text-[9px] md:text-[12px] text-muted-foreground">Draw</span>
               <span className="text-sm md:text-base font-semibold text-foreground">{drawOdds?.odds?.toFixed(2) || '-'}</span>
             </Button>
           </div>
@@ -1164,12 +1167,12 @@ function FixtureRow({
             <Button
               variant="outline"
               size="sm"
-              className="w-[58px] md:w-[80px] flex flex-col items-center gap-0.5 md:gap-1 h-auto py-1.5 md:py-2 px-0.5 md:px-2 shrink-0"
+              className="w-[58px] md:w-[150px] flex flex-col items-center justify-center gap-0.5 md:gap-1 h-auto md:h-[58px] py-1.5 md:py-2 px-0.5 md:px-2 shrink-0 whitespace-nowrap font-medium"
               onClick={() => awayOdds && onOddsClick(fixture, `${fixture.awayTeam.name} to win`, awayOdds.odds, fixture.awayTeam.abbr)}
               disabled={!awayOdds}
               data-testid={`button-odds-away-${fixture.id}`}
             >
-              <span className="text-[9px] md:text-xs text-muted-foreground truncate w-full text-center">{fixture.awayTeam.abbr}</span>
+              <span className="text-[9px] md:text-[12px] text-muted-foreground truncate w-full text-center">{fixture.awayTeam.abbr}</span>
               <span className="text-sm md:text-base font-semibold text-foreground">{awayOdds?.odds?.toFixed(2) || '-'}</span>
             </Button>
           </div>
