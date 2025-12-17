@@ -185,6 +185,40 @@ When ready to launch the full platform:
 
 **Notable Integrations**:
 - No third-party authentication provider (custom implementation expected)
-- No payment gateway integration yet (required for wallet functionality)
-- No sports odds API integration (needed for real-time odds data)
+- USDC cryptocurrency payments via WalletConnect (active)
+- AllSportsAPI integration for live sports data (active - see below)
 - No betting platform API (required for actual bet placement)
+
+## AllSportsAPI Integration (Active)
+
+**Status**: Live football/soccer data integration is active for the Create Slip flow.
+
+**Implementation**:
+- **Backend Service**: `server/sportsApi.ts` - API client with memoization and error handling
+- **API Routes**: `server/routes.ts` - Endpoints for leagues, fixtures, and odds
+- **Frontend**: `client/src/pages/CreateSlip.tsx` - Live data display with market classification
+
+**API Endpoints**:
+- `GET /api/sports/leagues/popular` - Returns popular football leagues
+- `GET /api/sports/fixtures?leagueId={id}` - Returns upcoming fixtures for a league
+- `GET /api/sports/odds?fixtureId={id}` - Returns betting odds for a match
+
+**Environment Variables**:
+- `ALLSPORTS_API_KEY` - API key for AllSportsAPI (required)
+
+**Known Limitations**:
+- Odds are not always available for all matches (especially far-future fixtures)
+- Market classification uses heuristic string matching - some markets may appear in "Other" tab
+- API rate limits apply - responses are memoized for 5 minutes
+
+**Market Categories**:
+- Main: 1X2, Match Winner, Double Chance, BTTS, Handicap
+- Goals: Over/Under, Total Goals, First/Last Scorer
+- Corners: Corner markets
+- Cards: Booking/Card markets
+- Other: Catch-all for uncategorized markets
+
+**Future Improvements**:
+- Replace heuristic classification with stable market ID mapping
+- Add support for additional sports beyond football
+- Implement real-time odds updates via WebSocket
