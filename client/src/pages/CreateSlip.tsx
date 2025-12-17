@@ -769,11 +769,31 @@ export default function CreateSlip() {
 
   const categorizedMarkets = getCategorizedMarkets(matchOdds);
   
+  // Define the order of main markets (like Stake display order)
+  const MAIN_MARKET_ORDER = [
+    '1X2',
+    'Double Chance',
+    'Draw No Bet',
+    'Both Teams to Score',
+    'Asian Total',
+    'Asian Handicap',
+    '1X2 & Both Teams to Score',
+    'Halftime/Fulltime',
+    'Anytime Goal Scorer',
+  ];
+  
+  // Get the display name order priority
+  const getMarketOrderPriority = (marketName: string): number => {
+    const displayName = getMarketDisplayName(marketName);
+    const index = MAIN_MARKET_ORDER.indexOf(displayName);
+    return index === -1 ? 999 : index;
+  };
+  
   // Filter main markets to only show the specific markets we want (like Stake)
-  // Only display markets if they have odds data available
-  const mainMarketsToShow = categorizedMarkets.main.filter(market => 
-    isMainMarket(market.name) && market.options.length > 0
-  );
+  // Only display markets if they have odds data available, then sort by priority
+  const mainMarketsToShow = categorizedMarkets.main
+    .filter(market => isMainMarket(market.name) && market.options.length > 0)
+    .sort((a, b) => getMarketOrderPriority(a.name) - getMarketOrderPriority(b.name));
 
   return (
     <div className="flex flex-col h-screen overflow-hidden">
