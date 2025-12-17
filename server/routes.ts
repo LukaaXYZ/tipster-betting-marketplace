@@ -7,6 +7,7 @@ import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClie
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { createPublicClient, http, parseAbi } from "viem";
 import { polygon, base, arbitrum, mainnet } from "viem/chains";
+import * as sportsApi from "./sportsApi";
 
 // USDC contract addresses per chain
 const USDC_ADDRESSES: Record<string, `0x${string}`> = {
@@ -354,6 +355,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(500).json({ 
         error: "Failed to export waitlist" 
       });
+    }
+  });
+
+  // ============================================
+  // Sports API Routes (AllSportsAPI integration)
+  // ============================================
+
+  // Get all leagues
+  app.get("/api/sports/leagues", async (req, res) => {
+    try {
+      const leagues = await sportsApi.getAllLeagues();
+      return res.json({ leagues });
+    } catch (error) {
+      console.error("Get leagues error:", error);
+      return res.status(500).json({ error: "Failed to fetch leagues" });
+    }
+  });
+
+  // Get popular leagues
+  app.get("/api/sports/leagues/popular", async (req, res) => {
+    try {
+      const leagues = await sportsApi.getPopularLeagues();
+      return res.json({ leagues });
+    } catch (error) {
+      console.error("Get popular leagues error:", error);
+      return res.status(500).json({ error: "Failed to fetch popular leagues" });
+    }
+  });
+
+  // Get upcoming fixtures
+  app.get("/api/sports/fixtures", async (req, res) => {
+    try {
+      const { leagueId, days } = req.query;
+      const fixtures = await sportsApi.getUpcomingFixtures(
+        leagueId as string | undefined,
+        days ? parseInt(days as string) : 7
+      );
+      return res.json({ fixtures });
+    } catch (error) {
+      console.error("Get fixtures error:", error);
+      return res.status(500).json({ error: "Failed to fetch fixtures" });
+    }
+  });
+
+  // Get odds for a specific match
+  app.get("/api/sports/odds/:matchId", async (req, res) => {
+    try {
+      const { matchId } = req.params;
+      const odds = await sportsApi.getMatchOdds(matchId);
+      return res.json({ odds });
+    } catch (error) {
+      console.error("Get odds error:", error);
+      return res.status(500).json({ error: "Failed to fetch odds" });
     }
   });
 

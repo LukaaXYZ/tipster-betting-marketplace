@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -14,10 +15,53 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import SportIcon, { SportType } from "@/components/SportIcon";
-import { Plus, Trash2, ChevronUp, ChevronDown, ArrowLeft, Search, X, ShoppingCart } from "lucide-react";
+import { Plus, Trash2, ChevronUp, ChevronDown, ArrowLeft, Search, X, ShoppingCart, Loader2 } from "lucide-react";
 import { GiSoccerBall, GiTennisBall, GiBasketballBall, GiBaseballBat, GiAmericanFootballBall, GiHockey } from "react-icons/gi";
+
+// API Types
+interface ApiLeague {
+  id: string;
+  name: string;
+  country: string;
+  logo: string;
+  countryLogo: string;
+}
+
+interface ApiFixture {
+  id: string;
+  date: string;
+  time: string;
+  homeTeam: {
+    name: string;
+    logo: string;
+    abbr: string;
+  };
+  awayTeam: {
+    name: string;
+    logo: string;
+    abbr: string;
+  };
+  league: string;
+  leagueLogo: string;
+  country: string;
+  status: string;
+  isLive: boolean;
+}
+
+interface ApiOdds {
+  matchId: string;
+  markets: {
+    name: string;
+    outcomes: {
+      label: string;
+      odds: number;
+      bookmaker: string;
+    }[];
+  }[];
+}
 
 interface BetLeg {
   id: string;
@@ -27,281 +71,11 @@ interface BetLeg {
   odds: number;
 }
 
-interface Team {
-  name: string;
-  logo: string;
-  abbr: string;
-}
-
-interface Game {
-  id: string;
-  date: string;
-  time: string;
-  homeTeam: Team;
-  awayTeam: Team;
-  homeOdds: number;
-  drawOdds: number | null;
-  awayOdds: number;
-  additionalBets: number;
-}
-
-interface Championship {
-  id: string;
-  name: string;
-  sport: SportType;
-  games: Game[];
-}
-
-// Mock data for championships
-const mockChampionships: Championship[] = [
-  {
-    id: "premier-league",
-    name: "Premier League",
-    sport: "soccer",
-    games: [
-      {
-        id: "1",
-        date: "November 1, 2025",
-        time: "Sat, Nov 01 7:00 PM",
-        homeTeam: { name: "Brighton & Hove Albion FC", logo: "https://crests.football-data.org/397.png", abbr: "BHA" },
-        awayTeam: { name: "Leeds United", logo: "https://crests.football-data.org/341.png", abbr: "LEE" },
-        homeOdds: 1.88,
-        drawOdds: 3.80,
-        awayOdds: 4.10,
-        additionalBets: 5,
-      },
-      {
-        id: "2",
-        date: "November 1, 2025",
-        time: "Sat, Nov 01 7:00 PM",
-        homeTeam: { name: "Burnley FC", logo: "https://crests.football-data.org/328.png", abbr: "BUR" },
-        awayTeam: { name: "Arsenal FC", logo: "https://crests.football-data.org/57.png", abbr: "ARS" },
-        homeOdds: 11.00,
-        drawOdds: 5.80,
-        awayOdds: 1.29,
-        additionalBets: 28,
-      },
-      {
-        id: "3",
-        date: "November 1, 2025",
-        time: "Sat, Nov 01 7:00 PM",
-        homeTeam: { name: "Crystal Palace FC", logo: "https://crests.football-data.org/354.png", abbr: "CRY" },
-        awayTeam: { name: "Brentford FC", logo: "https://crests.football-data.org/402.png", abbr: "BRE" },
-        homeOdds: 1.94,
-        drawOdds: 3.75,
-        awayOdds: 3.90,
-        additionalBets: 111,
-      },
-      {
-        id: "4",
-        date: "November 1, 2025",
-        time: "Sat, Nov 01 9:00 PM",
-        homeTeam: { name: "Manchester United", logo: "https://crests.football-data.org/66.png", abbr: "MUN" },
-        awayTeam: { name: "Chelsea FC", logo: "https://crests.football-data.org/61.png", abbr: "CHE" },
-        homeOdds: 2.15,
-        drawOdds: 3.45,
-        awayOdds: 3.25,
-        additionalBets: 7,
-      },
-      {
-        id: "5",
-        date: "November 2, 2025",
-        time: "Sun, Nov 02 12:30 PM",
-        homeTeam: { name: "Liverpool FC", logo: "https://crests.football-data.org/64.png", abbr: "LIV" },
-        awayTeam: { name: "Manchester City", logo: "https://crests.football-data.org/65.png", abbr: "MCI" },
-        homeOdds: 2.45,
-        drawOdds: 3.60,
-        awayOdds: 2.75,
-        additionalBets: 132,
-      },
-      {
-        id: "6",
-        date: "November 2, 2025",
-        time: "Sun, Nov 02 3:00 PM",
-        homeTeam: { name: "Tottenham Hotspur", logo: "https://crests.football-data.org/73.png", abbr: "TOT" },
-        awayTeam: { name: "Aston Villa", logo: "https://crests.football-data.org/58.png", abbr: "AVL" },
-        homeOdds: 1.72,
-        drawOdds: 3.85,
-        awayOdds: 4.80,
-        additionalBets: 105,
-      },
-      {
-        id: "7",
-        date: "November 2, 2025",
-        time: "Sun, Nov 02 3:00 PM",
-        homeTeam: { name: "Newcastle United", logo: "https://crests.football-data.org/67.png", abbr: "NEW" },
-        awayTeam: { name: "West Ham United", logo: "https://crests.football-data.org/563.png", abbr: "WHU" },
-        homeOdds: 1.95,
-        drawOdds: 3.55,
-        awayOdds: 3.95,
-        additionalBets: 98,
-      },
-      {
-        id: "8",
-        date: "November 2, 2025",
-        time: "Sun, Nov 02 5:30 PM",
-        homeTeam: { name: "Everton FC", logo: "https://crests.football-data.org/62.png", abbr: "EVE" },
-        awayTeam: { name: "Southampton FC", logo: "https://crests.football-data.org/340.png", abbr: "SOU" },
-        homeOdds: 1.65,
-        drawOdds: 3.95,
-        awayOdds: 5.20,
-        additionalBets: 92,
-      },
-      {
-        id: "9",
-        date: "November 3, 2025",
-        time: "Mon, Nov 03 8:00 PM",
-        homeTeam: { name: "Wolverhampton Wanderers", logo: "https://crests.football-data.org/76.png", abbr: "WOL" },
-        awayTeam: { name: "Fulham FC", logo: "https://crests.football-data.org/63.png", abbr: "FUL" },
-        homeOdds: 2.05,
-        drawOdds: 3.50,
-        awayOdds: 3.65,
-        additionalBets: 89,
-      },
-      {
-        id: "10",
-        date: "November 3, 2025",
-        time: "Mon, Nov 03 8:00 PM",
-        homeTeam: { name: "Nottingham Forest", logo: "https://crests.football-data.org/351.png", abbr: "NOT" },
-        awayTeam: { name: "Leicester City", logo: "https://crests.football-data.org/338.png", abbr: "LEI" },
-        homeOdds: 2.20,
-        drawOdds: 3.40,
-        awayOdds: 3.30,
-        additionalBets: 95,
-      },
-      {
-        id: "11",
-        date: "November 8, 2025",
-        time: "Sat, Nov 08 12:30 PM",
-        homeTeam: { name: "Arsenal FC", logo: "https://crests.football-data.org/57.png", abbr: "ARS" },
-        awayTeam: { name: "Newcastle United", logo: "https://crests.football-data.org/67.png", abbr: "NEW" },
-        homeOdds: 1.55,
-        drawOdds: 4.10,
-        awayOdds: 5.75,
-        additionalBets: 115,
-      },
-      {
-        id: "12",
-        date: "November 8, 2025",
-        time: "Sat, Nov 08 3:00 PM",
-        homeTeam: { name: "Chelsea FC", logo: "https://crests.football-data.org/61.png", abbr: "CHE" },
-        awayTeam: { name: "Liverpool FC", logo: "https://crests.football-data.org/64.png", abbr: "LIV" },
-        homeOdds: 2.85,
-        drawOdds: 3.50,
-        awayOdds: 2.50,
-        additionalBets: 128,
-      },
-      {
-        id: "13",
-        date: "November 8, 2025",
-        time: "Sat, Nov 08 5:30 PM",
-        homeTeam: { name: "Manchester City", logo: "https://crests.football-data.org/65.png", abbr: "MCI" },
-        awayTeam: { name: "Tottenham Hotspur", logo: "https://crests.football-data.org/73.png", abbr: "TOT" },
-        homeOdds: 1.45,
-        drawOdds: 4.50,
-        awayOdds: 6.50,
-        additionalBets: 135,
-      },
-      {
-        id: "14",
-        date: "November 9, 2025",
-        time: "Sun, Nov 09 2:00 PM",
-        homeTeam: { name: "West Ham United", logo: "https://crests.football-data.org/563.png", abbr: "WHU" },
-        awayTeam: { name: "Everton FC", logo: "https://crests.football-data.org/62.png", abbr: "EVE" },
-        homeOdds: 2.10,
-        drawOdds: 3.45,
-        awayOdds: 3.50,
-        additionalBets: 87,
-      },
-      {
-        id: "15",
-        date: "November 9, 2025",
-        time: "Sun, Nov 09 4:30 PM",
-        homeTeam: { name: "Brentford FC", logo: "https://crests.football-data.org/402.png", abbr: "BRE" },
-        awayTeam: { name: "Brighton & Hove Albion FC", logo: "https://crests.football-data.org/397.png", abbr: "BHA" },
-        homeOdds: 2.25,
-        drawOdds: 3.55,
-        awayOdds: 3.15,
-        additionalBets: 102,
-      },
-    ],
-  },
-  {
-    id: "la-liga",
-    name: "La Liga",
-    sport: "soccer",
-    games: [
-      {
-        id: "pl-1",
-        date: "November 2, 2025",
-        time: "Sun, Nov 02 3:00 PM",
-        homeTeam: { name: "Real Madrid", logo: "https://crests.football-data.org/86.png", abbr: "RMA" },
-        awayTeam: { name: "Barcelona", logo: "https://crests.football-data.org/81.png", abbr: "BAR" },
-        homeOdds: 2.10,
-        drawOdds: 3.40,
-        awayOdds: 3.50,
-        additionalBets: 125,
-      },
-      {
-        id: "pl-2",
-        date: "November 2, 2025",
-        time: "Sun, Nov 02 5:30 PM",
-        homeTeam: { name: "Atlético Madrid", logo: "https://crests.football-data.org/78.png", abbr: "ATM" },
-        awayTeam: { name: "Sevilla FC", logo: "https://crests.football-data.org/559.png", abbr: "SEV" },
-        homeOdds: 1.85,
-        drawOdds: 3.65,
-        awayOdds: 4.20,
-        additionalBets: 108,
-      },
-      {
-        id: "pl-3",
-        date: "November 3, 2025",
-        time: "Mon, Nov 03 6:00 PM",
-        homeTeam: { name: "Valencia CF", logo: "https://crests.football-data.org/94.png", abbr: "VAL" },
-        awayTeam: { name: "Villarreal CF", logo: "https://crests.football-data.org/94.png", abbr: "VIL" },
-        homeOdds: 2.30,
-        drawOdds: 3.35,
-        awayOdds: 3.10,
-        additionalBets: 95,
-      },
-    ],
-  },
-  {
-    id: "nba",
-    name: "NBA",
-    sport: "basketball",
-    games: [
-      {
-        id: "nba-1",
-        date: "November 1, 2025",
-        time: "Sat, Nov 01 8:00 PM",
-        homeTeam: { name: "Los Angeles Lakers", logo: "https://cdn.nba.com/logos/nba/1610612747/global/L/logo.svg", abbr: "LAL" },
-        awayTeam: { name: "Golden State Warriors", logo: "https://cdn.nba.com/logos/nba/1610612744/global/L/logo.svg", abbr: "GSW" },
-        homeOdds: 1.90,
-        drawOdds: null,
-        awayOdds: 1.95,
-        additionalBets: 98,
-      },
-      {
-        id: "nba-2",
-        date: "November 1, 2025",
-        time: "Sat, Nov 01 10:00 PM",
-        homeTeam: { name: "Boston Celtics", logo: "https://cdn.nba.com/logos/nba/1610612738/global/L/logo.svg", abbr: "BOS" },
-        awayTeam: { name: "Miami Heat", logo: "https://cdn.nba.com/logos/nba/1610612748/global/L/logo.svg", abbr: "MIA" },
-        homeOdds: 1.75,
-        drawOdds: null,
-        awayOdds: 2.10,
-        additionalBets: 105,
-      },
-    ],
-  },
-];
-
 export default function CreateSlip() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [title, setTitle] = useState("");
-  const price = 10; // Fixed price in Georgian Lari
+  const price = 10; // Fixed price in USDC
   const [insight, setInsight] = useState("");
   const [legs, setLegs] = useState<BetLeg[]>([]);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
@@ -310,45 +84,69 @@ export default function CreateSlip() {
   
   // Mock user authentication check - replace with actual auth later
   const [isUserRegistered, setIsUserRegistered] = useState(true);
-  const [selectedChampionship, setSelectedChampionship] = useState<Championship>(mockChampionships[0]);
-  const [visibleGamesCount, setVisibleGamesCount] = useState<Record<string, number>>({});
-  const [selectedGame, setSelectedGame] = useState<Game | null>(null);
+  const [selectedLeagueId, setSelectedLeagueId] = useState<string | null>(null);
+  const [selectedFixture, setSelectedFixture] = useState<ApiFixture | null>(null);
   const [betCategory, setBetCategory] = useState("main");
+
+  // Fetch popular leagues from API
+  const { data: leaguesData, isLoading: leaguesLoading } = useQuery<{ leagues: ApiLeague[] }>({
+    queryKey: ['/api/sports/leagues/popular'],
+  });
+
+  // Fetch fixtures for selected league
+  const { data: fixturesData, isLoading: fixturesLoading } = useQuery<{ fixtures: ApiFixture[] }>({
+    queryKey: ['fixtures', selectedLeagueId],
+    queryFn: async () => {
+      const res = await fetch(`/api/sports/fixtures?leagueId=${selectedLeagueId}`);
+      if (!res.ok) throw new Error('Failed to fetch fixtures');
+      return res.json();
+    },
+    enabled: !!selectedLeagueId,
+  });
+
+  // Fetch odds for selected match
+  const { data: oddsData, isLoading: oddsLoading } = useQuery<{ odds: ApiOdds }>({
+    queryKey: ['odds', selectedFixture?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/sports/odds/${selectedFixture?.id}`);
+      if (!res.ok) throw new Error('Failed to fetch odds');
+      return res.json();
+    },
+    enabled: !!selectedFixture?.id,
+  });
+
+  // Set default league when leagues are loaded
+  useEffect(() => {
+    if (leaguesData?.leagues && leaguesData.leagues.length > 0 && !selectedLeagueId) {
+      // Find Premier League (England) as default
+      const premierLeague = leaguesData.leagues.find(l => 
+        l.name === "Premier League" && l.country === "England"
+      );
+      setSelectedLeagueId(premierLeague?.id?.toString() || leaguesData.leagues[0].id.toString());
+    }
+  }, [leaguesData, selectedLeagueId]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
 
-  const getVisibleGamesCount = (championshipId: string): number => {
-    return visibleGamesCount[championshipId] || 12;
-  };
+  const leagues = leaguesData?.leagues || [];
+  const fixtures = fixturesData?.fixtures || [];
+  const selectedLeague = leagues.find(l => l.id.toString() === selectedLeagueId);
+  const matchOdds = oddsData?.odds;
 
-  const handleLoadMore = (championshipId: string, totalGames: number) => {
-    setVisibleGamesCount({
-      ...visibleGamesCount,
-      [championshipId]: totalGames,
-    });
-  };
-
-  const handleOddsClick = (game: Game, selection: 'home' | 'draw' | 'away', odds: number, customLabel?: string) => {
-    const selectionText = customLabel || (
-      selection === 'home' 
-        ? `${game.homeTeam.name} to win` 
-        : selection === 'draw' 
-        ? 'Draw' 
-        : `${game.awayTeam.name} to win`
-    );
+  const handleOddsClick = (fixture: ApiFixture, selection: string, odds: number, customLabel?: string) => {
+    const selectionText = customLabel || selection;
 
     const leg: BetLeg = {
       id: Date.now().toString(),
-      sport: selectedChampionship.sport,
-      event: `${game.homeTeam.name} vs ${game.awayTeam.name}`,
+      sport: "soccer" as SportType,
+      event: `${fixture.homeTeam.name} vs ${fixture.awayTeam.name}`,
       selection: selectionText,
       odds: odds,
     };
 
     setLegs([...legs, leg]);
-    // Removed toast notification for adding bets
   };
 
   const removeLeg = (id: string) => {
@@ -364,13 +162,13 @@ export default function CreateSlip() {
     return legs.reduce((acc, leg) => acc * leg.odds, 1);
   };
 
-  const handleGameClick = (game: Game) => {
-    setSelectedGame(game);
+  const handleFixtureClick = (fixture: ApiFixture) => {
+    setSelectedFixture(fixture);
     setBetCategory("main");
   };
 
   const handleBackToList = () => {
-    setSelectedGame(null);
+    setSelectedFixture(null);
   };
 
   const handleListSlip = () => {
@@ -390,92 +188,98 @@ export default function CreateSlip() {
     setLocation('/profile?tab=created');
   };
 
-  // Generate additional bet types for a game
-  const generateBetTypes = (game: Game) => {
-    const hasDraw = game.drawOdds !== null;
+  // Check if real odds data is available from the API
+  const hasRealOdds = matchOdds?.markets && matchOdds.markets.length > 0;
+  
+  // Robust market classification with expanded patterns covering API variations
+  const classifyMarket = (marketName: string): 'main' | 'goals' | 'corners' | 'cards' | 'other' => {
+    const lowerName = marketName.toLowerCase().replace(/[^a-z0-9]/g, ' ').replace(/\s+/g, ' ');
     
-    return {
-      main: [
-        {
-          name: "1x2",
-          options: [
-            { label: game.homeTeam.name, odds: game.homeOdds, selection: 'home' as const },
-            ...(hasDraw ? [{ label: "Draw", odds: game.drawOdds!, selection: 'draw' as const }] : []),
-            { label: game.awayTeam.name, odds: game.awayOdds, selection: 'away' as const }
-          ]
-        },
-        ...(hasDraw ? [{
-          name: "Draw No Bet",
-          options: [
-            { label: game.homeTeam.name, odds: game.homeOdds * 0.85, selection: 'home' as const },
-            { label: game.awayTeam.name, odds: game.awayOdds * 0.85, selection: 'away' as const }
-          ]
-        },
-        {
-          name: "Double Chance",
-          options: [
-            { label: `${game.homeTeam.name} or Draw`, odds: game.homeOdds * 0.55, selection: 'home' as const },
-            { label: `Draw or ${game.awayTeam.name}`, odds: game.awayOdds * 0.55, selection: 'away' as const },
-            { label: `${game.homeTeam.name} or ${game.awayTeam.name}`, odds: 1.25, selection: 'home' as const }
-          ]
-        }] : [])
-      ],
-      goals: [
-        {
-          name: "Total Goals",
-          options: [
-            { label: "Over 2.5", odds: 1.85, selection: 'home' as const },
-            { label: "Under 2.5", odds: 1.95, selection: 'away' as const }
-          ]
-        },
-        {
-          name: "Both Teams to Score",
-          options: [
-            { label: "Yes", odds: 1.72, selection: 'home' as const },
-            { label: "No", odds: 2.10, selection: 'away' as const }
-          ]
-        },
-        {
-          name: "Total Goals (Alternative)",
-          options: [
-            { label: "Over 1.5", odds: 1.35, selection: 'home' as const },
-            { label: "Under 1.5", odds: 3.20, selection: 'away' as const }
-          ]
-        }
-      ],
-      corners: [
-        {
-          name: "Total Corners",
-          options: [
-            { label: "Over 9.5", odds: 1.90, selection: 'home' as const },
-            { label: "Under 9.5", odds: 1.90, selection: 'away' as const }
-          ]
-        },
-        {
-          name: "First Corner",
-          options: [
-            { label: game.homeTeam.name, odds: 1.80, selection: 'home' as const },
-            { label: game.awayTeam.name, odds: 2.00, selection: 'away' as const }
-          ]
-        }
-      ],
-      cards: [
-        {
-          name: "Total Cards",
-          options: [
-            { label: "Over 3.5", odds: 1.75, selection: 'home' as const },
-            { label: "Under 3.5", odds: 2.05, selection: 'away' as const }
-          ]
-        },
-        {
-          name: "Player to be Booked",
-          options: [
-            { label: "Any Player", odds: 1.50, selection: 'home' as const }
-          ]
-        }
-      ]
-    };
+    // Corners - specific patterns first
+    const cornerPatterns = ['corner', 'corners'];
+    if (cornerPatterns.some(p => lowerName.includes(p))) return 'corners';
+    
+    // Cards/Bookings - check before goals (because "booking points" has "points")
+    const cardPatterns = ['card', 'cards', 'book', 'booking', 'red ', 'yellow', 'sent off', 'dismissal'];
+    if (cardPatterns.some(p => lowerName.includes(p))) return 'cards';
+    
+    // Goals/Score-related
+    const goalPatterns = [
+      'goal', 'goals', 'over', 'under', 'o u', 'total', 'score', 
+      'ht ft', 'correct score', 'first half', 'second half', '1st half', '2nd half',
+      'halftime', 'half time', 'exact', 'clean sheet', 'to score', 'scorer',
+      'anytime', 'first goal', 'last goal', 'winning margin', 'goal line'
+    ];
+    if (goalPatterns.some(p => lowerName.includes(p))) return 'goals';
+    
+    // Main betting markets
+    const mainPatterns = [
+      '1x2', 'fulltime', 'full time', 'match winner', 'match result', 
+      'home draw away', 'home away', 'double chance', 'both team', 'btts',
+      'draw no bet', 'dnb', 'handicap', 'asian handicap', 'ah ', 'eh ',
+      'european handicap', 'win', 'result', 'moneyline', 'home or away',
+      'to qualify', 'to win'
+    ];
+    if (mainPatterns.some(p => lowerName.includes(p))) return 'main';
+    
+    // If no category matches, put in "other" so it's still visible
+    return 'other';
   };
+
+  type MarketCategory = 'main' | 'goals' | 'corners' | 'cards' | 'other';
+  type FormattedMarket = { name: string; options: Array<{ label: string; odds: number; selection: string; bookmaker: string }> };
+
+  // Transform and classify API odds into curated categories
+  const getCategorizedMarkets = (odds?: ApiOdds): Record<MarketCategory, FormattedMarket[]> => {
+    const result: Record<MarketCategory, FormattedMarket[]> = {
+      main: [],
+      goals: [],
+      corners: [],
+      cards: [],
+      other: []
+    };
+
+    if (!odds?.markets || odds.markets.length === 0) {
+      return result;
+    }
+
+    odds.markets.forEach(market => {
+      const category = classifyMarket(market.name);
+
+      const formattedMarket: FormattedMarket = {
+        name: market.name,
+        options: market.outcomes.map(outcome => ({
+          label: outcome.label,
+          odds: outcome.odds,
+          selection: `${outcome.label} (${market.name})`,
+          bookmaker: outcome.bookmaker
+        }))
+      };
+
+      result[category].push(formattedMarket);
+    });
+
+    return result;
+  };
+
+  // Get categorized markets (memoized via component re-render)
+  const categorizedMarkets = getCategorizedMarkets(matchOdds);
+  
+  // If Main tab is empty but we have markets, show all markets in Main for better UX
+  // This ensures users always see available odds prominently
+  const allMarkets = matchOdds?.markets?.map(market => ({
+    name: market.name,
+    options: market.outcomes.map(outcome => ({
+      label: outcome.label,
+      odds: outcome.odds,
+      selection: `${outcome.label} (${market.name})`,
+      bookmaker: outcome.bookmaker
+    }))
+  })) || [];
+  
+  const mainMarketsToShow = categorizedMarkets.main.length > 0 
+    ? categorizedMarkets.main 
+    : allMarkets; // Fallback: show all markets in Main if no main-classified ones
 
   return (
     <div className="flex flex-col h-screen overflow-hidden">
@@ -485,61 +289,56 @@ export default function CreateSlip() {
         {/* Left Sidebar (Desktop only) */}
         <aside className="hidden md:block w-72 border-r bg-card p-4 space-y-4 overflow-y-auto">
           <div>
-            <h3 className="text-sm font-semibold text-muted-foreground mb-3 px-3">Top Sports</h3>
+            <h3 className="text-sm font-semibold text-muted-foreground mb-3 px-3">Football Leagues</h3>
             
-            <Accordion type="multiple" defaultValue={["soccer"]} className="space-y-1">
-              {/* Soccer */}
-              <AccordionItem value="soccer" className="border-none">
-                <AccordionTrigger className="py-3 px-3 hover:no-underline rounded-md hover-elevate">
-                  <div className="flex items-center gap-3">
-                    <GiSoccerBall className="h-5 w-5 text-purple-600" />
-                    <span className="font-medium">Soccer</span>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="px-3 pb-0">
-                  <div className="space-y-1 pl-8">
-                    <button 
-                      className={`w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2 ${selectedChampionship.id === 'premier-league' ? 'bg-accent' : ''}`}
-                      onClick={() => setSelectedChampionship(mockChampionships[0])}
-                      data-testid="button-premier-league"
-                    >
-                      Premier League
-                    </button>
-                    <button 
-                      className={`w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2 ${selectedChampionship.id === 'la-liga' ? 'bg-accent' : ''}`}
-                      onClick={() => setSelectedChampionship(mockChampionships[1])}
-                      data-testid="button-la-liga"
-                    >
-                      La Liga
-                    </button>
-                    <button 
-                      className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2" 
-                      data-testid="button-champions-league"
-                    >
-                      Champions League
-                    </button>
-                  </div>
-                </AccordionContent>
-              </AccordionItem>
-
+            {leaguesLoading ? (
+              <div className="space-y-2 px-3">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <Skeleton key={i} className="h-10 w-full" />
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {leagues.map((league) => (
+                  <button 
+                    key={league.id}
+                    className={`w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2 flex items-center gap-3 ${selectedLeagueId === league.id.toString() ? 'bg-accent' : ''}`}
+                    onClick={() => {
+                      setSelectedLeagueId(league.id.toString());
+                      setSelectedFixture(null);
+                    }}
+                    data-testid={`button-league-${league.id}`}
+                  >
+                    {league.logo && (
+                      <img 
+                        src={league.logo} 
+                        alt={league.name} 
+                        className="w-5 h-5 object-contain"
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      />
+                    )}
+                    <div className="flex flex-col">
+                      <span className="font-medium">{league.name}</span>
+                      <span className="text-xs text-muted-foreground">{league.country}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          
+          <div className="pt-4 border-t">
+            <h3 className="text-sm font-semibold text-muted-foreground mb-3 px-3">Other Sports</h3>
+            <Accordion type="multiple" className="space-y-1">
               {/* Tennis */}
               <AccordionItem value="tennis" className="border-none">
                 <AccordionTrigger className="py-3 px-3 hover:no-underline rounded-md hover-elevate">
                   <div className="flex items-center gap-3">
                     <GiTennisBall className="h-5 w-5 text-green-600" />
-                    <span className="font-medium">Tennis</span>
+                    <span className="font-medium text-muted-foreground">Tennis</span>
+                    <Badge variant="outline" className="text-xs">Coming Soon</Badge>
                   </div>
                 </AccordionTrigger>
-                <AccordionContent className="px-3 pb-0">
-                  <div className="space-y-1 pl-8">
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2" data-testid="button-atp">
-                      ATP Tour
-                    </button>
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2" data-testid="button-wta">
-                      WTA Tour
-                    </button>
-                  </div>
-                </AccordionContent>
               </AccordionItem>
 
               {/* Basketball */}
@@ -547,26 +346,10 @@ export default function CreateSlip() {
                 <AccordionTrigger className="py-3 px-3 hover:no-underline rounded-md hover-elevate">
                   <div className="flex items-center gap-3">
                     <GiBasketballBall className="h-5 w-5 text-orange-500" />
-                    <span className="font-medium">Basketball</span>
+                    <span className="font-medium text-muted-foreground">Basketball</span>
+                    <Badge variant="outline" className="text-xs">Coming Soon</Badge>
                   </div>
                 </AccordionTrigger>
-                <AccordionContent className="px-3 pb-0">
-                  <div className="space-y-1 pl-8">
-                    <button 
-                      className={`w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2 ${selectedChampionship.id === 'nba' ? 'bg-accent' : ''}`}
-                      onClick={() => setSelectedChampionship(mockChampionships[2])}
-                      data-testid="button-nba"
-                    >
-                      NBA
-                    </button>
-                    <button 
-                      className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2" 
-                      data-testid="button-euroleague"
-                    >
-                      EuroLeague
-                    </button>
-                  </div>
-                </AccordionContent>
               </AccordionItem>
 
               {/* Baseball */}
@@ -574,59 +357,10 @@ export default function CreateSlip() {
                 <AccordionTrigger className="py-3 px-3 hover:no-underline rounded-md hover-elevate">
                   <div className="flex items-center gap-3">
                     <GiBaseballBat className="h-5 w-5 text-blue-500" />
-                    <span className="font-medium">Baseball</span>
+                    <span className="font-medium text-muted-foreground">Baseball</span>
+                    <Badge variant="outline" className="text-xs">Coming Soon</Badge>
                   </div>
                 </AccordionTrigger>
-                <AccordionContent className="px-3 pb-0">
-                  <div className="space-y-1 pl-8">
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2" data-testid="button-mlb">
-                      MLB
-                    </button>
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2" data-testid="button-npb">
-                      NPB
-                    </button>
-                  </div>
-                </AccordionContent>
-              </AccordionItem>
-
-              {/* American Football */}
-              <AccordionItem value="football" className="border-none">
-                <AccordionTrigger className="py-3 px-3 hover:no-underline rounded-md hover-elevate">
-                  <div className="flex items-center gap-3">
-                    <GiAmericanFootballBall className="h-5 w-5 text-blue-600" />
-                    <span className="font-medium">American Football</span>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="px-3 pb-0">
-                  <div className="space-y-1 pl-8">
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2" data-testid="button-nfl">
-                      NFL
-                    </button>
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2" data-testid="button-ncaaf">
-                      NCAA Football
-                    </button>
-                  </div>
-                </AccordionContent>
-              </AccordionItem>
-
-              {/* Ice Hockey */}
-              <AccordionItem value="hockey" className="border-none">
-                <AccordionTrigger className="py-3 px-3 hover:no-underline rounded-md hover-elevate">
-                  <div className="flex items-center gap-3">
-                    <GiHockey className="h-5 w-5 text-red-500" />
-                    <span className="font-medium">Ice Hockey</span>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="px-3 pb-0">
-                  <div className="space-y-1 pl-8">
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2" data-testid="button-nhl">
-                      NHL
-                    </button>
-                    <button className="w-full text-left py-2 px-3 rounded-md text-sm hover-elevate active-elevate-2" data-testid="button-khl">
-                      KHL
-                    </button>
-                  </div>
-                </AccordionContent>
               </AccordionItem>
             </Accordion>
           </div>
@@ -637,109 +371,33 @@ export default function CreateSlip() {
           <div className={`flex-1 overflow-y-auto transition-all duration-300 ${legs.length > 0 ? 'md:pr-4' : ''}`}>
             <div className="container mx-auto px-2 md:px-4 py-3 md:py-8">
               <div className="max-w-7xl mx-auto space-y-3 md:space-y-6">
-                {/* Mobile Sports Selector (only visible on mobile) */}
+                {/* Mobile League Selector (only visible on mobile) */}
                 <div className="md:hidden -mx-2">
-                  <h3 className="text-xs font-semibold text-muted-foreground mb-2 px-2">Top Sports</h3>
-                  <div className="flex gap-2 overflow-x-auto pb-2 px-2 scrollbar-hide">
-                    {/* Soccer */}
-                    <Button
-                      size="sm"
-                      variant={selectedChampionship.sport === 'soccer' ? 'default' : 'outline'}
-                      className="flex-shrink-0 gap-1.5 text-xs"
-                      onClick={() => setSelectedChampionship(mockChampionships[0])}
-                      data-testid="button-mobile-soccer"
-                    >
-                      <GiSoccerBall className="h-3.5 w-3.5" />
-                      Soccer
-                    </Button>
-
-                    {/* Basketball */}
-                    <Button
-                      size="sm"
-                      variant={selectedChampionship.sport === 'basketball' ? 'default' : 'outline'}
-                      className="flex-shrink-0 gap-1.5 text-xs"
-                      onClick={() => setSelectedChampionship(mockChampionships[2])}
-                      data-testid="button-mobile-basketball"
-                    >
-                      <GiBasketballBall className="h-3.5 w-3.5" />
-                      Basketball
-                    </Button>
-
-                    {/* Tennis */}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="flex-shrink-0 gap-1.5 text-xs"
-                      data-testid="button-mobile-tennis"
-                    >
-                      <GiTennisBall className="h-3.5 w-3.5" />
-                      Tennis
-                    </Button>
-
-                    {/* Baseball */}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="flex-shrink-0 gap-1.5 text-xs"
-                      data-testid="button-mobile-baseball"
-                    >
-                      <GiBaseballBat className="h-3.5 w-3.5" />
-                      Baseball
-                    </Button>
-
-                    {/* American Football */}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="flex-shrink-0 gap-1.5 text-xs"
-                      data-testid="button-mobile-football"
-                    >
-                      <GiAmericanFootballBall className="h-3.5 w-3.5" />
-                      Football
-                    </Button>
-
-                    {/* Ice Hockey */}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="flex-shrink-0 gap-1.5 text-xs"
-                      data-testid="button-mobile-hockey"
-                    >
-                      <GiHockey className="h-3.5 w-3.5" />
-                      Hockey
-                    </Button>
+                  <h3 className="text-xs font-semibold text-muted-foreground mb-2 px-2">Football Leagues</h3>
+                  <div className="flex gap-1.5 overflow-x-auto pb-2 px-2 scrollbar-hide">
+                    {leaguesLoading ? (
+                      <>
+                        {[1, 2, 3, 4].map((i) => (
+                          <Skeleton key={i} className="h-7 w-24 flex-shrink-0" />
+                        ))}
+                      </>
+                    ) : (
+                      leagues.map((league) => (
+                        <Badge
+                          key={league.id}
+                          variant={selectedLeagueId === league.id.toString() ? 'default' : 'secondary'}
+                          className="flex-shrink-0 cursor-pointer px-2.5 py-1 text-xs"
+                          onClick={() => {
+                            setSelectedLeagueId(league.id.toString());
+                            setSelectedFixture(null);
+                          }}
+                          data-testid={`badge-mobile-league-${league.id}`}
+                        >
+                          {league.name}
+                        </Badge>
+                      ))
+                    )}
                   </div>
-
-                  {/* League Selector for Soccer */}
-                  {selectedChampionship.sport === 'soccer' && (
-                    <div className="mt-2">
-                      <div className="flex gap-1.5 overflow-x-auto pb-2 px-2 scrollbar-hide">
-                        <Badge
-                          variant={selectedChampionship.id === 'premier-league' ? 'default' : 'secondary'}
-                          className="flex-shrink-0 cursor-pointer px-2.5 py-1 text-xs"
-                          onClick={() => setSelectedChampionship(mockChampionships[0])}
-                          data-testid="badge-mobile-premier-league"
-                        >
-                          Premier League
-                        </Badge>
-                        <Badge
-                          variant={selectedChampionship.id === 'la-liga' ? 'default' : 'secondary'}
-                          className="flex-shrink-0 cursor-pointer px-2.5 py-1 text-xs"
-                          onClick={() => setSelectedChampionship(mockChampionships[1])}
-                          data-testid="badge-mobile-la-liga"
-                        >
-                          La Liga
-                        </Badge>
-                        <Badge
-                          variant="secondary"
-                          className="flex-shrink-0 cursor-pointer px-2.5 py-1 text-xs"
-                          data-testid="badge-mobile-champions-league"
-                        >
-                          Champions League
-                        </Badge>
-                      </div>
-                    </div>
-                  )}
                 </div>
 
                 <div>
@@ -752,12 +410,12 @@ export default function CreateSlip() {
               {/* Championship & Games Selection */}
               <Card>
                 <CardContent className="p-0">
-                  {/* Championship Header */}
+                  {/* League Header */}
                   <div 
                     className="flex items-center justify-between p-2 md:p-4 border-b"
                     data-testid="button-championship-header"
                   >
-                    {selectedGame && (
+                    {selectedFixture && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -769,27 +427,27 @@ export default function CreateSlip() {
                         <span className="text-xs md:text-sm">Back</span>
                       </Button>
                     )}
-                    <h2 className="text-base md:text-xl font-semibold">{selectedChampionship.name}</h2>
+                    <h2 className="text-base md:text-xl font-semibold">{selectedLeague?.name || 'Select a League'}</h2>
                   </div>
 
                   {/* Detailed Match View */}
-                  {selectedGame ? (
+                  {selectedFixture ? (
                     <div className="p-4">
                       {/* Match Header */}
                       <div className="mb-6">
                         {/* Date and Time - Centered */}
                         <div className="flex flex-col items-center text-center mb-4">
-                          <p className="text-sm text-muted-foreground">{selectedGame.time}</p>
+                          <p className="text-sm text-muted-foreground">{selectedFixture.date} - {selectedFixture.time}</p>
                         </div>
 
                         <div className="grid grid-cols-[1fr_auto_1fr] gap-4 md:gap-8 items-center mb-4">
                           <div className="flex items-center gap-2 md:gap-4 justify-start">
                             <Avatar className="h-12 w-12 shrink-0">
-                              <AvatarImage src={selectedGame.homeTeam.logo} alt={selectedGame.homeTeam.name} />
-                              <AvatarFallback>{selectedGame.homeTeam.abbr}</AvatarFallback>
+                              <AvatarImage src={selectedFixture.homeTeam.logo} alt={selectedFixture.homeTeam.name} />
+                              <AvatarFallback>{selectedFixture.homeTeam.abbr}</AvatarFallback>
                             </Avatar>
                             <div className="min-w-0 text-left">
-                              <h3 className="text-sm md:text-lg font-semibold leading-tight">{selectedGame.homeTeam.name}</h3>
+                              <h3 className="text-sm md:text-lg font-semibold leading-tight">{selectedFixture.homeTeam.name}</h3>
                             </div>
                           </div>
                           <div className="flex flex-col items-center gap-2 px-2 md:px-4">
@@ -797,11 +455,11 @@ export default function CreateSlip() {
                           </div>
                           <div className="flex items-center gap-2 md:gap-4 justify-end">
                             <div className="min-w-0 text-right">
-                              <h3 className="text-sm md:text-lg font-semibold leading-tight">{selectedGame.awayTeam.name}</h3>
+                              <h3 className="text-sm md:text-lg font-semibold leading-tight">{selectedFixture.awayTeam.name}</h3>
                             </div>
                             <Avatar className="h-12 w-12 shrink-0">
-                              <AvatarImage src={selectedGame.awayTeam.logo} alt={selectedGame.awayTeam.name} />
-                              <AvatarFallback>{selectedGame.awayTeam.abbr}</AvatarFallback>
+                              <AvatarImage src={selectedFixture.awayTeam.logo} alt={selectedFixture.awayTeam.name} />
+                              <AvatarFallback>{selectedFixture.awayTeam.abbr}</AvatarFallback>
                             </Avatar>
                           </div>
                         </div>
@@ -823,260 +481,310 @@ export default function CreateSlip() {
                             <TabsTrigger value="goals" data-testid="tab-goals">Goals</TabsTrigger>
                             <TabsTrigger value="corners" data-testid="tab-corners">Corners</TabsTrigger>
                             <TabsTrigger value="cards" data-testid="tab-cards">Cards</TabsTrigger>
+                            {categorizedMarkets.other.length > 0 && (
+                              <TabsTrigger value="other" data-testid="tab-other">Other</TabsTrigger>
+                            )}
                           </TabsList>
 
+                          {/* Main Markets - curated primary betting options */}
                           <TabsContent value="main" className="mt-4 space-y-4">
-                            {generateBetTypes(selectedGame).main.map((betType, idx) => (
-                              <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
-                                <AccordionItem value={`item-${idx}`}>
-                                  <AccordionTrigger className="text-base font-medium" data-testid={`accordion-${betType.name.toLowerCase().replace(/\s+/g, '-')}`}>
-                                    {betType.name}
-                                  </AccordionTrigger>
-                                  <AccordionContent>
-                                    <div className="grid gap-2">
-                                      {betType.options.map((option, optIdx) => (
-                                        <Button
-                                          key={optIdx}
-                                          variant="outline"
-                                          className="w-full justify-between h-auto py-3"
-                                          onClick={() => handleOddsClick(selectedGame, option.selection, option.odds, option.label)}
-                                          data-testid={`button-bet-${betType.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
-                                        >
-                                          <span className="font-medium">{option.label}</span>
-                                          <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
-                                        </Button>
-                                      ))}
-                                    </div>
-                                  </AccordionContent>
-                                </AccordionItem>
-                              </Accordion>
-                            ))}
+                            {oddsLoading ? (
+                              <div className="space-y-4">
+                                {[1, 2, 3].map((i) => (
+                                  <Skeleton key={i} className="h-24 w-full" />
+                                ))}
+                              </div>
+                            ) : !hasRealOdds ? (
+                              <div className="text-center py-8 space-y-3" data-testid="no-odds-message">
+                                <div className="text-muted-foreground">
+                                  <Loader2 className="h-8 w-8 mx-auto mb-3 opacity-50" />
+                                  <p className="font-medium">Odds Not Available</p>
+                                  <p className="text-sm mt-1">Live odds for this match are not yet published.</p>
+                                  <p className="text-sm">Please check back closer to match time.</p>
+                                </div>
+                              </div>
+                            ) : mainMarketsToShow.length > 0 ? (
+                              mainMarketsToShow.map((market, idx) => (
+                                <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
+                                  <AccordionItem value={`item-${idx}`}>
+                                    <AccordionTrigger className="text-base font-medium" data-testid={`accordion-${market.name.toLowerCase().replace(/\s+/g, '-')}`}>
+                                      {market.name}
+                                    </AccordionTrigger>
+                                    <AccordionContent>
+                                      <div className="grid gap-2">
+                                        {market.options.map((option, optIdx) => (
+                                          <Button
+                                            key={optIdx}
+                                            variant="outline"
+                                            className="w-full justify-between h-auto py-3"
+                                            onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}
+                                            data-testid={`button-bet-${market.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
+                                          >
+                                            <span className="font-medium">{option.label}</span>
+                                            <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
+                                          </Button>
+                                        ))}
+                                      </div>
+                                    </AccordionContent>
+                                  </AccordionItem>
+                                </Accordion>
+                              ))
+                            ) : (
+                              <div className="text-center py-4 text-muted-foreground text-sm">
+                                No main markets available for this match.
+                              </div>
+                            )}
                           </TabsContent>
 
+                          {/* Goals Markets - curated goal-related betting options */}
                           <TabsContent value="goals" className="mt-4 space-y-4">
-                            {generateBetTypes(selectedGame).goals.map((betType, idx) => (
-                              <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
-                                <AccordionItem value={`item-${idx}`}>
-                                  <AccordionTrigger className="text-base font-medium" data-testid={`accordion-goals-${betType.name.toLowerCase().replace(/\s+/g, '-')}`}>
-                                    {betType.name}
-                                  </AccordionTrigger>
-                                  <AccordionContent>
-                                    <div className="grid gap-2">
-                                      {betType.options.map((option, optIdx) => (
-                                        <Button
-                                          key={optIdx}
-                                          variant="outline"
-                                          className="w-full justify-between h-auto py-3"
-                                          onClick={() => handleOddsClick(selectedGame, option.selection, option.odds, option.label)}
-                                          data-testid={`button-bet-goals-${betType.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
-                                        >
-                                          <span className="font-medium">{option.label}</span>
-                                          <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
-                                        </Button>
-                                      ))}
-                                    </div>
-                                  </AccordionContent>
-                                </AccordionItem>
-                              </Accordion>
-                            ))}
+                            {oddsLoading ? (
+                              <div className="space-y-4">
+                                <Skeleton className="h-24 w-full" />
+                              </div>
+                            ) : !hasRealOdds ? (
+                              <div className="text-center py-8 text-muted-foreground">
+                                <p className="text-sm">Goals markets will appear when odds are available.</p>
+                              </div>
+                            ) : categorizedMarkets.goals.length > 0 ? (
+                              categorizedMarkets.goals.map((market, idx) => (
+                                <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
+                                  <AccordionItem value={`item-${idx}`}>
+                                    <AccordionTrigger className="text-base font-medium" data-testid={`accordion-goals-${market.name.toLowerCase().replace(/\s+/g, '-')}`}>
+                                      {market.name}
+                                    </AccordionTrigger>
+                                    <AccordionContent>
+                                      <div className="grid gap-2">
+                                        {market.options.map((option, optIdx) => (
+                                          <Button
+                                            key={optIdx}
+                                            variant="outline"
+                                            className="w-full justify-between h-auto py-3"
+                                            onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}
+                                            data-testid={`button-bet-goals-${market.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
+                                          >
+                                            <span className="font-medium">{option.label}</span>
+                                            <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
+                                          </Button>
+                                        ))}
+                                      </div>
+                                    </AccordionContent>
+                                  </AccordionItem>
+                                </Accordion>
+                              ))
+                            ) : (
+                              <div className="text-center py-4 text-muted-foreground text-sm">
+                                No goals markets available for this match.
+                              </div>
+                            )}
                           </TabsContent>
 
+                          {/* Corners Markets - curated corner-related betting options */}
                           <TabsContent value="corners" className="mt-4 space-y-4">
-                            {generateBetTypes(selectedGame).corners.map((betType, idx) => (
-                              <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
-                                <AccordionItem value={`item-${idx}`}>
-                                  <AccordionTrigger className="text-base font-medium" data-testid={`accordion-corners-${betType.name.toLowerCase().replace(/\s+/g, '-')}`}>
-                                    {betType.name}
-                                  </AccordionTrigger>
-                                  <AccordionContent>
-                                    <div className="grid gap-2">
-                                      {betType.options.map((option, optIdx) => (
-                                        <Button
-                                          key={optIdx}
-                                          variant="outline"
-                                          className="w-full justify-between h-auto py-3"
-                                          onClick={() => handleOddsClick(selectedGame, option.selection, option.odds, option.label)}
-                                          data-testid={`button-bet-corners-${betType.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
-                                        >
-                                          <span className="font-medium">{option.label}</span>
-                                          <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
-                                        </Button>
-                                      ))}
-                                    </div>
-                                  </AccordionContent>
-                                </AccordionItem>
-                              </Accordion>
-                            ))}
+                            {oddsLoading ? (
+                              <div className="space-y-4">
+                                <Skeleton className="h-24 w-full" />
+                              </div>
+                            ) : !hasRealOdds ? (
+                              <div className="text-center py-8 text-muted-foreground">
+                                <p className="text-sm">Corner markets will appear when odds are available.</p>
+                              </div>
+                            ) : categorizedMarkets.corners.length > 0 ? (
+                              categorizedMarkets.corners.map((market, idx) => (
+                                <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
+                                  <AccordionItem value={`item-${idx}`}>
+                                    <AccordionTrigger className="text-base font-medium" data-testid={`accordion-corners-${market.name.toLowerCase().replace(/\s+/g, '-')}`}>
+                                      {market.name}
+                                    </AccordionTrigger>
+                                    <AccordionContent>
+                                      <div className="grid gap-2">
+                                        {market.options.map((option, optIdx) => (
+                                          <Button
+                                            key={optIdx}
+                                            variant="outline"
+                                            className="w-full justify-between h-auto py-3"
+                                            onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}
+                                            data-testid={`button-bet-corners-${market.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
+                                          >
+                                            <span className="font-medium">{option.label}</span>
+                                            <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
+                                          </Button>
+                                        ))}
+                                      </div>
+                                    </AccordionContent>
+                                  </AccordionItem>
+                                </Accordion>
+                              ))
+                            ) : (
+                              <div className="text-center py-4 text-muted-foreground text-sm">
+                                No corner markets available for this match.
+                              </div>
+                            )}
                           </TabsContent>
 
+                          {/* Cards Markets - curated card-related betting options */}
                           <TabsContent value="cards" className="mt-4 space-y-4">
-                            {generateBetTypes(selectedGame).cards.map((betType, idx) => (
-                              <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
-                                <AccordionItem value={`item-${idx}`}>
-                                  <AccordionTrigger className="text-base font-medium" data-testid={`accordion-cards-${betType.name.toLowerCase().replace(/\s+/g, '-')}`}>
-                                    {betType.name}
-                                  </AccordionTrigger>
-                                  <AccordionContent>
-                                    <div className="grid gap-2">
-                                      {betType.options.map((option, optIdx) => (
-                                        <Button
-                                          key={optIdx}
-                                          variant="outline"
-                                          className="w-full justify-between h-auto py-3"
-                                          onClick={() => handleOddsClick(selectedGame, option.selection, option.odds, option.label)}
-                                          data-testid={`button-bet-cards-${betType.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
-                                        >
-                                          <span className="font-medium">{option.label}</span>
-                                          <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
-                                        </Button>
-                                      ))}
-                                    </div>
-                                  </AccordionContent>
-                                </AccordionItem>
-                              </Accordion>
-                            ))}
+                            {oddsLoading ? (
+                              <div className="space-y-4">
+                                <Skeleton className="h-24 w-full" />
+                              </div>
+                            ) : !hasRealOdds ? (
+                              <div className="text-center py-8 text-muted-foreground">
+                                <p className="text-sm">Card markets will appear when odds are available.</p>
+                              </div>
+                            ) : categorizedMarkets.cards.length > 0 ? (
+                              categorizedMarkets.cards.map((market, idx) => (
+                                <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
+                                  <AccordionItem value={`item-${idx}`}>
+                                    <AccordionTrigger className="text-base font-medium" data-testid={`accordion-cards-${market.name.toLowerCase().replace(/\s+/g, '-')}`}>
+                                      {market.name}
+                                    </AccordionTrigger>
+                                    <AccordionContent>
+                                      <div className="grid gap-2">
+                                        {market.options.map((option, optIdx) => (
+                                          <Button
+                                            key={optIdx}
+                                            variant="outline"
+                                            className="w-full justify-between h-auto py-3"
+                                            onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}
+                                            data-testid={`button-bet-cards-${market.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
+                                          >
+                                            <span className="font-medium">{option.label}</span>
+                                            <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
+                                          </Button>
+                                        ))}
+                                      </div>
+                                    </AccordionContent>
+                                  </AccordionItem>
+                                </Accordion>
+                              ))
+                            ) : (
+                              <div className="text-center py-4 text-muted-foreground text-sm">
+                                No card markets available for this match.
+                              </div>
+                            )}
                           </TabsContent>
+
+                          {/* Other Markets - catch-all for uncategorized betting options */}
+                          {categorizedMarkets.other.length > 0 && (
+                            <TabsContent value="other" className="mt-4 space-y-4">
+                              {categorizedMarkets.other.map((market, idx) => (
+                                <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
+                                  <AccordionItem value={`item-${idx}`}>
+                                    <AccordionTrigger className="text-base font-medium" data-testid={`accordion-other-${market.name.toLowerCase().replace(/\s+/g, '-')}`}>
+                                      {market.name}
+                                    </AccordionTrigger>
+                                    <AccordionContent>
+                                      <div className="grid gap-2">
+                                        {market.options.map((option, optIdx) => (
+                                          <Button
+                                            key={optIdx}
+                                            variant="outline"
+                                            className="w-full justify-between h-auto py-3"
+                                            onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}
+                                            data-testid={`button-bet-other-${market.name.toLowerCase().replace(/\s+/g, '-')}-${optIdx}`}
+                                          >
+                                            <span className="font-medium">{option.label}</span>
+                                            <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
+                                          </Button>
+                                        ))}
+                                      </div>
+                                    </AccordionContent>
+                                  </AccordionItem>
+                                </Accordion>
+                              ))}
+                            </TabsContent>
+                          )}
                         </Tabs>
                       </div>
                     </div>
                   ) : (
-                    /* Games List View */
+                    /* Fixtures List View */
                     <div className="divide-y">
-                      {/* Group games by date */}
-                      {Object.entries(
-                        selectedChampionship.games
-                          .slice(0, getVisibleGamesCount(selectedChampionship.id))
-                          .reduce((acc, game) => {
-                            if (!acc[game.date]) acc[game.date] = [];
-                            acc[game.date].push(game);
-                            return acc;
-                          }, {} as Record<string, Game[]>)
-                      ).map(([date, games]) => (
-                        <div key={date} className="space-y-2 md:space-y-3 p-2 md:p-4">
-                          <h3 className="text-xs md:text-sm font-medium text-muted-foreground">{date}</h3>
-                          
-                          {games.map((game) => (
-                            <div 
-                              key={game.id} 
-                              className="pb-3"
-                              data-testid={`game-${game.id}`}
-                            >
-                              <div className="flex items-start gap-2 md:gap-6">
-                                {/* Left side - Time and Teams */}
-                                <div className="flex-1 min-w-0 space-y-1 md:space-y-2">
-                                  <div className="flex items-center gap-2 text-xs md:text-sm text-muted-foreground">
-                                    <span className="hidden md:inline">{game.time}</span>
-                                    <span className="md:hidden text-[10px]">{game.time.split(' ').slice(-2).join(' ')}</span>
-                                  </div>
-                                  
-                                  {/* Home Team - Clickable */}
-                                  <button
-                                    onClick={() => handleGameClick(game)}
-                                    className="flex items-center gap-1.5 md:gap-2 hover-elevate active-elevate-2 rounded-md p-1 -ml-1 w-full text-left"
-                                    data-testid={`button-home-team-${game.id}`}
-                                  >
-                                    <Avatar className="h-5 w-5 md:h-6 md:w-6 shrink-0">
-                                      <AvatarImage src={game.homeTeam.logo} alt={game.homeTeam.name} />
-                                      <AvatarFallback className="text-[10px] md:text-xs">
-                                        {game.homeTeam.abbr}
-                                      </AvatarFallback>
-                                    </Avatar>
-                                    <span className="text-xs md:text-sm font-medium truncate">{game.homeTeam.name}</span>
-                                  </button>
-                                  
-                                  {/* Away Team - Clickable */}
-                                  <button
-                                    onClick={() => handleGameClick(game)}
-                                    className="flex items-center gap-1.5 md:gap-2 hover-elevate active-elevate-2 rounded-md p-1 -ml-1 w-full text-left"
-                                    data-testid={`button-away-team-${game.id}`}
-                                  >
-                                    <Avatar className="h-5 w-5 md:h-6 md:w-6 shrink-0">
-                                      <AvatarImage src={game.awayTeam.logo} alt={game.awayTeam.name} />
-                                      <AvatarFallback className="text-[10px] md:text-xs">
-                                        {game.awayTeam.abbr}
-                                      </AvatarFallback>
-                                    </Avatar>
-                                    <span className="text-xs md:text-sm font-medium truncate">{game.awayTeam.name}</span>
-                                  </button>
-                                </div>
-
-                                {/* Right side - Odds buttons with 1x2 label above Draw */}
-                                <div className="flex items-center gap-0.5 md:gap-1 shrink-0">
-                                  {/* Home Win */}
-                                  <div className="flex flex-col gap-1 md:gap-2">
-                                    <div className="h-3 md:h-4"></div>
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      className="w-[58px] md:w-[150px] flex flex-col items-center gap-0.5 md:gap-1 h-auto py-1.5 md:py-2 px-0.5 md:px-2 shrink-0"
-                                      onClick={() => handleOddsClick(game, 'home', game.homeOdds)}
-                                      data-testid={`button-odds-home-${game.id}`}
-                                    >
-                                      <span className="text-[9px] md:text-xs text-muted-foreground truncate w-full text-center">{game.homeTeam.abbr}</span>
-                                      <span className="text-xs md:text-sm font-semibold text-foreground">{game.homeOdds.toFixed(2)}</span>
-                                    </Button>
-                                  </div>
-
-                                  {/* Draw (if applicable) with 1x2 label above */}
-                                  {game.drawOdds && (
-                                    <div className="flex flex-col items-center gap-1 md:gap-2">
-                                      <div className="text-[9px] md:text-xs text-muted-foreground h-3 md:h-4 flex items-center">1x2</div>
-                                      <Button
-                                        variant="outline"
-                                        size="sm"
-                                        className="w-[58px] md:w-[150px] flex flex-col items-center gap-0.5 md:gap-1 h-auto py-1.5 md:py-2 px-0.5 md:px-2 shrink-0"
-                                        onClick={() => handleOddsClick(game, 'draw', game.drawOdds!)}
-                                        data-testid={`button-odds-draw-${game.id}`}
-                                      >
-                                        <span className="text-[9px] md:text-xs text-muted-foreground">Draw</span>
-                                        <span className="text-xs md:text-sm font-semibold text-foreground">{game.drawOdds.toFixed(2)}</span>
-                                      </Button>
-                                    </div>
-                                  )}
-
-                                  {/* Away Win */}
-                                  <div className="flex flex-col gap-1 md:gap-2">
-                                    <div className="h-3 md:h-4"></div>
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      className="w-[58px] md:w-[150px] flex flex-col items-center gap-0.5 md:gap-1 h-auto py-1.5 md:py-2 px-0.5 md:px-2 shrink-0"
-                                      onClick={() => handleOddsClick(game, 'away', game.awayOdds)}
-                                      data-testid={`button-odds-away-${game.id}`}
-                                    >
-                                      <span className="text-[9px] md:text-xs text-muted-foreground truncate w-full text-center">{game.awayTeam.abbr}</span>
-                                      <span className="text-xs md:text-sm font-semibold text-foreground">{game.awayOdds.toFixed(2)}</span>
-                                    </Button>
-                                  </div>
-
-                                  {/* Additional Bets Indicator - Clickable */}
-                                  <Badge 
-                                    variant="secondary" 
-                                    className="cursor-pointer hover-elevate active-elevate-2 text-[11px] md:text-xs py-0.5 shrink-0 ml-0.5 mt-3 md:mt-4 w-[34px] md:w-[40px] flex items-center justify-center"
-                                    onClick={() => handleGameClick(game)}
-                                    data-testid={`badge-additional-bets-${game.id}`}
-                                  >
-                                    +{game.additionalBets}
-                                  </Badge>
-                                </div>
-                              </div>
-                            </div>
+                      {fixturesLoading ? (
+                        <div className="p-4 space-y-4">
+                          {[1, 2, 3, 4, 5].map((i) => (
+                            <Skeleton key={i} className="h-20 w-full" />
                           ))}
                         </div>
-                      ))}
-                      
-                      {/* Load More Button */}
-                      {getVisibleGamesCount(selectedChampionship.id) < selectedChampionship.games.length && (
-                        <div className="p-4 flex justify-center">
-                          <Button
-                            variant="outline"
-                            onClick={() => handleLoadMore(selectedChampionship.id, selectedChampionship.games.length)}
-                            data-testid="button-load-more"
-                          >
-                            Load More
-                            <ChevronDown className="ml-2 h-4 w-4" />
-                          </Button>
+                      ) : fixtures.length === 0 ? (
+                        <div className="p-8 text-center text-muted-foreground">
+                          <p>No upcoming fixtures found for this league.</p>
+                          <p className="text-sm mt-2">Try selecting a different league.</p>
                         </div>
+                      ) : (
+                        /* Group fixtures by date */
+                        Object.entries(
+                          fixtures.reduce((acc, fixture) => {
+                            if (!acc[fixture.date]) acc[fixture.date] = [];
+                            acc[fixture.date].push(fixture);
+                            return acc;
+                          }, {} as Record<string, ApiFixture[]>)
+                        ).map(([date, dateFixtures]) => (
+                          <div key={date} className="space-y-2 md:space-y-3 p-2 md:p-4">
+                            <h3 className="text-xs md:text-sm font-medium text-muted-foreground">{date}</h3>
+                            
+                            {dateFixtures.map((fixture) => (
+                              <div 
+                                key={fixture.id} 
+                                className="pb-3"
+                                data-testid={`fixture-${fixture.id}`}
+                              >
+                                <div className="flex items-start gap-2 md:gap-6">
+                                  {/* Left side - Time and Teams */}
+                                  <div className="flex-1 min-w-0 space-y-1 md:space-y-2">
+                                    <div className="flex items-center gap-2 text-xs md:text-sm text-muted-foreground">
+                                      <span>{fixture.time}</span>
+                                    </div>
+                                    
+                                    {/* Home Team - Clickable */}
+                                    <button
+                                      onClick={() => handleFixtureClick(fixture)}
+                                      className="flex items-center gap-1.5 md:gap-2 hover-elevate active-elevate-2 rounded-md p-1 -ml-1 w-full text-left"
+                                      data-testid={`button-home-team-${fixture.id}`}
+                                    >
+                                      <Avatar className="h-5 w-5 md:h-6 md:w-6 shrink-0">
+                                        <AvatarImage src={fixture.homeTeam.logo} alt={fixture.homeTeam.name} />
+                                        <AvatarFallback className="text-[10px] md:text-xs">
+                                          {fixture.homeTeam.abbr}
+                                        </AvatarFallback>
+                                      </Avatar>
+                                      <span className="text-xs md:text-sm font-medium truncate">{fixture.homeTeam.name}</span>
+                                    </button>
+                                    
+                                    {/* Away Team - Clickable */}
+                                    <button
+                                      onClick={() => handleFixtureClick(fixture)}
+                                      className="flex items-center gap-1.5 md:gap-2 hover-elevate active-elevate-2 rounded-md p-1 -ml-1 w-full text-left"
+                                      data-testid={`button-away-team-${fixture.id}`}
+                                    >
+                                      <Avatar className="h-5 w-5 md:h-6 md:w-6 shrink-0">
+                                        <AvatarImage src={fixture.awayTeam.logo} alt={fixture.awayTeam.name} />
+                                        <AvatarFallback className="text-[10px] md:text-xs">
+                                          {fixture.awayTeam.abbr}
+                                        </AvatarFallback>
+                                      </Avatar>
+                                      <span className="text-xs md:text-sm font-medium truncate">{fixture.awayTeam.name}</span>
+                                    </button>
+                                  </div>
+
+                                  {/* Right side - Quick odds preview and view more button */}
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="text-xs md:text-sm"
+                                      onClick={() => handleFixtureClick(fixture)}
+                                      data-testid={`button-view-odds-${fixture.id}`}
+                                    >
+                                      View Odds
+                                    </Button>
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ))
                       )}
                     </div>
                   )}
