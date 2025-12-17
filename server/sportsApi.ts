@@ -539,7 +539,17 @@ export function transformFullOdds(matchId: string, raw: FullOddsRaw | null | und
       // Determine market-level key
       let mKey: MarketKey = 'h2h';
       const lowerName = marketName.toLowerCase();
-      if (lowerName.includes('over') || lowerName.includes('under') || lowerName.includes('total') || lowerName.includes('goal line')) {
+      let displayName = marketName;
+      
+      // Check for Draw No Bet (Asian Handicap 0)
+      // Patterns: "Asian Handicap 0", "Handicap (0)", "AH 0", "Asian Handicap (0)", etc.
+      const isDrawNoBet = /handicap.*\(?0\)?$|handicap.*\(0\)|^ah\s*0$/i.test(marketName.trim());
+      
+      if (isDrawNoBet) {
+        // Rename to Draw No Bet and use h2h marketKey so it's not filtered as asian_handicap
+        displayName = 'Draw No Bet';
+        mKey = 'h2h';
+      } else if (lowerName.includes('over') || lowerName.includes('under') || lowerName.includes('total') || lowerName.includes('goal line')) {
         mKey = 'totals_goals';
       } else if (lowerName.includes('handicap')) {
         mKey = 'asian_handicap';
@@ -550,7 +560,7 @@ export function transformFullOdds(matchId: string, raw: FullOddsRaw | null | und
       }
 
       markets.push({
-        name: marketName,
+        name: displayName,
         marketKey: mKey,
         outcomes,
       });
@@ -623,6 +633,9 @@ export function filterPopularMarkets(odds: TransformedOdds): TransformedOdds {
       
       // Check partial matches for dynamic lines
       const lowerName = m.name.toLowerCase();
+      
+      // Always include Draw No Bet (case insensitive)
+      if (lowerName === 'draw no bet') return true;
       
       // Keep common O/U lines (1.5, 2.5, 3.5)
       if (lowerName.includes('over/under') && lowerName.match(/\d+\.5/)) {
