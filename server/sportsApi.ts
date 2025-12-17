@@ -323,21 +323,23 @@ export async function getPopularLeagues(): Promise<TransformedLeague[]> {
     return [];
   }
 
-  const popularLeagueNames = [
-    'UEFA Champions League',
-    'Premier League',
-    'La Liga',
-    'Serie A',
-    'Bundesliga',
-    'Ligue 1',
-    'MLS',
-    'Bundesliga Austria',
+  // Exact league definitions with name and country for precise matching
+  const allowedLeagues = [
+    { name: 'UEFA Champions League', country: 'eurocups' },
+    { name: 'Premier League', country: 'England' },
+    { name: 'La Liga', country: 'Spain' },
+    { name: 'Serie A', country: 'Italy' },
+    { name: 'Bundesliga', country: 'Germany' },
+    { name: 'Ligue 1', country: 'France' },
+    { name: 'MLS', country: 'USA' },
+    { name: 'Bundesliga', country: 'Austria' },
   ];
 
   return leagues
     .filter((l: League) => 
-      popularLeagueNames.some(name => 
-        l.league_name.toLowerCase().includes(name.toLowerCase())
+      allowedLeagues.some(allowed => 
+        l.league_name.toLowerCase() === allowed.name.toLowerCase() &&
+        l.country_name.toLowerCase() === allowed.country.toLowerCase()
       )
     )
     .map(transformLeague);
