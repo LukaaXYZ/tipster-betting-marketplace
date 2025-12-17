@@ -1125,36 +1125,36 @@ function FixtureRow({
         </div>
 
         {/* Right side - Odds buttons with 1x2 label above Draw */}
-        <div className="flex items-center gap-0.5 md:gap-1 shrink-0">
+        <div className="flex items-center gap-1 md:gap-1.5 shrink-0">
           {/* Home Win */}
           <div className="flex flex-col gap-1 md:gap-2">
             <div className="h-3 md:h-4"></div>
             <Button
               variant="outline"
               size="sm"
-              className="w-[58px] md:w-[80px] flex flex-col items-center gap-0.5 md:gap-1 h-auto py-1.5 md:py-2 px-0.5 md:px-2 shrink-0"
+              className="w-[65px] md:w-[85px] flex flex-col items-center gap-0.5 md:gap-1 h-auto py-2 md:py-2.5 px-1 md:px-2 shrink-0"
               onClick={() => homeOdds && onOddsClick(fixture, `${fixture.homeTeam.name} to win`, homeOdds.odds, fixture.homeTeam.abbr)}
               disabled={!homeOdds}
               data-testid={`button-odds-home-${fixture.id}`}
             >
-              <span className="text-[9px] md:text-xs text-muted-foreground truncate w-full text-center">{fixture.homeTeam.abbr}</span>
-              <span className="text-sm md:text-base font-semibold text-foreground">{homeOdds?.odds?.toFixed(2) || '-'}</span>
+              <span className="text-[10px] md:text-sm text-muted-foreground truncate w-full text-center">{fixture.homeTeam.abbr}</span>
+              <span className="text-sm md:text-lg font-semibold text-foreground">{homeOdds?.odds?.toFixed(2) || '-'}</span>
             </Button>
           </div>
 
           {/* Draw with 1x2 label above */}
           <div className="flex flex-col gap-1 md:gap-2">
-            <span className="text-[10px] md:text-xs text-muted-foreground text-center">1x2</span>
+            <span className="text-[10px] md:text-sm text-muted-foreground text-center">1x2</span>
             <Button
               variant="outline"
               size="sm"
-              className="w-[58px] md:w-[80px] flex flex-col items-center gap-0.5 md:gap-1 h-auto py-1.5 md:py-2 px-0.5 md:px-2 shrink-0"
+              className="w-[65px] md:w-[85px] flex flex-col items-center gap-0.5 md:gap-1 h-auto py-2 md:py-2.5 px-1 md:px-2 shrink-0"
               onClick={() => drawOdds && onOddsClick(fixture, 'Draw', drawOdds.odds, 'Draw')}
               disabled={!drawOdds}
               data-testid={`button-odds-draw-${fixture.id}`}
             >
-              <span className="text-[9px] md:text-xs text-muted-foreground">Draw</span>
-              <span className="text-sm md:text-base font-semibold text-foreground">{drawOdds?.odds?.toFixed(2) || '-'}</span>
+              <span className="text-[10px] md:text-sm text-muted-foreground">Draw</span>
+              <span className="text-sm md:text-lg font-semibold text-foreground">{drawOdds?.odds?.toFixed(2) || '-'}</span>
             </Button>
           </div>
 
@@ -1164,13 +1164,13 @@ function FixtureRow({
             <Button
               variant="outline"
               size="sm"
-              className="w-[58px] md:w-[80px] flex flex-col items-center gap-0.5 md:gap-1 h-auto py-1.5 md:py-2 px-0.5 md:px-2 shrink-0"
+              className="w-[65px] md:w-[85px] flex flex-col items-center gap-0.5 md:gap-1 h-auto py-2 md:py-2.5 px-1 md:px-2 shrink-0"
               onClick={() => awayOdds && onOddsClick(fixture, `${fixture.awayTeam.name} to win`, awayOdds.odds, fixture.awayTeam.abbr)}
               disabled={!awayOdds}
               data-testid={`button-odds-away-${fixture.id}`}
             >
-              <span className="text-[9px] md:text-xs text-muted-foreground truncate w-full text-center">{fixture.awayTeam.abbr}</span>
-              <span className="text-sm md:text-base font-semibold text-foreground">{awayOdds?.odds?.toFixed(2) || '-'}</span>
+              <span className="text-[10px] md:text-sm text-muted-foreground truncate w-full text-center">{fixture.awayTeam.abbr}</span>
+              <span className="text-sm md:text-lg font-semibold text-foreground">{awayOdds?.odds?.toFixed(2) || '-'}</span>
             </Button>
           </div>
 
@@ -1178,7 +1178,7 @@ function FixtureRow({
           {totalMarkets > 1 && (
             <Badge 
               variant="secondary" 
-              className="cursor-pointer hover-elevate active-elevate-2 text-xs md:text-sm py-1 shrink-0 ml-1 mt-3 md:mt-4 w-[40px] md:w-[45px] flex items-center justify-center"
+              className="cursor-pointer hover-elevate active-elevate-2 text-xs md:text-sm py-1.5 shrink-0 ml-1 mt-3 md:mt-4 w-[42px] md:w-[48px] flex items-center justify-center"
               onClick={onViewMore}
               data-testid={`badge-additional-bets-${fixture.id}`}
             >
