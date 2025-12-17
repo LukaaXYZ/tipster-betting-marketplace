@@ -137,6 +137,321 @@ function MarketWithSearch({
   );
 }
 
+// Type for market option
+type MarketOption = { label: string; odds: number; selection: string; bookmaker: string };
+type FormattedMarketType = { name: string; options: MarketOption[]; totalCount?: number };
+
+// Detect market layout type based on market name
+function getMarketLayoutType(marketName: string): 'row-3' | 'row-2' | 'grid-3' | 'table-2-col' | 'grid' {
+  const name = marketName.toLowerCase();
+  
+  // 1x2, Double Chance: 3 buttons in a row
+  if (/^1x2$|match\s*(result|winner)|double\s*chance/i.test(marketName)) {
+    return 'row-3';
+  }
+  
+  // Draw No Bet, Both Teams to Score: 2 buttons in a row
+  if (/draw\s*no\s*bet|dnb|^both\s*teams?\s*to\s*score$|^btts$/i.test(marketName)) {
+    return 'row-2';
+  }
+  
+  // 1X2 & BTTS: 3x2 grid (6 options)
+  if (/(1x2|result).*(both|btts)|(both|btts).*(1x2|result)/i.test(marketName)) {
+    return 'grid-3';
+  }
+  
+  // Asian Total, Asian Handicap: Two-column table layout
+  if (/asian\s*total|asian\s*handicap|ah\s*[+-]?\d/i.test(marketName)) {
+    return 'table-2-col';
+  }
+  
+  // Anytime Goalscorer, Halftime/Fulltime: 3-column grid
+  if (/anytime.*scorer|half\s*time.*full\s*time|ht.*ft|halftime.*fulltime/i.test(marketName)) {
+    return 'grid-3';
+  }
+  
+  return 'grid';
+}
+
+// Main Market Renderer Component - renders markets in Stake-like layouts
+function MainMarketRenderer({ 
+  market, 
+  fixture, 
+  onSelect 
+}: { 
+  market: FormattedMarketType; 
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+}) {
+  const layoutType = getMarketLayoutType(market.name);
+  const [search, setSearch] = useState('');
+  
+  // For Asian markets, try to pair Over/Under or Home/Away
+  const renderAsianTable = () => {
+    const options = market.options;
+    
+    // Check if it's Asian Total (Over/Under)
+    const isAsianTotal = /asian\s*total|total.*asian/i.test(market.name);
+    
+    if (isAsianTotal) {
+      // Group by line value (1.5, 2, 2.5, etc.)
+      const overOptions = options.filter(o => /over|o\s*\d/i.test(o.label));
+      const underOptions = options.filter(o => /under|u\s*\d/i.test(o.label));
+      
+      // Extract line values and pair them
+      const pairs: { line: string; over?: MarketOption; under?: MarketOption }[] = [];
+      const lineMap = new Map<string, { over?: MarketOption; under?: MarketOption }>();
+      
+      overOptions.forEach(opt => {
+        const match = opt.label.match(/[\d.]+/);
+        if (match) {
+          const line = match[0];
+          if (!lineMap.has(line)) lineMap.set(line, {});
+          lineMap.get(line)!.over = opt;
+        }
+      });
+      
+      underOptions.forEach(opt => {
+        const match = opt.label.match(/[\d.]+/);
+        if (match) {
+          const line = match[0];
+          if (!lineMap.has(line)) lineMap.set(line, {});
+          lineMap.get(line)!.under = opt;
+        }
+      });
+      
+      // Sort by line value
+      const sortedLines = Array.from(lineMap.entries())
+        .sort((a, b) => parseFloat(a[0]) - parseFloat(b[0]));
+      
+      return (
+        <div className="space-y-0">
+          {/* Header */}
+          <div className="grid grid-cols-2 gap-2 mb-2">
+            <div className="text-sm text-muted-foreground text-center font-medium py-2">Over</div>
+            <div className="text-sm text-muted-foreground text-center font-medium py-2">Under</div>
+          </div>
+          {/* Rows */}
+          {sortedLines.map(([line, pair], idx) => (
+            <div key={idx} className="grid grid-cols-2 gap-2 mb-1">
+              <Button
+                variant="outline"
+                className="justify-between h-auto py-3 px-4"
+                onClick={() => pair.over && onSelect(fixture, pair.over.selection, pair.over.odds, pair.over.label)}
+                disabled={!pair.over}
+              >
+                <span className="font-medium">{line}</span>
+                <span className="text-primary font-semibold">{pair.over?.odds.toFixed(2) || '-'}</span>
+              </Button>
+              <Button
+                variant="outline"
+                className="justify-between h-auto py-3 px-4"
+                onClick={() => pair.under && onSelect(fixture, pair.under.selection, pair.under.odds, pair.under.label)}
+                disabled={!pair.under}
+              >
+                <span className="font-medium">{line}</span>
+                <span className="text-primary font-semibold">{pair.under?.odds.toFixed(2) || '-'}</span>
+              </Button>
+            </div>
+          ))}
+        </div>
+      );
+    }
+    
+    // Asian Handicap - group by team
+    const homeTeamOptions = options.filter(o => 
+      o.label.toLowerCase().includes(fixture.homeTeam.name.toLowerCase()) ||
+      o.label.includes(fixture.homeTeam.abbr)
+    );
+    const awayTeamOptions = options.filter(o => 
+      o.label.toLowerCase().includes(fixture.awayTeam.name.toLowerCase()) ||
+      o.label.includes(fixture.awayTeam.abbr)
+    );
+    
+    // If we can't split by team, just show in grid
+    if (homeTeamOptions.length === 0 && awayTeamOptions.length === 0) {
+      return (
+        <div className="grid grid-cols-3 gap-2">
+          {options.map((opt, idx) => (
+            <Button
+              key={idx}
+              variant="outline"
+              className="justify-between h-auto py-3 px-3"
+              onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+            >
+              <span className="font-medium text-sm truncate flex-1 text-left">{opt.label}</span>
+              <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
+            </Button>
+          ))}
+        </div>
+      );
+    }
+    
+    return (
+      <div className="space-y-0">
+        {/* Header with team names */}
+        <div className="grid grid-cols-2 gap-2 mb-2">
+          <div className="text-sm text-muted-foreground text-center font-medium py-2">{fixture.homeTeam.name}</div>
+          <div className="text-sm text-muted-foreground text-center font-medium py-2">{fixture.awayTeam.name}</div>
+        </div>
+        {/* Show options side by side */}
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            {homeTeamOptions.map((opt, idx) => {
+              const handicapMatch = opt.label.match(/[+-]?[\d.]+/);
+              const handicap = handicapMatch ? handicapMatch[0] : opt.label;
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className="w-full justify-between h-auto py-3 px-4"
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                >
+                  <span className="font-medium">{handicap}</span>
+                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
+          </div>
+          <div className="space-y-1">
+            {awayTeamOptions.map((opt, idx) => {
+              const handicapMatch = opt.label.match(/[+-]?[\d.]+/);
+              const handicap = handicapMatch ? handicapMatch[0] : opt.label;
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className="w-full justify-between h-auto py-3 px-4"
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                >
+                  <span className="font-medium">{handicap}</span>
+                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  };
+  
+  // Render based on layout type
+  const renderContent = () => {
+    const options = market.options;
+    
+    switch (layoutType) {
+      case 'row-3':
+        // 3 buttons in a horizontal row (1x2, Double Chance)
+        return (
+          <div className="grid grid-cols-3 gap-2">
+            {options.slice(0, 3).map((opt, idx) => (
+              <Button
+                key={idx}
+                variant="outline"
+                className="justify-between h-auto py-3 px-3"
+                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+              >
+                <span className="font-medium text-sm truncate flex-1 text-left">{opt.label}</span>
+                <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
+              </Button>
+            ))}
+          </div>
+        );
+        
+      case 'row-2':
+        // 2 buttons in a horizontal row (Draw No Bet, BTTS)
+        return (
+          <div className="grid grid-cols-2 gap-2">
+            {options.slice(0, 2).map((opt, idx) => (
+              <Button
+                key={idx}
+                variant="outline"
+                className="justify-between h-auto py-3 px-4"
+                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+              >
+                <span className="font-medium">{opt.label}</span>
+                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
+              </Button>
+            ))}
+          </div>
+        );
+        
+      case 'grid-3':
+        // 3-column grid (1X2 & BTTS, Anytime Goalscorer, HT/FT)
+        const showSearch = options.length > 12;
+        const filteredOptions = search 
+          ? options.filter(o => o.label.toLowerCase().includes(search.toLowerCase()))
+          : options;
+        const displayOptions = showSearch && !search ? filteredOptions.slice(0, 21) : filteredOptions;
+        
+        return (
+          <div className="space-y-2">
+            {showSearch && (
+              <Input
+                placeholder="Search options..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="mb-3"
+              />
+            )}
+            <div className="grid grid-cols-3 gap-2">
+              {displayOptions.map((opt, idx) => (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className="justify-between h-auto py-3 px-3"
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                >
+                  <span className="font-medium text-sm truncate flex-1 text-left">{opt.label}</span>
+                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
+                </Button>
+              ))}
+            </div>
+            {showSearch && !search && options.length > 21 && (
+              <p className="text-sm text-muted-foreground text-center py-2">
+                Showing 21 of {options.length}. Type to search all.
+              </p>
+            )}
+          </div>
+        );
+        
+      case 'table-2-col':
+        return renderAsianTable();
+        
+      default:
+        // Default grid layout
+        return (
+          <div className="grid gap-2">
+            {options.map((opt, idx) => (
+              <Button
+                key={idx}
+                variant="outline"
+                className="w-full justify-between h-auto py-3"
+                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+              >
+                <span className="font-medium">{opt.label}</span>
+                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
+              </Button>
+            ))}
+          </div>
+        );
+    }
+  };
+  
+  return (
+    <Accordion type="multiple" defaultValue={[`item-${market.name}`]}>
+      <AccordionItem value={`item-${market.name}`} className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline">
+          {market.name}
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          {renderContent()}
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
 export default function CreateSlip() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -709,8 +1024,8 @@ export default function CreateSlip() {
                               )}
                             </TabsList>
 
-                            {/* Main Markets Tab */}
-                            <TabsContent value="main" className="mt-4 space-y-4">
+                            {/* Main Markets Tab - Stake-like layout */}
+                            <TabsContent value="main" className="mt-4 space-y-2">
                               {oddsLoading ? (
                                 <div className="space-y-4">
                                   {[1, 2, 3].map((i) => (
@@ -727,28 +1042,12 @@ export default function CreateSlip() {
                                 </div>
                               ) : mainMarketsToShow.length > 0 ? (
                                 mainMarketsToShow.map((market, idx) => (
-                                  <Accordion key={idx} type="multiple" defaultValue={[`item-${idx}`]}>
-                                    <AccordionItem value={`item-${idx}`}>
-                                      <AccordionTrigger className="text-base font-medium">
-                                        {market.name}
-                                      </AccordionTrigger>
-                                      <AccordionContent>
-                                        <div className="grid gap-2">
-                                          {market.options.map((option, optIdx) => (
-                                            <Button
-                                              key={optIdx}
-                                              variant="outline"
-                                              className="w-full justify-between h-auto py-3"
-                                              onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}
-                                            >
-                                              <span className="font-medium">{option.label}</span>
-                                              <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
-                                            </Button>
-                                          ))}
-                                        </div>
-                                      </AccordionContent>
-                                    </AccordionItem>
-                                  </Accordion>
+                                  <MainMarketRenderer
+                                    key={idx}
+                                    market={market}
+                                    fixture={selectedFixture}
+                                    onSelect={handleOddsClick}
+                                  />
                                 ))
                               ) : (
                                 <div className="text-center py-4 text-muted-foreground text-sm">
