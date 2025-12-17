@@ -772,8 +772,8 @@ export default function CreateSlip() {
   // Define the order of main markets (like Stake display order)
   const MAIN_MARKET_ORDER = [
     '1X2',
-    'Double Chance',
     'Draw No Bet',
+    'Double Chance',
     'Both Teams to Score',
     'Asian Total',
     'Asian Handicap',
