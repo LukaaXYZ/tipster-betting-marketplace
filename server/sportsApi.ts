@@ -324,14 +324,14 @@ export async function getPopularLeagues(): Promise<TransformedLeague[]> {
   }
 
   const popularLeagueNames = [
+    'UEFA Champions League',
     'Premier League',
     'La Liga',
     'Serie A',
     'Bundesliga',
     'Ligue 1',
-    'Champions League',
-    'Europa League',
     'MLS',
+    'Bundesliga Austria',
   ];
 
   return leagues
