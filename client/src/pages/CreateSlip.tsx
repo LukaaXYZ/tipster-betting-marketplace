@@ -948,7 +948,11 @@ export default function CreateSlip() {
   const classifyMarket = (marketName: string): 'main' | 'goals' | 'corners' | 'cards' | 'other' => {
     const lowerName = marketName.toLowerCase().replace(/[^a-z0-9]/g, ' ').replace(/\s+/g, ' ');
     
-    // First check if it's one of the specific main markets
+    // Check goalscorer markets FIRST (before main) - they should go to Goals tab
+    const goalscorerPatterns = ['anytime goal', 'first goal scorer', 'last goal scorer', 'scorer'];
+    if (goalscorerPatterns.some(p => lowerName.includes(p))) return 'goals';
+    
+    // Then check if it's one of the specific main markets
     if (isMainMarket(marketName)) return 'main';
     
     const cornerPatterns = ['corner', 'corners'];

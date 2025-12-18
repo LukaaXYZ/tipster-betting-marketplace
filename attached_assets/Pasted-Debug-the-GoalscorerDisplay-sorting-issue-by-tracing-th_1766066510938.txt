@@ -1,0 +1,98 @@
+Debug the GoalscorerDisplay sorting issue by tracing the complete data flow. Output the following:
+ 
+1. BACKEND DATA STRUCTURE (server/sportsApi.ts):
+   - Show the raw "Anytime Goal Scorer" market data structure from transformFullOdds()
+   - Add console.log in transformFullOdds() right before returning:
+     ```
+     const goalscorerMarket = transformed.markets.find(m => 
+       m.name.toLowerCase().includes('anytime goal')
+     );
+     if (goalscorerMarket) {
+       console.log('BACKEND Goalscorer outcomes (first 5):', 
+         goalscorerMarket.outcomes.slice(0, 5).map(o => ({
+           label: o.label,
+           odds: o.odds,
+           oddsType: typeof o.odds
+         }))
+       );
+     }
+     ```
+ 
+2. FRONTEND RECEIVING (CreateSlip.tsx):
+   - Right after receiving odds data, log what arrives:
+     ```
+     // After const matchOdds = oddsData?.odds;
+     const goalscorerMarket = matchOdds?.markets?.find(m => 
+       m.name.toLowerCase().includes('anytime goal')
+     );
+     if (goalscorerMarket) {
+       console.log('FRONTEND received outcomes (first 5):', 
+         goalscorerMarket.outcomes.slice(0, 5).map(o => ({
+           label: o.label,
+           odds: o.odds,
+           oddsType: typeof o.odds
+         }))
+       );
+     }
+     ```
+ 
+3. GOALSCORERDISPLAY COMPONENT:
+   - Show the EXACT GoalscorerDisplay component code
+   - Add these debug logs at the very start of GoalscorerDisplay:
+     ```
+     console.log('=== GOALSCORER DISPLAY DEBUG ===');
+     console.log('1. RAW market.outcomes[0]:', market.outcomes[0]);
+     console.log('2. RAW market.outcomes types:', market.outcomes.slice(0, 3).map(o => ({
+       label: o.label,
+       odds: o.odds,
+       oddsType: typeof o.odds,
+       oddsValue: Number(o.odds),
+       isNaN: isNaN(Number(o.odds))
+     })));
+     ```
+   
+   - Inside the useMemo for sortedOutcomes, add:
+     ```
+     const sortedOutcomes = useMemo(() => {
+       console.log('3. BEFORE SORT:', market.outcomes.slice(0, 3).map(o => 
+         `${o.label}: ${o.odds}`
+       ));
+       
+       const copy = [...market.outcomes];
+       copy.sort((a, b) => {
+         const oddsA = parseFloat(String(a.odds));
+         const oddsB = parseFloat(String(b.odds));
+         console.log(`Comparing ${a.label}(${oddsA}) vs ${b.label}(${oddsB}) = ${oddsA - oddsB}`);
+         return oddsA - oddsB;
+       });
+       
+       console.log('4. AFTER SORT:', copy.slice(0, 3).map(o => 
+         `${o.label}: ${o.odds}`
+       ));
+       
+       return copy;
+     }, [market.outcomes]);
+     ```
+ 
+4. CHECK FOR INTERFERENCE:
+   - Is there any code between sortedOutcomes and the actual rendering that could be re-ordering the data?
+   - Is the component re-rendering and losing the sorted state?
+   - Check if the rows grouping logic maintains order:
+     ```
+     console.log('5. FIRST ROW being rendered:', rows[0]?.map(o => 
+       `${o.label}: ${o.odds}`
+     ));
+     ```
+ 
+5. COMPONENT USAGE:
+   - Show exactly how GoalscorerDisplay is being called in CreateSlip.tsx
+   - Is it inside the correct conditional check?
+   - Is the market prop being passed correctly?
+ 
+Output all console.log results from the browser console after loading a match with Anytime Goal Scorer market.
+ 
+Also output:
+- The exact line where GoalscorerDisplay is imported
+- The exact line where GoalscorerDisplay is used
+- Any intermediate data transformations between receiving odds and displaying them
+This will reveal where the sorting is breaking down. The odds showing as 8.50, 3.00, 6.50 in the first column when they should be 1.36, 1.80, 1.95 indicates the sort is not happening at all.
