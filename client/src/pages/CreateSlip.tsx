@@ -1916,6 +1916,17 @@ export default function CreateSlip() {
       // Only duplicate if not already in goals category, and clone to avoid shared references
       if (category !== 'goals' && /asian\s*total|asian\s*(over|under)|total\s*goals?\s*asian/i.test(market.name)) {
         result.goals.push({ ...formattedMarket, options: [...formattedMarket.options] });
+        
+        // Also create "Total Goals Over/Under" market with same data for Goals tab
+        // This is the same data displayed differently (the backend consolidates all O/U into Asian Total)
+        result.goals.push({ 
+          name: 'Total Goals Over/Under', 
+          options: formattedMarket.options.map(opt => ({
+            ...opt,
+            selection: `${opt.label} (Total Goals Over/Under)`
+          })),
+          totalCount: formattedMarket.totalCount
+        });
       }
     });
 
