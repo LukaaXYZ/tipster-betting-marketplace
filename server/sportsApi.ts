@@ -545,8 +545,28 @@ export function transformFullOdds(matchId: string, raw: FullOddsRaw | null | und
       // Patterns: "Asian Handicap 0", "Handicap (0)", "AH 0", "Asian Handicap (0)", etc.
       const isDrawNoBet = /handicap.*\(?0\)?$|handicap.*\(0\)|^ah\s*0$/i.test(marketName.trim());
       
-      if (isDrawNoBet) {
+      // Check if this is a full-time Draw No Bet (not 1st/2nd half specific)
+      const isFullTimeDrawNoBet = lowerName === 'draw no bet' || 
+        (isDrawNoBet && !lowerName.includes('half') && !lowerName.includes('1st') && !lowerName.includes('2nd'));
+      
+      // Check if this is a half-specific Draw No Bet
+      const isHalfDrawNoBet = lowerName.includes('draw no bet') && 
+        (lowerName.includes('half') || lowerName.includes('1st') || lowerName.includes('2nd'));
+      
+      if (isFullTimeDrawNoBet) {
         // Rename to Draw No Bet and use h2h marketKey so it's not filtered as asian_handicap
+        displayName = 'Draw No Bet';
+        mKey = 'h2h';
+      } else if (isHalfDrawNoBet) {
+        // Keep half-specific Draw No Bet with descriptive name
+        if (lowerName.includes('1st') || lowerName.includes('first')) {
+          displayName = 'Draw No Bet (1st Half)';
+        } else if (lowerName.includes('2nd') || lowerName.includes('second')) {
+          displayName = 'Draw No Bet (2nd Half)';
+        }
+        mKey = 'h2h';
+      } else if (isDrawNoBet) {
+        // Other handicap 0 variants
         displayName = 'Draw No Bet';
         mKey = 'h2h';
       } else if (lowerName.includes('over') || lowerName.includes('under') || lowerName.includes('total') || lowerName.includes('goal line')) {
@@ -709,11 +729,37 @@ function sortMarketOutcomes(markets: TransformedMarket[]): TransformedMarket[] {
   });
 }
 
+// Deduplicate markets by name, keeping the first occurrence with all unique outcomes
+function deduplicateMarkets(markets: TransformedMarket[]): TransformedMarket[] {
+  const marketMap = new Map<string, TransformedMarket>();
+  
+  for (const market of markets) {
+    const existing = marketMap.get(market.name);
+    if (existing) {
+      // Merge outcomes, avoiding duplicates by label
+      const existingLabels = new Set(existing.outcomes.map(o => o.label));
+      for (const outcome of market.outcomes) {
+        if (!existingLabels.has(outcome.label)) {
+          existing.outcomes.push(outcome);
+          existingLabels.add(outcome.label);
+        }
+      }
+    } else {
+      marketMap.set(market.name, { ...market, outcomes: [...market.outcomes] });
+    }
+  }
+  
+  return Array.from(marketMap.values());
+}
+
 // Get full odds with market filtering option
 export async function getMatchFullOdds(matchId: string, allMarkets = false): Promise<TransformedOdds> {
   try {
     const raw = await getFullOdds(matchId);
     let transformed = transformFullOdds(matchId, raw);
+    
+    // Deduplicate markets (e.g., multiple "Draw No Bet" from different sources)
+    transformed = { ...transformed, markets: deduplicateMarkets(transformed.markets) };
     
     // Sort outcomes within markets
     transformed = { ...transformed, markets: sortMarketOutcomes(transformed.markets) };

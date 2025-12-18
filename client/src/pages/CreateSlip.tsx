@@ -669,8 +669,8 @@ export default function CreateSlip() {
     { pattern: /^(1x2|match result|match winner|full\s*time\s*result)$/i, name: '1X2' },
     { pattern: /1x2/i, name: '1X2' },
     { pattern: /match\s*(result|winner)/i, name: '1X2' },
-    // Draw No Bet
-    { pattern: /draw\s*no\s*bet|dnb/i, name: 'Draw No Bet' },
+    // Draw No Bet (only full-time, not half-specific)
+    { pattern: /^draw\s*no\s*bet$/i, name: 'Draw No Bet' },
     // Double Chance
     { pattern: /double\s*chance/i, name: 'Double Chance' },
     // Asian Total (Over/Under with .25, .75 lines)
