@@ -608,6 +608,10 @@ const POPULAR_MARKETS = new Set([
   '1x2 & Total',
   'Result/Total Goals',
   'Match Result & Total',
+  'Total & Both Teams to Score',
+  'Total & BTTS',
+  'Goals & BTTS',
+  'Over/Under & BTTS',
   
   // Goals markets
   'Over/Under 1.5',
@@ -713,6 +717,12 @@ export function filterPopularMarkets(odds: TransformedOdds): TransformedOdds {
       // Keep 1x2 & Total / Result & Total combined markets
       if ((lowerName.includes('1x2') && lowerName.includes('total')) ||
           (lowerName.includes('result') && lowerName.includes('total'))) {
+        return true;
+      }
+      
+      // Keep Total & Both Teams to Score combined markets
+      if ((lowerName.includes('total') || lowerName.includes('over') || lowerName.includes('under')) &&
+          (lowerName.includes('btts') || lowerName.includes('both team'))) {
         return true;
       }
       

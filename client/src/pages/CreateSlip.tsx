@@ -730,6 +730,26 @@ function GoalsMarketRenderer({
             })}
           </div>
         );
+      
+      case 'total-btts':
+        // Total & Both Teams to Score - Stake.com style 3-column grid
+        // Labels format: "Over 2.5 & Yes", "Under 2.5 & No", etc.
+        return (
+          <div className="grid grid-cols-3 gap-2">
+            {options.map((opt, idx) => (
+              <Button
+                key={idx}
+                variant="outline"
+                className="justify-between h-auto py-3 px-3"
+                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                data-testid={`button-total-btts-${idx}`}
+              >
+                <span className="font-medium text-sm truncate flex-1 text-left">{opt.label}</span>
+                <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
+              </Button>
+            ))}
+          </div>
+        );
         
       case 'exact-team-goals':
         // Group by team (Home/Away)
@@ -2405,6 +2425,7 @@ export default function CreateSlip() {
                                       'asian-total',
                                       'team-total', // Right after Asian Total per Stake.com
                                       'result-total', // 1x2 & Total comes after team totals
+                                      'total-btts', // Total & Both Teams to Score after 1x2 & Total
                                       'total-goals',
                                       'btts',
                                       'exact-goals',
