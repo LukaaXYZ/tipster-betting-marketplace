@@ -151,8 +151,6 @@ function GoalscorerDisplay({
   fixture: ApiFixture;
   onSelect: (fixture: any, selection: string, odds: number, label: string) => void;
 }) {
-  const [searchTerm, setSearchTerm] = useState('');
-  
   const sortedOutcomes = useMemo(() => {
     const copy = [...market.options];
     copy.sort((a, b) => {
@@ -165,54 +163,35 @@ function GoalscorerDisplay({
     return copy;
   }, [market.options]);
   
-  const filteredOutcomes = useMemo(() => {
-    if (!searchTerm) return sortedOutcomes;
-    return sortedOutcomes.filter(o => o.label.toLowerCase().includes(searchTerm.toLowerCase()));
-  }, [sortedOutcomes, searchTerm]);
-  
   const rows = useMemo(() => {
     const result: MarketOption[][] = [];
-    for (let i = 0; i < filteredOutcomes.length; i += 3) {
-      result.push(filteredOutcomes.slice(i, Math.min(i + 3, filteredOutcomes.length)));
+    for (let i = 0; i < sortedOutcomes.length; i += 3) {
+      result.push(sortedOutcomes.slice(i, Math.min(i + 3, sortedOutcomes.length)));
     }
     return result;
-  }, [filteredOutcomes]);
+  }, [sortedOutcomes]);
   
   return (
-    <div className="space-y-3">
-      <Input
-        placeholder="Search players..."
-        value={searchTerm}
-        onChange={(e) => setSearchTerm(e.target.value)}
-        className="w-full"
-        data-testid="input-search-goalscorer"
-      />
-      
-      <div className="space-y-2">
-        {rows.map((row, rowIdx) => (
-          <div key={rowIdx} className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {row.map((outcome, idx) => (
-              <Button
-                key={`${rowIdx}-${idx}-${outcome.label}`}
-                variant="outline"
-                className="w-full justify-between h-12 px-4"
-                onClick={() => onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
-                data-testid={`button-goalscorer-${rowIdx}-${idx}`}
-              >
-                <span className="text-sm font-medium truncate mr-2">{outcome.label}</span>
-                <span className="text-sm font-bold text-primary">{parseFloat(String(outcome.odds)).toFixed(2)}</span>
-              </Button>
-            ))}
-            {row.length < 3 && Array(3 - row.length).fill(0).map((_, i) => (
-              <div key={`empty-${i}`} className="hidden md:block" />
-            ))}
-          </div>
-        ))}
-      </div>
-      
-      <div className="text-center text-sm text-muted-foreground">
-        Showing {filteredOutcomes.length} of {market.options.length}. Type to search all.
-      </div>
+    <div className="space-y-2">
+      {rows.map((row, rowIdx) => (
+        <div key={rowIdx} className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {row.map((outcome, idx) => (
+            <Button
+              key={`${rowIdx}-${idx}-${outcome.label}`}
+              variant="outline"
+              className="w-full justify-between h-12 px-4"
+              onClick={() => onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
+              data-testid={`button-goalscorer-${rowIdx}-${idx}`}
+            >
+              <span className="text-sm font-medium truncate mr-2">{outcome.label}</span>
+              <span className="text-sm font-bold text-primary">{parseFloat(String(outcome.odds)).toFixed(2)}</span>
+            </Button>
+          ))}
+          {row.length < 3 && Array(3 - row.length).fill(0).map((_, i) => (
+            <div key={`empty-${i}`} className="hidden md:block" />
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
