@@ -410,17 +410,19 @@ function TeamTotalCard({
   
   return (
     <div className="space-y-2">
-      {/* Table/All toggle - no redundant header since accordion shows team name */}
-      <div className="flex items-center justify-end gap-2 mb-2">
+      {/* Table/All toggle - matches standard styling from GoalsMarketRenderer */}
+      <div className="flex items-center justify-end gap-1 mr-2">
         <button
-          className={`text-xs font-medium px-2 py-1 rounded ${viewMode === 'table' ? 'text-foreground' : 'text-muted-foreground'}`}
+          className={`text-sm px-2 py-1 rounded ${viewMode === 'table' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
           onClick={() => setViewMode('table')}
+          data-testid="button-team-total-table-view"
         >
           Table
         </button>
         <button
-          className={`text-xs font-medium px-2 py-1 rounded ${viewMode === 'all' ? 'text-foreground' : 'text-muted-foreground'}`}
+          className={`text-sm px-2 py-1 rounded ${viewMode === 'all' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
           onClick={() => setViewMode('all')}
+          data-testid="button-team-total-all-view"
         >
           All
         </button>
