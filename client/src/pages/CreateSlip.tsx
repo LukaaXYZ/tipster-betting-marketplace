@@ -429,7 +429,7 @@ function TeamTotalCard({
                     data-testid={`button-${testIdPrefix}-over-${idx}`}
                   >
                     <span className="font-medium">{line}</span>
-                    <span className="font-bold">{pair.over.odds.toFixed(2)}</span>
+                    <span className="text-primary font-semibold">{pair.over.odds.toFixed(2)}</span>
                   </Button>
                 ) : <div />}
                 {pair.under ? (
@@ -440,7 +440,7 @@ function TeamTotalCard({
                     data-testid={`button-${testIdPrefix}-under-${idx}`}
                   >
                     <span className="font-medium">{line}</span>
-                    <span className="font-bold">{pair.under.odds.toFixed(2)}</span>
+                    <span className="text-primary font-semibold">{pair.under.odds.toFixed(2)}</span>
                   </Button>
                 ) : <div />}
               </div>
@@ -457,7 +457,7 @@ function TeamTotalCard({
                 data-testid={`button-${testIdPrefix}-all-${idx}`}
               >
                 <span className="font-medium text-sm truncate">{opt.label}</span>
-                <span className="font-bold ml-1">{opt.odds.toFixed(2)}</span>
+                <span className="text-primary font-semibold ml-1">{opt.odds.toFixed(2)}</span>
               </Button>
             ))}
           </div>
@@ -546,7 +546,7 @@ function GoalsMarketRenderer({
                   data-testid={`button-goals-asian-total-all-${idx}`}
                 >
                   <span className="font-medium text-sm">{opt.label}</span>
-                  <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
                 </Button>
               ))}
             </div>
@@ -570,7 +570,7 @@ function GoalsMarketRenderer({
                   data-testid={`button-goals-asian-total-over-${line}`}
                 >
                   <span className="font-medium">{line}</span>
-                  <span className="font-bold">{pair.over?.odds.toFixed(2) || '-'}</span>
+                  <span className="text-primary font-semibold">{pair.over?.odds.toFixed(2) || '-'}</span>
                 </Button>
                 <Button
                   variant="outline"
@@ -580,7 +580,7 @@ function GoalsMarketRenderer({
                   data-testid={`button-goals-asian-total-under-${line}`}
                 >
                   <span className="font-medium">{line}</span>
-                  <span className="font-bold">{pair.under?.odds.toFixed(2) || '-'}</span>
+                  <span className="text-primary font-semibold">{pair.under?.odds.toFixed(2) || '-'}</span>
                 </Button>
               </div>
             ))}
@@ -636,7 +636,7 @@ function GoalsMarketRenderer({
                   data-testid={`button-goals-fh-asian-total-all-${idx}`}
                 >
                   <span className="font-medium text-sm">{opt.label}</span>
-                  <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
                 </Button>
               ))}
             </div>
@@ -660,7 +660,7 @@ function GoalsMarketRenderer({
                   data-testid={`button-goals-fh-asian-total-over-${line}`}
                 >
                   <span className="font-medium">{line}</span>
-                  <span className="font-bold">{pair.over?.odds.toFixed(2) || '-'}</span>
+                  <span className="text-primary font-semibold">{pair.over?.odds.toFixed(2) || '-'}</span>
                 </Button>
                 <Button
                   variant="outline"
@@ -670,7 +670,7 @@ function GoalsMarketRenderer({
                   data-testid={`button-goals-fh-asian-total-under-${line}`}
                 >
                   <span className="font-medium">{line}</span>
-                  <span className="font-bold">{pair.under?.odds.toFixed(2) || '-'}</span>
+                  <span className="text-primary font-semibold">{pair.under?.odds.toFixed(2) || '-'}</span>
                 </Button>
               </div>
             ))}
@@ -694,7 +694,7 @@ function GoalsMarketRenderer({
                 data-testid={`button-goals-btts-${idx}`}
               >
                 <span className="font-medium">{opt.label}</span>
-                <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
               </Button>
             ))}
           </div>
@@ -713,7 +713,7 @@ function GoalsMarketRenderer({
                 data-testid={`button-goals-btts-halves-${idx}`}
               >
                 <span className="font-medium text-sm">{opt.label}</span>
-                <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
               </Button>
             ))}
           </div>
@@ -762,7 +762,7 @@ function GoalsMarketRenderer({
                 data-testid={`button-goals-1h-exact-${idx}`}
               >
                 <span className="font-medium text-sm">{item.label}</span>
-                <span className="font-bold">{item.option.odds.toFixed(2)}</span>
+                <span className="text-primary font-semibold">{item.option.odds.toFixed(2)}</span>
               </Button>
             ))}
           </div>
@@ -810,7 +810,7 @@ function GoalsMarketRenderer({
                 data-testid={`button-goals-2h-exact-${idx}`}
               >
                 <span className="font-medium text-sm">{item.label}</span>
-                <span className="font-bold">{item.option.odds.toFixed(2)}</span>
+                <span className="text-primary font-semibold">{item.option.odds.toFixed(2)}</span>
               </Button>
             ))}
           </div>
@@ -834,7 +834,7 @@ function GoalsMarketRenderer({
                   data-testid={`button-goals-hsh-${idx}`}
                 >
                   <span className="font-medium text-sm">{displayLabel}</span>
-                  <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
                 </Button>
               );
             })}
@@ -855,7 +855,7 @@ function GoalsMarketRenderer({
                 data-testid={`button-goals-cleansheet-${idx}`}
               >
                 <span className="font-medium text-sm">{opt.label}</span>
-                <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
               </Button>
             ))}
           </div>
@@ -904,7 +904,7 @@ function GoalsMarketRenderer({
                 data-testid={`button-goals-team-exact-${idx}`}
               >
                 <span className="font-medium text-sm">{item.label}</span>
-                <span className="font-bold">{item.option.odds.toFixed(2)}</span>
+                <span className="text-primary font-semibold">{item.option.odds.toFixed(2)}</span>
               </Button>
             ))}
           </div>
@@ -926,7 +926,7 @@ function GoalsMarketRenderer({
                 data-testid={`button-goals-team-market-${idx}`}
               >
                 <span className="font-medium text-sm">{opt.label}</span>
-                <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
               </Button>
             ))}
           </div>
@@ -985,7 +985,7 @@ function GoalsMarketRenderer({
                       data-testid={`button-wm-home-${idx}`}
                     >
                       <span className="font-medium text-sm">{formatMarginLabel(homeOpt.label)}</span>
-                      <span className="font-bold">{homeOpt.odds.toFixed(2)}</span>
+                      <span className="text-primary font-semibold">{homeOpt.odds.toFixed(2)}</span>
                     </Button>
                   ) : <div />}
                   {awayOpt ? (
@@ -996,7 +996,7 @@ function GoalsMarketRenderer({
                       data-testid={`button-wm-away-${idx}`}
                     >
                       <span className="font-medium text-sm">{formatMarginLabel(awayOpt.label)}</span>
-                      <span className="font-bold">{awayOpt.odds.toFixed(2)}</span>
+                      <span className="text-primary font-semibold">{awayOpt.odds.toFixed(2)}</span>
                     </Button>
                   ) : <div />}
                   {drawOpt ? (
@@ -1007,7 +1007,7 @@ function GoalsMarketRenderer({
                       data-testid={`button-wm-draw-${idx}`}
                     >
                       <span className="font-medium text-sm">Draw</span>
-                      <span className="font-bold">{drawOpt.odds.toFixed(2)}</span>
+                      <span className="text-primary font-semibold">{drawOpt.odds.toFixed(2)}</span>
                     </Button>
                   ) : <div />}
                 </div>
@@ -1037,7 +1037,7 @@ function GoalsMarketRenderer({
                   data-testid={`button-goals-${marketType}-${idx}`}
                 >
                   <span className="font-medium text-sm truncate flex-1 text-left">{displayLabel}</span>
-                  <span className="font-bold ml-2">{opt.odds.toFixed(2)}</span>
+                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
                 </Button>
               );
             })}
@@ -1057,7 +1057,7 @@ function GoalsMarketRenderer({
                 data-testid={`button-goals-oddeven-${idx}`}
               >
                 <span className="font-medium">{opt.label}</span>
-                <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
               </Button>
             ))}
           </div>
@@ -1084,7 +1084,7 @@ function GoalsMarketRenderer({
                   data-testid={`button-goals-exact-${idx}`}
                 >
                   <span className="font-medium text-sm">{egLabel}</span>
-                  <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
                 </Button>
               );
             })}
@@ -1142,7 +1142,7 @@ function GoalsMarketRenderer({
                   data-testid={`button-goals-ou-all-${idx}`}
                 >
                   <span className="font-medium text-sm">{opt.label}</span>
-                  <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
                 </Button>
               ))}
             </div>
@@ -1166,7 +1166,7 @@ function GoalsMarketRenderer({
                     data-testid={`button-goals-over-${idx}`}
                   >
                     <span className="font-medium">{line}</span>
-                    <span className="font-bold">{pair.over.odds.toFixed(2)}</span>
+                    <span className="text-primary font-semibold">{pair.over.odds.toFixed(2)}</span>
                   </Button>
                 )}
                 {pair.under && (
@@ -1177,7 +1177,7 @@ function GoalsMarketRenderer({
                     data-testid={`button-goals-under-${idx}`}
                   >
                     <span className="font-medium">{line}</span>
-                    <span className="font-bold">{pair.under.odds.toFixed(2)}</span>
+                    <span className="text-primary font-semibold">{pair.under.odds.toFixed(2)}</span>
                   </Button>
                 )}
               </div>
@@ -1231,7 +1231,7 @@ function GoalsMarketRenderer({
                   data-testid={`button-result-total-${idx}`}
                 >
                   <span className="font-medium text-sm truncate flex-1 text-left">{resultTotalLabel}</span>
-                  <span className="font-bold ml-2">{opt.odds.toFixed(2)}</span>
+                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
                 </Button>
               );
             })}
@@ -1252,7 +1252,7 @@ function GoalsMarketRenderer({
                 data-testid={`button-total-btts-${idx}`}
               >
                 <span className="font-medium text-sm truncate flex-1 text-left">{opt.label}</span>
-                <span className="font-bold ml-2">{opt.odds.toFixed(2)}</span>
+                <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
               </Button>
             ))}
           </div>
@@ -1284,7 +1284,7 @@ function GoalsMarketRenderer({
                   onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
                 >
                   <span className="font-medium text-sm truncate">{opt.label}</span>
-                  <span className="font-bold ml-2">{opt.odds.toFixed(2)}</span>
+                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
                 </Button>
               ))}
             </div>
@@ -1306,7 +1306,7 @@ function GoalsMarketRenderer({
                       data-testid={`button-exact-team-goals-home-${idx}`}
                     >
                       <span className="font-medium text-sm">{opt.label.replace(fixture.homeTeam.name, '').replace(/home/i, '').trim() || opt.label}</span>
-                      <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                      <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
                     </Button>
                   ))}
                 </div>
@@ -1325,7 +1325,7 @@ function GoalsMarketRenderer({
                       data-testid={`button-exact-team-goals-away-${idx}`}
                     >
                       <span className="font-medium text-sm">{opt.label.replace(fixture.awayTeam.name, '').replace(/away/i, '').trim() || opt.label}</span>
-                      <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                      <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
                     </Button>
                   ))}
                 </div>
@@ -1341,7 +1341,7 @@ function GoalsMarketRenderer({
                     onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
                   >
                     <span className="font-medium text-sm">{opt.label}</span>
-                    <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                    <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
                   </Button>
                 ))}
               </div>
@@ -1378,7 +1378,7 @@ function GoalsMarketRenderer({
                   data-testid={`button-goals-score-${idx}`}
                 >
                   <span className="font-medium text-sm">{opt.label}</span>
-                  <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
                 </Button>
               ))}
             </div>
@@ -1407,7 +1407,7 @@ function GoalsMarketRenderer({
                   data-testid={`button-goals-race-${idx}`}
                 >
                   <span className="font-medium text-sm truncate">{displayLabel}</span>
-                  <span className="font-bold ml-2">{opt.odds.toFixed(2)}</span>
+                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
                 </Button>
               );
             })}
@@ -1427,7 +1427,7 @@ function GoalsMarketRenderer({
                 data-testid={`button-goals-band-${idx}`}
               >
                 <span className="font-medium">{opt.label}</span>
-                <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
               </Button>
             ))}
           </div>
@@ -1451,7 +1451,7 @@ function GoalsMarketRenderer({
                   onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
                 >
                   <span className="font-medium">{opt.label}</span>
-                  <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
                 </Button>
               ))}
             </div>
@@ -1473,7 +1473,7 @@ function GoalsMarketRenderer({
                       data-testid={`button-goals-cleansheet-home-${idx}`}
                     >
                       <span className="font-medium">{/yes/i.test(opt.label) ? 'Yes' : /no/i.test(opt.label) ? 'No' : opt.label}</span>
-                      <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                      <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
                     </Button>
                   ))}
                 </div>
@@ -1492,7 +1492,7 @@ function GoalsMarketRenderer({
                       data-testid={`button-goals-cleansheet-away-${idx}`}
                     >
                       <span className="font-medium">{/yes/i.test(opt.label) ? 'Yes' : /no/i.test(opt.label) ? 'No' : opt.label}</span>
-                      <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                      <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
                     </Button>
                   ))}
                 </div>
@@ -1508,7 +1508,7 @@ function GoalsMarketRenderer({
                     onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
                   >
                     <span className="font-medium">{opt.label}</span>
-                    <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                    <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
                   </Button>
                 ))}
               </div>
@@ -1528,7 +1528,7 @@ function GoalsMarketRenderer({
                 onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
               >
                 <span className="font-medium">{opt.label}</span>
-                <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
               </Button>
             ))}
           </div>
@@ -1752,7 +1752,7 @@ function MainMarketRenderer({
                 data-testid={`button-asian-total-all-${idx}`}
               >
                 <span className="font-medium text-sm">{opt.label}</span>
-                <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
               </Button>
             ))}
           </div>
@@ -1778,7 +1778,7 @@ function MainMarketRenderer({
                 data-testid={`button-asian-total-over-${line}`}
               >
                 <span className="font-medium">{line}</span>
-                <span className="font-bold">{pair.over?.odds.toFixed(2) || '-'}</span>
+                <span className="text-primary font-semibold">{pair.over?.odds.toFixed(2) || '-'}</span>
               </Button>
               <Button
                 variant="outline"
@@ -1788,7 +1788,7 @@ function MainMarketRenderer({
                 data-testid={`button-asian-total-under-${line}`}
               >
                 <span className="font-medium">{line}</span>
-                <span className="font-bold">{pair.under?.odds.toFixed(2) || '-'}</span>
+                <span className="text-primary font-semibold">{pair.under?.odds.toFixed(2) || '-'}</span>
               </Button>
             </div>
           ))}
@@ -1841,7 +1841,7 @@ function MainMarketRenderer({
               onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
             >
               <span className="font-medium text-sm truncate flex-1 text-left">{opt.label}</span>
-              <span className="font-bold ml-2">{opt.odds.toFixed(2)}</span>
+              <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
             </Button>
           ))}
         </div>
@@ -1864,7 +1864,7 @@ function MainMarketRenderer({
                 data-testid={`button-asian-handicap-all-${idx}`}
               >
                 <span className="font-medium text-sm truncate flex-1 text-left">{displayLabel}</span>
-                <span className="font-bold ml-2">{opt.odds.toFixed(2)}</span>
+                <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
               </Button>
             );
           })}
@@ -1899,7 +1899,7 @@ function MainMarketRenderer({
                   data-testid={`button-asian-handicap-home-${idx}`}
                 >
                   <span className="font-medium">{homeHandicap}</span>
-                  <span className="font-bold">{homeOpt.odds.toFixed(2)}</span>
+                  <span className="text-primary font-semibold">{homeOpt.odds.toFixed(2)}</span>
                 </Button>
               ) : (
                 <div />
@@ -1912,7 +1912,7 @@ function MainMarketRenderer({
                   data-testid={`button-asian-handicap-away-${idx}`}
                 >
                   <span className="font-medium">{awayHandicap}</span>
-                  <span className="font-bold">{awayOpt.odds.toFixed(2)}</span>
+                  <span className="text-primary font-semibold">{awayOpt.odds.toFixed(2)}</span>
                 </Button>
               ) : (
                 <div />
@@ -1938,11 +1938,12 @@ function MainMarketRenderer({
               return (
                 <Button
                   key={idx}
-                  className="justify-between h-auto py-3 px-3 bg-primary text-primary-foreground"
+                  variant="outline"
+                  className="justify-between h-auto py-3 px-3"
                   onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
                 >
                   <span className="font-medium text-sm truncate flex-1 text-left">{displayLabel}</span>
-                  <span className="font-bold ml-2">{opt.odds.toFixed(2)}</span>
+                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
                 </Button>
               );
             })}
@@ -1958,11 +1959,12 @@ function MainMarketRenderer({
               return (
                 <Button
                   key={idx}
-                  className="justify-between h-auto py-3 px-4 bg-primary text-primary-foreground"
+                  variant="outline"
+                  className="justify-between h-auto py-3 px-4"
                   onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
                 >
                   <span className="font-medium">{displayLabel}</span>
-                  <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
                 </Button>
               );
             })}
@@ -2027,12 +2029,13 @@ function MainMarketRenderer({
                   return (
                     <Button
                       key={idx}
-                      className="justify-between h-auto py-3 px-3 bg-primary text-primary-foreground"
+                      variant="outline"
+                      className="justify-between h-auto py-3 px-3"
                       onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
                       data-testid={`button-htft-${idx}`}
                     >
                       <span className="font-medium text-sm truncate flex-1 text-left">{displayLabel}</span>
-                      <span className="font-bold ml-2">{opt.odds.toFixed(2)}</span>
+                      <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
                     </Button>
                   );
                 })}
@@ -2070,7 +2073,8 @@ function MainMarketRenderer({
               </Select>
               
               <Button
-                className="justify-between h-auto py-3 px-3 bg-primary text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"
+                variant="outline"
+                className="justify-between h-auto py-3 px-3"
                 disabled={!selectedOutcome}
                 onClick={() => {
                   if (selectedOutcome) {
@@ -2088,10 +2092,10 @@ function MainMarketRenderer({
                       {teamLabels[htSelection as keyof typeof teamLabels]?.substring(0, 3).toUpperCase()}/
                       {teamLabels[ftSelection as keyof typeof teamLabels]?.substring(0, 3).toUpperCase()}
                     </span>
-                    <span className="font-bold ml-2">{selectedOutcome.odds.toFixed(2)}</span>
+                    <span className="text-primary font-semibold ml-2">{selectedOutcome.odds.toFixed(2)}</span>
                   </>
                 ) : (
-                  <span className="text-sm">Select HT & FT</span>
+                  <span className="text-muted-foreground text-sm">Select HT & FT</span>
                 )}
               </Button>
             </div>
@@ -2141,12 +2145,13 @@ function MainMarketRenderer({
                 return (
                   <Button
                     key={idx}
-                    className="justify-between h-auto py-3 px-3 bg-primary text-primary-foreground"
+                    variant="outline"
+                    className="justify-between h-auto py-3 px-3"
                     onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
                     data-testid={`button-1x2btts-${idx}`}
                   >
                     <span className="font-medium text-sm truncate flex-1 text-left">{displayLabel}</span>
-                    <span className="font-bold ml-2">{opt.odds.toFixed(2)}</span>
+                    <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
                   </Button>
                 );
               })}
@@ -2177,11 +2182,12 @@ function MainMarketRenderer({
                 return (
                   <Button
                     key={idx}
-                    className="justify-between h-auto py-3 px-3 bg-primary text-primary-foreground"
+                    variant="outline"
+                    className="justify-between h-auto py-3 px-3"
                     onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
                   >
                     <span className="font-medium text-sm truncate flex-1 text-left">{displayLabel}</span>
-                    <span className="font-bold ml-2">{opt.odds.toFixed(2)}</span>
+                    <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
                   </Button>
                 );
               })}
@@ -2206,11 +2212,12 @@ function MainMarketRenderer({
               return (
                 <Button
                   key={idx}
-                  className="w-full justify-between h-auto py-3 bg-primary text-primary-foreground"
+                  variant="outline"
+                  className="w-full justify-between h-auto py-3"
                   onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
                 >
                   <span className="font-medium">{displayLabel}</span>
-                  <span className="font-bold">{opt.odds.toFixed(2)}</span>
+                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
                 </Button>
               );
             })}
@@ -3120,9 +3127,9 @@ export default function CreateSlip() {
                                       <AccordionContent>
                                         <div className="grid gap-2">
                                           {market.options.map((option, optIdx) => (
-                                            <Button key={optIdx} className="w-full justify-between h-auto py-3 bg-primary text-primary-foreground" onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}>
+                                            <Button key={optIdx} variant="outline" className="w-full justify-between h-auto py-3" onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}>
                                               <span className="font-medium">{option.label}</span>
-                                              <span className="font-bold">{option.odds.toFixed(2)}</span>
+                                              <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
                                             </Button>
                                           ))}
                                         </div>
@@ -3145,9 +3152,9 @@ export default function CreateSlip() {
                                       <AccordionContent>
                                         <div className="grid gap-2">
                                           {market.options.map((option, optIdx) => (
-                                            <Button key={optIdx} className="w-full justify-between h-auto py-3 bg-primary text-primary-foreground" onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}>
+                                            <Button key={optIdx} variant="outline" className="w-full justify-between h-auto py-3" onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}>
                                               <span className="font-medium">{option.label}</span>
-                                              <span className="font-bold">{option.odds.toFixed(2)}</span>
+                                              <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
                                             </Button>
                                           ))}
                                         </div>

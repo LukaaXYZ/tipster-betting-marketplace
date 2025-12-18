@@ -75,9 +75,6 @@
   --chart-3: 262 83% 48%;
   --chart-4: 32 95% 44%;
   --chart-5: 340 82% 52%;
-  
-  /* Odds color - more readable than primary on light backgrounds */
-  --odds: 160 84% 30%;
 
   --font-sans: Open Sans, sans-serif;
   --font-serif: Georgia, serif;
@@ -196,9 +193,6 @@
   --chart-3: 262 83% 65%;
   --chart-4: 32 95% 60%;
   --chart-5: 340 82% 65%;
-  
-  /* Odds color - brighter for dark backgrounds */
-  --odds: 160 70% 50%;
 
   --shadow-2xs: 0px 2px 0px 0px hsl(0 0% 0% / 0.30);
   --shadow-xs: 0px 2px 0px 0px hsl(0 0% 0% / 0.35);
