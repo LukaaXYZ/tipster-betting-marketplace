@@ -729,6 +729,12 @@ export function filterPopularMarkets(odds: TransformedOdds): TransformedOdds {
         return true;
       }
       
+      // Keep First Half Asian Total markets
+      if ((lowerName.includes('1st half') || lowerName.includes('first half') || lowerName.includes('half 1')) &&
+          (lowerName.includes('asian') || lowerName.includes('total'))) {
+        return true;
+      }
+      
       return false;
     })
   };
