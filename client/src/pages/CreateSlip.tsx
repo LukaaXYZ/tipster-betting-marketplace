@@ -3047,10 +3047,32 @@ export default function CreateSlip() {
                                     'away-score-both-halves',
                                   ];
                                   const seenTypes = new Set<string>();
+                                  // For team-total, track home and away separately
+                                  let hasHomeTeamTotal = false;
+                                  let hasAwayTeamTotal = false;
                                   return [...categorizedMarkets.goals]
                                     .filter((market) => {
                                       const marketType = classifyGoalsMarket(market.name);
                                       if (!ALLOWED_GOALS_MARKETS.includes(marketType)) return false;
+                                      // Special handling for team-total: allow one for each team
+                                      if (marketType === 'team-total') {
+                                        const isHome = /home/i.test(market.name);
+                                        const isAway = /away/i.test(market.name);
+                                        if (isHome) {
+                                          if (hasHomeTeamTotal) return false;
+                                          hasHomeTeamTotal = true;
+                                          return true;
+                                        }
+                                        if (isAway) {
+                                          if (hasAwayTeamTotal) return false;
+                                          hasAwayTeamTotal = true;
+                                          return true;
+                                        }
+                                        // If market name doesn't specify home/away, skip duplicates
+                                        if (seenTypes.has('team-total-generic')) return false;
+                                        seenTypes.add('team-total-generic');
+                                        return true;
+                                      }
                                       // Deduplicate by market type
                                       if (seenTypes.has(marketType)) return false;
                                       seenTypes.add(marketType);
