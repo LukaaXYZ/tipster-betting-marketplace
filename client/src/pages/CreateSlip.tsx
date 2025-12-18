@@ -2516,8 +2516,25 @@ export default function CreateSlip() {
       return result;
     }
 
+    // Track seen market names to prevent duplicates from different bookmakers
+    const seenMarkets: Record<MarketCategory, Set<string>> = {
+      main: new Set(),
+      goals: new Set(),
+      corners: new Set(),
+      cards: new Set(),
+      other: new Set()
+    };
+
     odds.markets.forEach(market => {
       const category = classifyMarket(market.name);
+      const normalizedName = market.name.toLowerCase().trim();
+      
+      // Skip if we've already seen this market name in this category
+      if (seenMarkets[category].has(normalizedName)) {
+        return;
+      }
+      seenMarkets[category].add(normalizedName);
+      
       const allOptions = market.outcomes.map(outcome => ({
         label: outcome.label,
         odds: outcome.odds,
@@ -2536,12 +2553,18 @@ export default function CreateSlip() {
       // Duplicate Asian Total to goals tab (first market in Goals)
       // Only duplicate if not already in goals category, and clone to avoid shared references
       if (category !== 'goals' && /asian\s*total|asian\s*(over|under)|total\s*goals?\s*asian/i.test(market.name)) {
-        result.goals.push({ ...formattedMarket, options: [...formattedMarket.options] });
+        if (!seenMarkets.goals.has(normalizedName)) {
+          seenMarkets.goals.add(normalizedName);
+          result.goals.push({ ...formattedMarket, options: [...formattedMarket.options] });
+        }
       }
       
       // Duplicate Both Teams to Score to goals tab
       if (category !== 'goals' && /both\s*teams?\s*to\s*score|^btts$/i.test(market.name)) {
-        result.goals.push({ ...formattedMarket, options: [...formattedMarket.options] });
+        if (!seenMarkets.goals.has(normalizedName)) {
+          seenMarkets.goals.add(normalizedName);
+          result.goals.push({ ...formattedMarket, options: [...formattedMarket.options] });
+        }
       }
     });
 
