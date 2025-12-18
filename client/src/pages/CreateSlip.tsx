@@ -210,6 +210,9 @@ type GoalsMarketType =
   | 'first-half-asian-total' // 1st Half Asian Total
   | 'total-goals' // Over/Under 
   | 'btts' // Both Teams to Score
+  | 'btts-first-half' // 1st Half Both Teams to Score
+  | 'btts-second-half' // 2nd Half Both Teams to Score
+  | 'btts-halves' // 1st/2nd Half Both Teams to Score combined
   | 'exact-goals' // Exact total goals
   | 'odd-even' // Odd/Even goals
   | 'btts-over' // BTTS + Over 2.5
@@ -245,6 +248,12 @@ function classifyGoalsMarket(marketName: string): GoalsMarketType {
   if (/both\s*teams?\s*.*over\s*2\.5|btts.*over|over.*btts/i.test(lower)) return 'btts-over';
   // Total & BTTS - combined Over/Under + Both Teams to Score (check before standalone btts)
   if (/total\s*[&+]\s*(both\s*teams?|btts)|(both\s*teams?|btts)\s*[&+]\s*total|goals?\s*[&+]\s*(both\s*teams?|btts)/i.test(lower)) return 'total-btts';
+  // 1st/2nd Half Both Teams to Score combined (check before individual half BTTS)
+  if (/(1st|first)\s*\/?\s*(2nd|second)\s*half.*(both\s*teams?|btts)|half.*(both\s*teams?).*half/i.test(lower)) return 'btts-halves';
+  // 1st Half Both Teams to Score
+  if (/(1st|first)\s*half.*(both\s*teams?|btts)|(both\s*teams?|btts).*(1st|first)\s*half/i.test(lower)) return 'btts-first-half';
+  // 2nd Half Both Teams to Score
+  if (/(2nd|second)\s*half.*(both\s*teams?|btts)|(both\s*teams?|btts).*(2nd|second)\s*half/i.test(lower)) return 'btts-second-half';
   if (/both\s*teams?\s*to\s*score|btts/i.test(lower)) return 'btts';
   if (/odd\s*(\/|or)?\s*even|even\s*(\/|or)?\s*odd/i.test(lower)) return 'odd-even';
   if (/exact\s*goals?|total\s*goals?\s*exact|goals?\s*exact/i.test(lower)) return 'exact-goals';
@@ -265,6 +274,9 @@ function getGoalsMarketDisplayName(marketName: string): string {
     case 'first-half-asian-total': return '1st Half - Asian Total';
     case 'total-goals': return 'Total Goals Over/Under';
     case 'btts': return 'Both Teams to Score';
+    case 'btts-first-half': return '1st Half - Both Teams to Score';
+    case 'btts-second-half': return '2nd Half - Both Teams to Score';
+    case 'btts-halves': return '1st/2nd Half Both Teams to Score';
     case 'exact-goals': return 'Exact Goals';
     case 'odd-even': return 'Odd/Even Goals';
     case 'btts-over': return 'BTTS & Over 2.5';
@@ -623,6 +635,8 @@ function GoalsMarketRenderer({
         
       case 'btts':
       case 'btts-over':
+      case 'btts-first-half':
+      case 'btts-second-half':
       case 'goals-both-halves':
         // Yes/No buttons - 2 columns
         return (
@@ -636,6 +650,25 @@ function GoalsMarketRenderer({
                 data-testid={`button-goals-btts-${idx}`}
               >
                 <span className="font-medium">{opt.label}</span>
+                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
+              </Button>
+            ))}
+          </div>
+        );
+        
+      case 'btts-halves':
+        // 1st/2nd Half Both Teams to Score - 3-column grid (or 2x2 if 4 options)
+        return (
+          <div className="grid grid-cols-3 gap-2">
+            {options.map((opt, idx) => (
+              <Button
+                key={idx}
+                variant="outline"
+                className="justify-between h-auto py-3 px-3"
+                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                data-testid={`button-goals-btts-halves-${idx}`}
+              >
+                <span className="font-medium text-sm">{opt.label}</span>
                 <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
               </Button>
             ))}
@@ -2526,7 +2559,9 @@ export default function CreateSlip() {
                                       'result-total', // 1x2 & Total comes after team totals
                                       'total-btts', // Total & Both Teams to Score after 1x2 & Total
                                       'btts', // Both Teams to Score right after Total & BTTS
-                                      'first-half-asian-total', // 1st Half - Asian Total after BTTS
+                                      'btts-first-half', // 1st Half - Both Teams to Score
+                                      'btts-second-half', // 2nd Half - Both Teams to Score
+                                      'btts-halves', // 1st/2nd Half Both Teams to Score
                                       'total-goals',
                                       'exact-goals',
                                       'odd-even',

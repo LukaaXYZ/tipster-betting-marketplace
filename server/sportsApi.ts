@@ -615,6 +615,11 @@ const POPULAR_MARKETS = new Set([
   '1st Half - Asian Total',
   'First Half Asian Total',
   '1st Half Asian Total',
+  'Both Teams To Score - 1st Half',
+  'Both Teams To Score - 2nd Half',
+  '1st Half - Both Teams to Score',
+  '2nd Half - Both Teams to Score',
+  '1st/2nd Half Both Teams to Score',
   
   // Goals markets
   'Over/Under 1.5',
