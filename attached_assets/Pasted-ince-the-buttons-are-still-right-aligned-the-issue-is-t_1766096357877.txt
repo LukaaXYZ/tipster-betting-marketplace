@@ -1,0 +1,60 @@
+ince the buttons are still right-aligned, the issue is that justify-between on the grandparent is forcing them to the right. Here's the definitive fix:
+
+Replace the entire header structure:
+Current structure (around line 1555):
+
+tsx
+<div className="flex items-center justify-between py-4">
+  <AccordionTrigger className="flex-1">Market Title</AccordionTrigger>
+  <div className="flex items-center gap-1 mr-2">
+    <button>Table</button>
+    <button>All</button>
+  </div>
+  <ChevronDown className="h-4 w-4" />
+</div>
+Replace with this (using grid for precise control):
+
+tsx
+<div className="grid grid-cols-[1fr_auto_1fr] items-center py-4">
+  <AccordionTrigger>Market Title</AccordionTrigger>
+  <div className="flex items-center gap-1">
+    <button>Table</button>
+    <button>All</button>
+  </div>
+  <div className="flex justify-end">
+    <ChevronDown className="h-4 w-4" />
+  </div>
+</div>
+Or if you can't change the parent structure, override with absolute:
+Keep the parent as-is but change the button container:
+
+tsx
+// Add 'relative' to the parent div
+<div className="flex items-center justify-between py-4 relative">
+  <AccordionTrigger className="flex-1">Market Title</AccordionTrigger>
+  
+  {/* Force center with absolute positioning */}
+  <div className="flex items-center gap-1 absolute left-1/2 -translate-x-1/2 z-10">
+    <button>Table</button>
+    <button>All</button>
+  </div>
+  
+  <ChevronDown className="h-4 w-4" />
+</div>
+If those don't work, use this workaround:
+tsx
+<div className="flex items-center py-4">
+  <div className="w-1/3">
+    <AccordionTrigger>Market Title</AccordionTrigger>
+  </div>
+  <div className="w-1/3 flex justify-center">
+    <div className="flex items-center gap-1">
+      <button>Table</button>
+      <button>All</button>
+    </div>
+  </div>
+  <div className="w-1/3 flex justify-end">
+    <ChevronDown className="h-4 w-4" />
+  </div>
+</div>
+The grid solution with grid-cols-[1fr_auto_1fr] is the most reliable - it creates three columns where the center one auto-sizes to the buttons and stays centered.

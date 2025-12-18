@@ -1541,8 +1541,8 @@ function GoalsMarketRenderer({
   return (
     <Accordion type="multiple" defaultValue={options.length <= 12 || marketType === 'team-total' ? [`goals-${market.name}`] : []}>
       <AccordionItem value={`goals-${market.name}`} className="border rounded-lg mb-3 px-4">
-        <div className="flex items-center justify-between py-4">
-          <AccordionTrigger className="text-base font-semibold hover:no-underline flex-1 py-0 [&>svg]:hidden">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center py-4">
+          <AccordionTrigger className="text-base font-semibold hover:no-underline py-0 [&>svg]:hidden justify-self-start">
             {displayName}
             {marketType === 'goalscorer' && (
               <span className="text-muted-foreground text-sm ml-2 font-normal">
@@ -1550,8 +1550,8 @@ function GoalsMarketRenderer({
               </span>
             )}
           </AccordionTrigger>
-          {isOverUnderType && (
-            <div className="flex items-center gap-1 mr-2" onClick={(e) => e.stopPropagation()}>
+          {isOverUnderType ? (
+            <div className="flex items-center gap-1 justify-self-center" onClick={(e) => e.stopPropagation()}>
               <button
                 onClick={() => setOverUnderView('table')}
                 className={`text-sm px-2 py-1 rounded ${overUnderView === 'table' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
@@ -1567,8 +1567,12 @@ function GoalsMarketRenderer({
                 All
               </button>
             </div>
+          ) : (
+            <div />
           )}
-          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200" />
+          <div className="flex justify-end">
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200" />
+          </div>
         </div>
         <AccordionContent className="pb-4">
           {renderContent()}
