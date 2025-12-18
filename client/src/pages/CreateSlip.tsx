@@ -325,16 +325,16 @@ function TeamTotalCard({
   
   return (
     <div className="space-y-2">
-      {/* Table/All toggle - centered like Asian Total */}
-      <div className="flex items-center justify-center gap-1 mb-2">
+      {/* Table/All toggle - no redundant header since accordion shows team name */}
+      <div className="flex items-center justify-end gap-2 mb-2">
         <button
-          className={`text-sm font-medium px-3 py-1 rounded whitespace-nowrap ${viewMode === 'table' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+          className={`text-xs font-medium px-2 py-1 rounded ${viewMode === 'table' ? 'text-foreground' : 'text-muted-foreground'}`}
           onClick={() => setViewMode('table')}
         >
           Table
         </button>
         <button
-          className={`text-sm font-medium px-3 py-1 rounded whitespace-nowrap ${viewMode === 'all' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+          className={`text-xs font-medium px-2 py-1 rounded ${viewMode === 'all' ? 'text-foreground' : 'text-muted-foreground'}`}
           onClick={() => setViewMode('all')}
         >
           All
@@ -987,17 +987,17 @@ function GoalsMarketRenderer({
             )}
           </AccordionTrigger>
           {isOverUnderType && (
-            <div className="flex items-center gap-1 -mr-3 shrink-0" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-1 mr-2" onClick={(e) => e.stopPropagation()}>
               <button
                 onClick={() => setOverUnderView('table')}
-                className={`text-sm px-3 py-1 rounded whitespace-nowrap ${overUnderView === 'table' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+                className={`text-sm px-2 py-1 rounded ${overUnderView === 'table' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
                 data-testid="button-goals-ou-table-view"
               >
                 Table
               </button>
               <button
                 onClick={() => setOverUnderView('all')}
-                className={`text-sm px-3 py-1 rounded whitespace-nowrap ${overUnderView === 'all' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+                className={`text-sm px-2 py-1 rounded ${overUnderView === 'all' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
                 data-testid="button-goals-ou-all-view"
               >
                 All
@@ -1614,17 +1614,17 @@ function MainMarketRenderer({
             {displayName}
           </AccordionTrigger>
           {isAsianTotal && (
-            <div className="flex items-center gap-1 -mr-3 shrink-0" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-1 mr-2" onClick={(e) => e.stopPropagation()}>
               <button
                 onClick={() => setAsianTotalView('table')}
-                className={`text-sm px-3 py-1 rounded whitespace-nowrap ${asianTotalView === 'table' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+                className={`text-sm px-2 py-1 rounded ${asianTotalView === 'table' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
                 data-testid="button-asian-total-table-view"
               >
                 Table
               </button>
               <button
                 onClick={() => setAsianTotalView('all')}
-                className={`text-sm px-3 py-1 rounded whitespace-nowrap ${asianTotalView === 'all' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+                className={`text-sm px-2 py-1 rounded ${asianTotalView === 'all' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
                 data-testid="button-asian-total-all-view"
               >
                 All
@@ -1632,17 +1632,17 @@ function MainMarketRenderer({
             </div>
           )}
           {isAsianHandicap && (
-            <div className="flex items-center gap-1 -mr-3 shrink-0" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-1 mr-2" onClick={(e) => e.stopPropagation()}>
               <button
                 onClick={() => setAsianHandicapView('table')}
-                className={`text-sm px-3 py-1 rounded whitespace-nowrap ${asianHandicapView === 'table' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+                className={`text-sm px-2 py-1 rounded ${asianHandicapView === 'table' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
                 data-testid="button-asian-handicap-table-view"
               >
                 Table
               </button>
               <button
                 onClick={() => setAsianHandicapView('all')}
-                className={`text-sm px-3 py-1 rounded whitespace-nowrap ${asianHandicapView === 'all' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+                className={`text-sm px-2 py-1 rounded ${asianHandicapView === 'all' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
                 data-testid="button-asian-handicap-all-view"
               >
                 All
@@ -1650,17 +1650,17 @@ function MainMarketRenderer({
             </div>
           )}
           {isHtft && (
-            <div className="flex items-center gap-1 -mr-3 shrink-0" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-1 mr-2" onClick={(e) => e.stopPropagation()}>
               <button
                 onClick={() => setHtftView('select')}
-                className={`text-sm px-3 py-1 rounded whitespace-nowrap ${htftView === 'select' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+                className={`text-sm px-2 py-1 rounded ${htftView === 'select' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
                 data-testid="button-htft-select-view"
               >
-                Pick
+                Select
               </button>
               <button
                 onClick={() => setHtftView('all')}
-                className={`text-sm px-3 py-1 rounded whitespace-nowrap ${htftView === 'all' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+                className={`text-sm px-2 py-1 rounded ${htftView === 'all' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
                 data-testid="button-htft-all-view"
               >
                 All
