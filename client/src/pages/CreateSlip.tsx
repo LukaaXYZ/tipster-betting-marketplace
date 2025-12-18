@@ -279,6 +279,7 @@ function GoalsMarketRenderer({
   onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
 }) {
   const [overUnderView, setOverUnderView] = useState<'table' | 'all'>('table');
+  const [scoreSearch, setScoreSearch] = useState(''); // For correct-score search
   const marketType = classifyGoalsMarket(market.name);
   const displayName = getGoalsMarketDisplayName(market.name);
   const options = market.options;
@@ -528,8 +529,7 @@ function GoalsMarketRenderer({
         );
         
       case 'correct-score':
-        // Grid with search for many outcomes
-        const [scoreSearch, setScoreSearch] = useState('');
+        // Grid with search for many outcomes (scoreSearch state is at top level)
         const filteredScores = scoreSearch 
           ? options.filter(o => o.label.toLowerCase().includes(scoreSearch.toLowerCase()))
           : options;
@@ -2124,9 +2124,9 @@ export default function CreateSlip() {
                                     const bIdx = GOALS_MARKET_ORDER.indexOf(bType);
                                     return (aIdx === -1 ? 999 : aIdx) - (bIdx === -1 ? 999 : bIdx);
                                   })
-                                  .map((market, idx) => (
+                                  .map((market) => (
                                     <GoalsMarketRenderer
-                                      key={idx}
+                                      key={market.name}
                                       market={market}
                                       fixture={selectedFixture}
                                       onSelect={handleOddsClick}
