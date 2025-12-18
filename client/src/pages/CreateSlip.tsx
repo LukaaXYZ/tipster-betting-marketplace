@@ -204,114 +204,6 @@ function isGoalscorerMarket(marketName: string): boolean {
          lower.includes('last goal scorer');
 }
 
-// Helper to check if market is HT/FT market
-function isHTFTMarket(marketName: string): boolean {
-  const lower = marketName.toLowerCase();
-  return (lower.includes('half') && lower.includes('full')) ||
-         lower.includes('ht/ft') || 
-         lower.includes('ht ft');
-}
-
-// Stake.com-style 3x3 grid for Halftime/Fulltime market
-function HTFTDisplay({ 
-  market, 
-  fixture,
-  onSelect 
-}: { 
-  market: FormattedMarketType;
-  fixture: ApiFixture;
-  onSelect: (fixture: any, selection: string, odds: number, label: string) => void;
-}) {
-  // Parse outcomes into 3x3 grid structure
-  type GridKey = 'home/home' | 'home/draw' | 'home/away' | 'draw/home' | 'draw/draw' | 'draw/away' | 'away/home' | 'away/draw' | 'away/away';
-  const grid: Record<GridKey, MarketOption | null> = {
-    'home/home': null, 'home/draw': null, 'home/away': null,
-    'draw/home': null, 'draw/draw': null, 'draw/away': null,
-    'away/home': null, 'away/draw': null, 'away/away': null
-  };
-  
-  const homeName = fixture.homeTeam.name.toLowerCase();
-  const awayName = fixture.awayTeam.name.toLowerCase();
-  
-  // Map each outcome to its grid position
-  market.options.forEach(outcome => {
-    const label = outcome.label.toLowerCase();
-    const parts = outcome.label.split('/');
-    
-    if (parts.length !== 2) return;
-    
-    const htPart = parts[0].toLowerCase().trim();
-    const ftPart = parts[1].toLowerCase().trim();
-    
-    // Determine HT result
-    let htResult: 'home' | 'draw' | 'away' | null = null;
-    if (htPart.includes(homeName) || htPart === 'home' || htPart === '1') {
-      htResult = 'home';
-    } else if (htPart.includes('draw') || htPart === 'x') {
-      htResult = 'draw';
-    } else if (htPart.includes(awayName) || htPart === 'away' || htPart === '2') {
-      htResult = 'away';
-    }
-    
-    // Determine FT result
-    let ftResult: 'home' | 'draw' | 'away' | null = null;
-    if (ftPart.includes(homeName) || ftPart === 'home' || ftPart === '1') {
-      ftResult = 'home';
-    } else if (ftPart.includes('draw') || ftPart === 'x') {
-      ftResult = 'draw';
-    } else if (ftPart.includes(awayName) || ftPart === 'away' || ftPart === '2') {
-      ftResult = 'away';
-    }
-    
-    if (htResult && ftResult) {
-      const key = `${htResult}/${ftResult}` as GridKey;
-      grid[key] = outcome;
-    }
-  });
-  
-  const rows: { htLabel: string; keys: GridKey[] }[] = [
-    { htLabel: fixture.homeTeam.name, keys: ['home/home', 'home/draw', 'home/away'] },
-    { htLabel: 'Draw', keys: ['draw/home', 'draw/draw', 'draw/away'] },
-    { htLabel: fixture.awayTeam.name, keys: ['away/home', 'away/draw', 'away/away'] },
-  ];
-  
-  return (
-    <div className="space-y-2">
-      {/* Column headers */}
-      <div className="grid grid-cols-4 gap-2 text-xs text-muted-foreground">
-        <div className="py-2"></div>
-        <div className="text-center py-2 font-medium truncate">{fixture.homeTeam.name}</div>
-        <div className="text-center py-2 font-medium">Draw</div>
-        <div className="text-center py-2 font-medium truncate">{fixture.awayTeam.name}</div>
-      </div>
-      
-      {/* Grid rows */}
-      {rows.map((row, rowIdx) => (
-        <div key={rowIdx} className="grid grid-cols-4 gap-2">
-          <div className="text-sm font-medium py-3 truncate">{row.htLabel}</div>
-          {row.keys.map(key => {
-            const outcome = grid[key];
-            return (
-              <Button
-                key={key}
-                variant="outline"
-                className="h-12 px-2"
-                onClick={() => outcome && onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
-                disabled={!outcome}
-                data-testid={`button-htft-${key.replace('/', '-')}`}
-              >
-                <span className="text-sm font-bold text-primary">
-                  {outcome ? parseFloat(String(outcome.odds)).toFixed(2) : '-'}
-                </span>
-              </Button>
-            );
-          })}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 // Market display name mapping - maps API names to display names (e.g., "Match Winner" -> "1X2")
 const MARKET_DISPLAY_NAMES: { pattern: RegExp; displayName: string }[] = [
   { pattern: /^(1x2|match result|match winner|full\s*time\s*result)$/i, displayName: '1X2' },
@@ -704,12 +596,7 @@ function MainMarketRenderer({
           return <GoalscorerDisplay market={market} fixture={fixture} onSelect={onSelect} />;
         }
         
-        // Check if this is HT/FT market - use HTFTDisplay (3x3 grid)
-        if (isHTFTMarket(market.name)) {
-          return <HTFTDisplay market={market} fixture={fixture} onSelect={onSelect} />;
-        }
-        
-        // 3-column grid (1X2 & BTTS)
+        // 3-column grid (1X2 & BTTS, HT/FT)
         const showSearch = options.length > 12;
         const filteredOptions = search 
           ? options.filter(o => o.label.toLowerCase().includes(search.toLowerCase()))
