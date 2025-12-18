@@ -2426,8 +2426,8 @@ export default function CreateSlip() {
                                       'team-total', // Right after Asian Total per Stake.com
                                       'result-total', // 1x2 & Total comes after team totals
                                       'total-btts', // Total & Both Teams to Score after 1x2 & Total
+                                      'btts', // Both Teams to Score (Yes/No)
                                       'total-goals',
-                                      'btts',
                                       'exact-goals',
                                       'odd-even',
                                       'btts-over',
