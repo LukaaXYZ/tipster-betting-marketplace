@@ -215,15 +215,28 @@ When ready to launch the full platform:
 - Full Odds: 2 minutes
 
 **Market Filtering**:
-By default, `getMatchFullOdds()` filters to ~20-30 popular markets using a whitelist:
-- **Main**: Match Winner, Double Chance, Draw No Bet, BTTS
-- **Goals**: Over/Under 1.5/2.5/3.5, Correct Score, First Goal Scorer
-- **Handicap**: Asian Handicap -1.5/-0.5/+0.5/+1.5
-- **Corners**: Corners O/U 8.5/9.5/10.5
+By default, `getMatchFullOdds()` filters to ~50-60 popular markets using a whitelist:
+- **Main**: Match Winner, Double Chance, Draw No Bet, BTTS, Asian Handicap
+- **Goals**: Total Goals Over/Under, Asian Total, Team Totals, Correct Score, Correct Score 1st Half
+- **Exact Goals**: Exact Goals Number, 1st/2nd Half Exact Goals, Home/Away Team Exact Goals
+- **BTTS Variants**: BTTS, 1st/2nd Half BTTS, BTTS in Both Halves, Results/BTTS
+- **Odd/Even**: Odd/Even, 1st/2nd Half Odd/Even, Home/Away Odd/Even
+- **Scoring**: Team To Score First/Last, To Score in Both Halves, Home/Away to Score in Both Halves
+- **Other Goals**: Highest Scoring Half, Clean Sheet Home/Away, Winning Margin
+- **Handicap**: Asian Handicap various lines
+- **Corners**: Corners O/U
 - **Cards**: Cards O/U 3.5/4.5
 - **Half**: 1st Half Winner, HT/FT Double
 
 Power users can toggle "Show All Markets" to access all 200+ markets.
+
+**Goals Tab Market Order** (matches Stake.com):
+1. Total Goals Over/Under → Asian Total → Team Totals → BTTS → Results/BTTS
+2. 1x2 & Total → Total & BTTS → Correct Score → Correct Score 1st Half
+3. Exact Goals → Half Exact Goals → Team Exact Goals → Highest Scoring Half
+4. Half BTTS → BTTS in Both Halves → Clean Sheet Home/Away → Winning Margin
+5. Odd/Even variants → Score in Both Halves variants → Team Score First/Last
+6. First/Last Goal Scorer
 
 **Outcome Sorting**:
 - Correct Score: Sorted by home goals, then away goals (0-0, 0-1, 0-2..., 1-0, 1-1...)
@@ -246,8 +259,14 @@ Markets with >20 outcomes use `MarketWithSearch` component:
 - Odds are not always available for all matches (especially far-future fixtures)
 - Market classification uses heuristic string matching - some markets may appear in "Other" tab
 - API rate limits apply - responses are memoized as described above
+- **Not available from API** (Stake.com has these but AllSportsAPI doesn't provide):
+  - Multigoals (team-specific goal ranges like 1-2, 1-3, 2-3, 4+, No Goal)
+  - 1st Goal & 1x2 (combined first goal team with match result)
+  - When Will Goal Be Scored (time interval markets like 1-10 min, 11-20 min)
+  - Goal Range markets
 
 **Future Improvements**:
 - Replace heuristic classification with stable market ID mapping
 - Add support for additional sports beyond football
 - Implement real-time odds updates via WebSocket
+- Consider alternative API providers for missing specialty markets

@@ -213,6 +213,8 @@ type GoalsMarketType =
   | 'btts-first-half' // 1st Half Both Teams to Score
   | 'btts-second-half' // 2nd Half Both Teams to Score
   | 'btts-halves' // 1st/2nd Half Both Teams to Score combined
+  | 'btts-both-halves' // Both Teams To Score in Both Halves
+  | 'result-btts' // Results/Both Teams To Score (1x2 & BTTS combined)
   | 'first-half-exact-goals' // 1st Half Exact Goals (0, 1, 2, 3+)
   | 'second-half-exact-goals' // 2nd Half Exact Goals (0, 1, 2+)
   | 'highest-scoring-half' // Highest Scoring Half (1st Half, 2nd Half, Equal)
@@ -221,12 +223,17 @@ type GoalsMarketType =
   | 'home-exact-goals' // Home Team Exact Goals (0, 1, 2, 3+)
   | 'away-exact-goals' // Away Team Exact Goals (0, 1, 2, 3+)
   | 'winning-margin' // Winning Margin (Home by 1/2/3+, Away by 1/2/3+, Draw)
+  | 'odd-even-first-half' // Odd/Even 1st Half
+  | 'odd-even-second-half' // Odd/Even 2nd Half
   | 'home-odd-even' // Home Team Odd/Even
   | 'away-odd-even' // Away Team Odd/Even
   | 'home-score-both-halves' // Home Team to Score in Both Halves
   | 'away-score-both-halves' // Away Team to Score in Both Halves
-  | 'first-goal' // First Goal / First Team to Score
-  | 'last-goal' // Last Goal / Last Team to Score
+  | 'to-score-both-halves' // To Score in Both Halves (generic)
+  | 'team-score-first' // Team To Score First
+  | 'team-score-last' // Team To Score Last
+  | 'first-goal' // First Goal / First Goal Scorer
+  | 'last-goal' // Last Goal / Last Goal Scorer
   | 'exact-goals' // Exact total goals
   | 'odd-even' // Odd/Even goals
   | 'btts-over' // BTTS + Over 2.5
@@ -236,7 +243,8 @@ type GoalsMarketType =
   | 'team-total' // Home/Away team totals
   | 'result-total' // 1x2 & Total (Match Result + Over/Under combined)
   | 'exact-team-goals' // Exact goals per team
-  | 'correct-score' // Correct score
+  | 'correct-score' // Correct score full match
+  | 'correct-score-first-half' // Correct Score 1st Half
   | 'goals-both-halves' // Goals in both halves
   | 'race-to-goals' // Race to X goals
   | 'goal-bands' // Goal ranges
@@ -249,11 +257,15 @@ function classifyGoalsMarket(marketName: string): GoalsMarketType {
   
   // 1x2 & Total / Result & Total - combined match result + over/under (check early)
   if (/1x2\s*[&+]\s*total|result\s*[&\/]\s*total|match.*total\s*goals|total.*match\s*result/i.test(lower)) return 'result-total';
+  // Results/Both Teams To Score - 1x2 & BTTS combined (check before btts)
+  if (/result.*both\s*teams|both\s*teams.*result|1x2.*btts|btts.*1x2/i.test(lower)) return 'result-btts';
   // First Half Asian Total - must be checked before general asian-total
   if (/(1st|first)\s*half\s*-?\s*asian\s*total|asian\s*(total|over|under)\s*(1st|first)\s*half/i.test(lower)) return 'first-half-asian-total';
   // Asian Total must be checked before total-goals (more specific)
   if (/asian\s*total|asian\s*(over|under)|total\s*goals?\s*asian/i.test(lower)) return 'asian-total';
   if (isGoalscorerMarket(marketName)) return 'goalscorer';
+  // Correct Score 1st Half - check before generic correct score
+  if (/correct\s*score.*(1st|first)\s*half|(1st|first)\s*half.*correct\s*score/i.test(lower)) return 'correct-score-first-half';
   if (/correct\s*score/i.test(lower)) return 'correct-score';
   if (/clean\s*sheet/i.test(lower)) return 'clean-sheet';
   if (/race\s*to\s*\d/i.test(lower)) return 'race-to-goals';
@@ -262,6 +274,8 @@ function classifyGoalsMarket(marketName: string): GoalsMarketType {
   if (/both\s*teams?\s*.*over\s*2\.5|btts.*over|over.*btts/i.test(lower)) return 'btts-over';
   // Total & BTTS - combined Over/Under + Both Teams to Score (check before standalone btts)
   if (/total\s*[&+]\s*(both\s*teams?|btts)|(both\s*teams?|btts)\s*[&+]\s*total|goals?\s*[&+]\s*(both\s*teams?|btts)/i.test(lower)) return 'total-btts';
+  // Both Teams To Score in Both Halves (check before halves combined)
+  if (/both\s*teams?.*score.*both\s*halves|btts.*both\s*halves/i.test(lower)) return 'btts-both-halves';
   // 1st/2nd Half Both Teams to Score combined (check before individual half BTTS)
   if (/(1st|first)\s*\/?\s*(2nd|second)\s*half.*(both\s*teams?|btts)|half.*(both\s*teams?).*half/i.test(lower)) return 'btts-halves';
   // 1st Half Both Teams to Score
@@ -285,6 +299,10 @@ function classifyGoalsMarket(marketName: string): GoalsMarketType {
   if (/away\s*team\s*exact\s*goals/i.test(lower)) return 'away-exact-goals';
   // Winning Margin
   if (/winning\s*margin/i.test(lower)) return 'winning-margin';
+  // Odd/Even 1st Half (check before generic odd/even)
+  if (/odd.*even.*(1st|first)\s*half|(1st|first)\s*half.*odd.*even/i.test(lower)) return 'odd-even-first-half';
+  // Odd/Even 2nd Half (check before generic odd/even)
+  if (/odd.*even.*(2nd|second)\s*half|(2nd|second)\s*half.*odd.*even/i.test(lower)) return 'odd-even-second-half';
   // Home Odd/Even
   if (/home\s*odd.*even/i.test(lower)) return 'home-odd-even';
   // Away Odd/Even
@@ -293,12 +311,18 @@ function classifyGoalsMarket(marketName: string): GoalsMarketType {
   if (/home.*score.*both\s*halves|home\s*team.*score.*both/i.test(lower)) return 'home-score-both-halves';
   // Away Team to Score in Both Halves
   if (/away.*score.*both\s*halves|away\s*team.*score.*both/i.test(lower)) return 'away-score-both-halves';
-  // First Goal / First Team to Score
-  if (/first\s*(goal|team\s*to\s*score)|1st\s*goal/i.test(lower)) return 'first-goal';
-  // Last Goal / Last Team to Score
-  if (/last\s*(goal|team\s*to\s*score)/i.test(lower)) return 'last-goal';
+  // To Score in Both Halves (generic) - check after team-specific
+  if (/to\s*score\s*in\s*both\s*halves/i.test(lower)) return 'to-score-both-halves';
+  // Team To Score First (not player scorer)
+  if (/team\s*to\s*score\s*first|first\s*team\s*to\s*score/i.test(lower)) return 'team-score-first';
+  // Team To Score Last (not player scorer)
+  if (/team\s*to\s*score\s*last|last\s*team\s*to\s*score/i.test(lower)) return 'team-score-last';
+  // First Goal / First Goal Scorer (player-specific)
+  if (/first\s*goal\s*scorer/i.test(lower)) return 'first-goal';
+  // Last Goal / Last Goal Scorer (player-specific)
+  if (/last\s*goal\s*scorer/i.test(lower)) return 'last-goal';
   if (/odd\s*(\/|or)?\s*even|even\s*(\/|or)?\s*odd/i.test(lower)) return 'odd-even';
-  if (/exact\s*goals?|total\s*goals?\s*exact|goals?\s*exact/i.test(lower)) return 'exact-goals';
+  if (/exact\s*goals?\s*number|total\s*goals?\s*exact|goals?\s*exact/i.test(lower)) return 'exact-goals';
   if (/(home|away)\s*(team)?\s*exact\s*goals?|exact\s*goals?\s*(home|away)/i.test(lower)) return 'exact-team-goals';
   if (/(home|away)\s*(team)?\s*total|total\s*-?\s*(home|away)|team\s*total/i.test(lower)) return 'team-total';
   if (/first\s*half\s*(goals?|over|under)|1st\s*half\s*(goals?|over|under)|half\s*1\s*(goals?|over|under)/i.test(lower)) return 'first-half-goals';
@@ -319,6 +343,8 @@ function getGoalsMarketDisplayName(marketName: string, fixture?: ApiFixture): st
     case 'btts-first-half': return '1st Half - Both Teams to Score';
     case 'btts-second-half': return '2nd Half - Both Teams to Score';
     case 'btts-halves': return '1st/2nd Half Both Teams to Score';
+    case 'btts-both-halves': return 'Both Teams To Score in Both Halves';
+    case 'result-btts': return 'Result/Both Teams To Score';
     case 'first-half-exact-goals': return '1st Half - Exact Goals';
     case 'second-half-exact-goals': return '2nd Half - Exact Goals';
     case 'highest-scoring-half': return 'Highest Scoring Half';
@@ -327,12 +353,17 @@ function getGoalsMarketDisplayName(marketName: string, fixture?: ApiFixture): st
     case 'home-exact-goals': return `${fixture?.homeTeam?.name || 'Home'} Exact Goals`;
     case 'away-exact-goals': return `${fixture?.awayTeam?.name || 'Away'} Exact Goals`;
     case 'winning-margin': return 'Winning Margin';
+    case 'odd-even-first-half': return '1st Half - Odd/Even';
+    case 'odd-even-second-half': return '2nd Half - Odd/Even';
     case 'home-odd-even': return `${fixture?.homeTeam?.name || 'Home'} Odd/Even`;
     case 'away-odd-even': return `${fixture?.awayTeam?.name || 'Away'} Odd/Even`;
     case 'home-score-both-halves': return `${fixture?.homeTeam?.name || 'Home'} to Score in Both Halves`;
     case 'away-score-both-halves': return `${fixture?.awayTeam?.name || 'Away'} to Score in Both Halves`;
-    case 'first-goal': return '1st Goal';
-    case 'last-goal': return 'Last Goal';
+    case 'to-score-both-halves': return 'To Score in Both Halves';
+    case 'team-score-first': return 'Team To Score First';
+    case 'team-score-last': return 'Team To Score Last';
+    case 'first-goal': return 'First Goal Scorer';
+    case 'last-goal': return 'Last Goal Scorer';
     case 'exact-goals': return 'Exact Goals';
     case 'odd-even': return 'Odd/Even Goals';
     case 'btts-over': return 'BTTS & Over 2.5';
@@ -343,6 +374,7 @@ function getGoalsMarketDisplayName(marketName: string, fixture?: ApiFixture): st
     case 'result-total': return '1x2 & Total';
     case 'exact-team-goals': return 'Exact Team Goals';
     case 'correct-score': return 'Correct Score';
+    case 'correct-score-first-half': return 'Correct Score 1st Half';
     case 'goals-both-halves': return 'Goals in Both Halves';
     case 'race-to-goals': return 'Race to X Goals';
     case 'goal-bands': return 'Goal Bands';
@@ -926,6 +958,10 @@ function GoalsMarketRenderer({
       case 'away-odd-even':
       case 'home-score-both-halves':
       case 'away-score-both-halves':
+      case 'to-score-both-halves':
+      case 'btts-both-halves':
+      case 'odd-even-first-half':
+      case 'odd-even-second-half':
         // Team Odd/Even and Score in Both Halves - 2-column grid (Yes/No or Odd/Even)
         return (
           <div className="grid grid-cols-2 gap-2">
@@ -941,6 +977,63 @@ function GoalsMarketRenderer({
                 <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
               </Button>
             ))}
+          </div>
+        );
+        
+      case 'team-score-first':
+      case 'team-score-last':
+        // Team To Score First/Last - 3-column grid (Home, Draw/None, Away)
+        return (
+          <div className="grid grid-cols-3 gap-2">
+            {options.map((opt, idx) => {
+              // Replace Home/Away with team names
+              let displayLabel = opt.label;
+              if (/^home$/i.test(opt.label) || opt.label === '1') displayLabel = fixture.homeTeam.name;
+              else if (/^away$/i.test(opt.label) || opt.label === '2') displayLabel = fixture.awayTeam.name;
+              else if (/^(no goal|none|draw|no one|x)$/i.test(opt.label)) displayLabel = 'No Goal';
+              
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className="justify-between h-auto py-3 px-3"
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
+                  data-testid={`button-goals-team-score-${idx}`}
+                >
+                  <span className="font-medium text-sm truncate flex-1 text-left">{displayLabel}</span>
+                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
+          </div>
+        );
+        
+      case 'result-btts':
+        // Results/Both Teams To Score - 2x3 or 3x2 grid showing combined outcomes
+        return (
+          <div className="grid grid-cols-2 gap-2">
+            {options.map((opt, idx) => {
+              // Format: "Home & Yes", "Draw & No", etc.
+              let displayLabel = opt.label;
+              displayLabel = displayLabel.replace(/\bhome\b/i, fixture.homeTeam.name);
+              displayLabel = displayLabel.replace(/\baway\b/i, fixture.awayTeam.name);
+              displayLabel = displayLabel.replace(/\b1\s*&/i, `${fixture.homeTeam.name} &`);
+              displayLabel = displayLabel.replace(/\b2\s*&/i, `${fixture.awayTeam.name} &`);
+              displayLabel = displayLabel.replace(/\bx\s*&/i, 'Draw &');
+              
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className="justify-between h-auto py-3 px-3"
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
+                  data-testid={`button-goals-result-btts-${idx}`}
+                >
+                  <span className="font-medium text-sm truncate flex-1 text-left">{displayLabel}</span>
+                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
         
@@ -1360,6 +1453,7 @@ function GoalsMarketRenderer({
         );
         
       case 'correct-score':
+      case 'correct-score-first-half':
         // Grid with search for many outcomes (scoreSearch state is at top level)
         const filteredScores = scoreSearch 
           ? options.filter(o => o.label.toLowerCase().includes(scoreSearch.toLowerCase()))
@@ -2945,35 +3039,44 @@ export default function CreateSlip() {
                                 [...categorizedMarkets.goals]
                                   .sort((a, b) => {
                                     const GOALS_MARKET_ORDER = [
-                                      'asian-total',
-                                      'team-total', // Right after Asian Total per Stake.com
-                                      'result-total', // 1x2 & Total comes after team totals
-                                      'total-btts', // Total & Both Teams to Score after 1x2 & Total
-                                      'btts', // Both Teams to Score right after Total & BTTS
-                                      'btts-first-half', // 1st Half - Both Teams to Score
-                                      'btts-second-half', // 2nd Half - Both Teams to Score
-                                      'first-half-exact-goals', // 1st Half - Exact Goals
-                                      'second-half-exact-goals', // 2nd Half - Exact Goals
-                                      'highest-scoring-half', // Highest Scoring Half
-                                      'clean-sheet-home', // Home Team Clean Sheet
-                                      'clean-sheet-away', // Away Team Clean Sheet
+                                      // Stake.com Goals tab order
+                                      'total-goals', // Total Goals Over/Under (main)
+                                      'asian-total', // Asian Total
+                                      'team-total', // Home/Away Team Total
+                                      'btts', // Both Teams to Score
+                                      'result-btts', // Results/Both Teams To Score (1x2 & BTTS)
+                                      'result-total', // 1x2 & Total
+                                      'total-btts', // Total & Both Teams to Score
+                                      'correct-score', // Correct Score (full match)
+                                      'correct-score-first-half', // Correct Score 1st Half
+                                      'exact-goals', // Exact Goals
+                                      'first-half-exact-goals', // 1st Half Exact Goals
+                                      'second-half-exact-goals', // 2nd Half Exact Goals
                                       'home-exact-goals', // Home Team Exact Goals
                                       'away-exact-goals', // Away Team Exact Goals
+                                      'highest-scoring-half', // Highest Scoring Half
+                                      'btts-first-half', // 1st Half - Both Teams to Score
+                                      'btts-second-half', // 2nd Half - Both Teams to Score
+                                      'btts-both-halves', // Both Teams To Score in Both Halves
+                                      'clean-sheet-home', // Home Team Clean Sheet
+                                      'clean-sheet-away', // Away Team Clean Sheet
                                       'winning-margin', // Winning Margin
-                                      'odd-even', // Odd/Even
+                                      'odd-even', // Odd/Even Goals
+                                      'odd-even-first-half', // 1st Half Odd/Even
+                                      'odd-even-second-half', // 2nd Half Odd/Even
                                       'home-odd-even', // Home Team Odd/Even
                                       'away-odd-even', // Away Team Odd/Even
+                                      'to-score-both-halves', // To Score in Both Halves
                                       'home-score-both-halves', // Home to Score in Both Halves
                                       'away-score-both-halves', // Away to Score in Both Halves
-                                      'first-goal', // 1st Goal
-                                      'last-goal', // Last Goal
-                                      'total-goals',
-                                      'exact-goals',
+                                      'team-score-first', // Team To Score First
+                                      'team-score-last', // Team To Score Last
+                                      'first-goal', // First Goal Scorer
+                                      'last-goal', // Last Goal Scorer
                                       'btts-over',
                                       'first-half-goals',
                                       'second-half-goals',
                                       'exact-team-goals',
-                                      'correct-score',
                                       'goals-both-halves',
                                       'race-to-goals',
                                       'goal-bands',
