@@ -59,8 +59,6 @@ interface ApiOdds {
       label: string;
       odds: number;
       bookmaker: string;
-      line?: number;        // For Over/Under lines (e.g., 2.5)
-      outcomeKey?: string;  // For outcome type (over/under/home/away/etc)
     }[];
   }[];
 }
@@ -140,7 +138,7 @@ function MarketWithSearch({
 }
 
 // Type for market option
-type MarketOption = { label: string; odds: number; selection: string; bookmaker: string; line?: number; outcomeKey?: string };
+type MarketOption = { label: string; odds: number; selection: string; bookmaker: string };
 type FormattedMarketType = { name: string; options: MarketOption[]; totalCount?: number };
 
 // Stake.com-style row-based goalscorer display (left-to-right, then next row)
@@ -449,30 +447,33 @@ function GoalsMarketRenderer({
       case 'first-half-goals':
       case 'second-half-goals':
         // Two-column Over/Under layout with table/all toggle
-        // Use API's line and outcomeKey properties for proper grouping
-        const tgLineMap = new Map<number, { over?: MarketOption; under?: MarketOption }>();
+        const overOptions = options.filter(o => /over|o\s*\d/i.test(o.label));
+        const underOptions = options.filter(o => /under|u\s*\d/i.test(o.label));
         
-        options.forEach(opt => {
-          // Use API's line property, or extract from label as fallback
-          const line = opt.line ?? (opt.label.match(/[\d.]+/) ? parseFloat(opt.label.match(/[\d.]+/)![0]) : null);
-          if (line === null) return;
-          
-          if (!tgLineMap.has(line)) tgLineMap.set(line, {});
-          
-          // Use outcomeKey if available, otherwise check label
-          const isOver = opt.outcomeKey === 'over' || /over|o\s*\d/i.test(opt.label);
-          const isUnder = opt.outcomeKey === 'under' || /under|u\s*\d/i.test(opt.label);
-          
-          if (isOver) {
-            tgLineMap.get(line)!.over = opt;
-          } else if (isUnder) {
-            tgLineMap.get(line)!.under = opt;
+        // Build line pairs
+        const lineMap = new Map<string, { over?: MarketOption; under?: MarketOption }>();
+        
+        overOptions.forEach(opt => {
+          const match = opt.label.match(/[\d.]+/);
+          if (match) {
+            const line = match[0];
+            if (!lineMap.has(line)) lineMap.set(line, {});
+            lineMap.get(line)!.over = opt;
           }
         });
         
-        const sortedLines = Array.from(tgLineMap.entries())
+        underOptions.forEach(opt => {
+          const match = opt.label.match(/[\d.]+/);
+          if (match) {
+            const line = match[0];
+            if (!lineMap.has(line)) lineMap.set(line, {});
+            lineMap.get(line)!.under = opt;
+          }
+        });
+        
+        const sortedLines = Array.from(lineMap.entries())
           .filter(([_, pair]) => pair.over && pair.under)
-          .sort((a, b) => a[0] - b[0]);
+          .sort((a, b) => parseFloat(a[0]) - parseFloat(b[0]));
         
         if (overUnderView === 'all') {
           // Flat 3-column grid
@@ -537,116 +538,16 @@ function GoalsMarketRenderer({
         );
         
       case 'team-total':
-        // Team Total - Stake.com style with Over/Under columns per team
-        // Group options by team (Home/Away) and then by Over/Under
-        const ttHomeOptions = options.filter(o => /home/i.test(o.label) || o.label.toLowerCase().includes(fixture.homeTeam.name.toLowerCase()));
-        const ttAwayOptions = options.filter(o => /away/i.test(o.label) || o.label.toLowerCase().includes(fixture.awayTeam.name.toLowerCase()));
+      case 'exact-team-goals':
+        // Group by team (Home/Away)
+        const homeOptions = options.filter(o => /home|newcastle/i.test(o.label) || o.label.includes(fixture.homeTeam.name));
+        const awayOptions = options.filter(o => /away|chelsea/i.test(o.label) || o.label.includes(fixture.awayTeam.name));
+        const otherOptions = options.filter(o => 
+          !homeOptions.includes(o) && !awayOptions.includes(o)
+        );
         
-        // Helper to build Over/Under line map for a team
-        const buildTeamLineMap = (teamOptions: MarketOption[]) => {
-          const overOpts = teamOptions.filter(o => /over|o\s*\d/i.test(o.label));
-          const underOpts = teamOptions.filter(o => /under|u\s*\d/i.test(o.label));
-          const lineMap = new Map<string, { over?: MarketOption; under?: MarketOption }>();
-          
-          overOpts.forEach(opt => {
-            const match = opt.label.match(/[\d.]+/);
-            if (match) {
-              const line = match[0];
-              if (!lineMap.has(line)) lineMap.set(line, {});
-              lineMap.get(line)!.over = opt;
-            }
-          });
-          
-          underOpts.forEach(opt => {
-            const match = opt.label.match(/[\d.]+/);
-            if (match) {
-              const line = match[0];
-              if (!lineMap.has(line)) lineMap.set(line, {});
-              lineMap.get(line)!.under = opt;
-            }
-          });
-          
-          return Array.from(lineMap.entries())
-            .filter(([_, pair]) => pair.over && pair.under)
-            .sort((a, b) => parseFloat(a[0]) - parseFloat(b[0]))
-            .slice(0, 5); // Limit to 5 lines like Stake
-        };
-        
-        const ttHomeLines = buildTeamLineMap(ttHomeOptions);
-        const ttAwayLines = buildTeamLineMap(ttAwayOptions);
-        
-        // Render a team's Over/Under table
-        const renderTeamTable = (teamName: string, lines: [string, { over?: MarketOption; under?: MarketOption }][], prefix: string) => {
-          if (lines.length === 0) return null;
-          
-          // Build flat list for "All" view
-          const allOpts: MarketOption[] = [];
-          lines.forEach(([_, pair]) => {
-            if (pair.over) allOpts.push(pair.over);
-            if (pair.under) allOpts.push(pair.under);
-          });
-          
-          if (overUnderView === 'all') {
-            return (
-              <div className="space-y-2">
-                <div className="text-sm font-semibold text-muted-foreground">{teamName} Total</div>
-                <div className="grid grid-cols-3 gap-2">
-                  {allOpts.map((opt, idx) => (
-                    <Button
-                      key={idx}
-                      variant="outline"
-                      className="justify-between h-auto py-3 px-3"
-                      onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                      data-testid={`button-team-total-${prefix}-all-${idx}`}
-                    >
-                      <span className="font-medium text-sm">{opt.label.replace(/home|away/gi, '').replace(teamName, '').trim()}</span>
-                      <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            );
-          }
-          
-          return (
-            <div className="space-y-2">
-              <div className="text-sm font-semibold text-muted-foreground">{teamName} Total</div>
-              <div className="space-y-0">
-                <div className="grid grid-cols-2 gap-2 mb-2">
-                  <div className="text-sm text-muted-foreground text-center font-medium py-1">Over</div>
-                  <div className="text-sm text-muted-foreground text-center font-medium py-1">Under</div>
-                </div>
-                {lines.map(([line, pair], idx) => (
-                  <div key={idx} className="grid grid-cols-2 gap-2 mb-1">
-                    <Button
-                      variant="outline"
-                      className="justify-between h-auto py-3 px-4"
-                      onClick={() => pair.over && onSelect(fixture, pair.over.selection, pair.over.odds, `${teamName} Over ${line}`)}
-                      disabled={!pair.over}
-                      data-testid={`button-team-total-${prefix}-over-${line}`}
-                    >
-                      <span className="font-medium">{line}</span>
-                      <span className="text-primary font-semibold">{pair.over?.odds.toFixed(2) || '-'}</span>
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="justify-between h-auto py-3 px-4"
-                      onClick={() => pair.under && onSelect(fixture, pair.under.selection, pair.under.odds, `${teamName} Under ${line}`)}
-                      disabled={!pair.under}
-                      data-testid={`button-team-total-${prefix}-under-${line}`}
-                    >
-                      <span className="font-medium">{line}</span>
-                      <span className="text-primary font-semibold">{pair.under?.odds.toFixed(2) || '-'}</span>
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-        };
-        
-        // If we can't distinguish teams, fallback to generic grid
-        if (ttHomeLines.length === 0 && ttAwayLines.length === 0) {
+        // If we can't distinguish teams, show generic grid
+        if (homeOptions.length === 0 && awayOptions.length === 0) {
           return (
             <div className="grid grid-cols-3 gap-2">
               {options.map((opt, idx) => (
@@ -665,33 +566,18 @@ function GoalsMarketRenderer({
         }
         
         return (
-          <div className="space-y-6">
-            {renderTeamTable(fixture.homeTeam.name, ttHomeLines, 'home')}
-            {renderTeamTable(fixture.awayTeam.name, ttAwayLines, 'away')}
-          </div>
-        );
-        
-      case 'exact-team-goals':
-        // Group by team (Home/Away)
-        const etgHomeOptions = options.filter(o => /home/i.test(o.label) || o.label.toLowerCase().includes(fixture.homeTeam.name.toLowerCase()));
-        const etgAwayOptions = options.filter(o => /away/i.test(o.label) || o.label.toLowerCase().includes(fixture.awayTeam.name.toLowerCase()));
-        const etgOtherOptions = options.filter(o => 
-          !etgHomeOptions.includes(o) && !etgAwayOptions.includes(o)
-        );
-        
-        return (
           <div className="space-y-4">
-            {etgHomeOptions.length > 0 && (
+            {homeOptions.length > 0 && (
               <div>
                 <div className="text-sm font-semibold mb-2 text-muted-foreground">{fixture.homeTeam.name}</div>
-                <div className="grid grid-cols-3 gap-2">
-                  {etgHomeOptions.map((opt, idx) => (
+                <div className="grid grid-cols-2 gap-2">
+                  {homeOptions.map((opt, idx) => (
                     <Button
                       key={idx}
                       variant="outline"
                       className="justify-between h-auto py-3 px-3"
                       onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                      data-testid={`button-exact-home-${idx}`}
+                      data-testid={`button-goals-home-${idx}`}
                     >
                       <span className="font-medium text-sm">{opt.label.replace(fixture.homeTeam.name, '').replace(/home/i, '').trim() || opt.label}</span>
                       <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
@@ -700,17 +586,17 @@ function GoalsMarketRenderer({
                 </div>
               </div>
             )}
-            {etgAwayOptions.length > 0 && (
+            {awayOptions.length > 0 && (
               <div>
                 <div className="text-sm font-semibold mb-2 text-muted-foreground">{fixture.awayTeam.name}</div>
-                <div className="grid grid-cols-3 gap-2">
-                  {etgAwayOptions.map((opt, idx) => (
+                <div className="grid grid-cols-2 gap-2">
+                  {awayOptions.map((opt, idx) => (
                     <Button
                       key={idx}
                       variant="outline"
                       className="justify-between h-auto py-3 px-3"
                       onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                      data-testid={`button-exact-away-${idx}`}
+                      data-testid={`button-goals-away-${idx}`}
                     >
                       <span className="font-medium text-sm">{opt.label.replace(fixture.awayTeam.name, '').replace(/away/i, '').trim() || opt.label}</span>
                       <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
@@ -719,9 +605,9 @@ function GoalsMarketRenderer({
                 </div>
               </div>
             )}
-            {etgOtherOptions.length > 0 && (
-              <div className="grid grid-cols-3 gap-2">
-                {etgOtherOptions.map((opt, idx) => (
+            {otherOptions.length > 0 && (
+              <div className="grid grid-cols-2 gap-2">
+                {otherOptions.map((opt, idx) => (
                   <Button
                     key={idx}
                     variant="outline"
@@ -924,7 +810,7 @@ function GoalsMarketRenderer({
     }
   };
   
-  const isOverUnderType = ['asian-total', 'team-total', 'total-goals', 'first-half-goals', 'second-half-goals'].includes(marketType);
+  const isOverUnderType = ['asian-total', 'total-goals', 'first-half-goals', 'second-half-goals'].includes(marketType);
   
   return (
     <Accordion type="multiple" defaultValue={options.length <= 12 ? [`goals-${market.name}`] : []}>
@@ -1899,9 +1785,7 @@ export default function CreateSlip() {
         label: outcome.label,
         odds: outcome.odds,
         selection: `${outcome.label} (${market.name})`,
-        bookmaker: outcome.bookmaker,
-        line: outcome.line,           // Preserve line for Over/Under grouping
-        outcomeKey: outcome.outcomeKey // Preserve outcomeKey (over/under/etc)
+        bookmaker: outcome.bookmaker
       }));
 
       const formattedMarket: FormattedMarket = {
@@ -1916,17 +1800,6 @@ export default function CreateSlip() {
       // Only duplicate if not already in goals category, and clone to avoid shared references
       if (category !== 'goals' && /asian\s*total|asian\s*(over|under)|total\s*goals?\s*asian/i.test(market.name)) {
         result.goals.push({ ...formattedMarket, options: [...formattedMarket.options] });
-        
-        // Also create "Total Goals Over/Under" market with same data for Goals tab
-        // This is the same data displayed differently (the backend consolidates all O/U into Asian Total)
-        result.goals.push({ 
-          name: 'Total Goals Over/Under', 
-          options: formattedMarket.options.map(opt => ({
-            ...opt,
-            selection: `${opt.label} (Total Goals Over/Under)`
-          })),
-          totalCount: formattedMarket.totalCount
-        });
       }
     });
 
@@ -2331,7 +2204,6 @@ export default function CreateSlip() {
                                   .sort((a, b) => {
                                     const GOALS_MARKET_ORDER = [
                                       'asian-total',
-                                      'team-total',
                                       'total-goals',
                                       'btts',
                                       'exact-goals',
