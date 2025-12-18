@@ -240,7 +240,7 @@ function classifyGoalsMarket(marketName: string): GoalsMarketType {
   if (/odd\s*(\/|or)?\s*even|even\s*(\/|or)?\s*odd/i.test(lower)) return 'odd-even';
   if (/exact\s*goals?|total\s*goals?\s*exact|goals?\s*exact/i.test(lower)) return 'exact-goals';
   if (/(home|away)\s*(team)?\s*exact\s*goals?|exact\s*goals?\s*(home|away)/i.test(lower)) return 'exact-team-goals';
-  if (/(home|away)\s*(team)?\s*total|total\s*(home|away)|team\s*total/i.test(lower)) return 'team-total';
+  if (/(home|away)\s*(team)?\s*total|total\s*-?\s*(home|away)|team\s*total/i.test(lower)) return 'team-total';
   if (/first\s*half\s*(goals?|over|under)|1st\s*half\s*(goals?|over|under)|half\s*1\s*(goals?|over|under)/i.test(lower)) return 'first-half-goals';
   if (/second\s*half\s*(goals?|over|under)|2nd\s*half\s*(goals?|over|under)|half\s*2\s*(goals?|over|under)/i.test(lower)) return 'second-half-goals';
   if (/(total\s*goals?|goals?\s*over|over\s*under|o\s*\/?\s*u)/i.test(lower)) return 'total-goals';
@@ -666,58 +666,25 @@ function GoalsMarketRenderer({
         );
         
       case 'team-total':
-        // Stake.com style - separate cards for each team with Table/All toggle
-        // Filter options by team - check for team name or home/away keywords
-        const ttHomeOptions = options.filter(o => 
-          /home/i.test(o.label) || 
-          o.label.toLowerCase().includes(fixture.homeTeam.name.toLowerCase())
-        );
-        const ttAwayOptions = options.filter(o => 
-          /away/i.test(o.label) || 
-          o.label.toLowerCase().includes(fixture.awayTeam.name.toLowerCase())
-        );
+        // Stake.com style - separate card for each team with Table/All toggle
+        // API returns consolidated "Home Team Total" and "Away Team Total" markets
+        const isHomeTeamTotal = /home/i.test(market.name);
+        const isAwayTeamTotal = /away/i.test(market.name);
+        const ttTeamName = isHomeTeamTotal ? fixture.homeTeam.name : 
+                          isAwayTeamTotal ? fixture.awayTeam.name : 
+                          market.name.replace(/total/i, '').trim();
+        const ttTestPrefix = isHomeTeamTotal ? 'team-total-home' : 
+                            isAwayTeamTotal ? 'team-total-away' : 'team-total';
         
-        // If we can't distinguish teams, show generic grid
-        if (ttHomeOptions.length === 0 && ttAwayOptions.length === 0) {
-          return (
-            <div className="grid grid-cols-3 gap-2">
-              {options.map((opt, idx) => (
-                <Button
-                  key={idx}
-                  variant="outline"
-                  className="justify-between h-auto py-3 px-3"
-                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                >
-                  <span className="font-medium text-sm truncate">{opt.label}</span>
-                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
-                </Button>
-              ))}
-            </div>
-          );
-        }
-        
-        // Render separate TeamTotalCard for each team
+        // Render single TeamTotalCard (each market is already for one team)
         return (
-          <div className="space-y-4">
-            {ttHomeOptions.length > 0 && (
-              <TeamTotalCard
-                teamName={fixture.homeTeam.name}
-                options={ttHomeOptions}
-                fixture={fixture}
-                onSelect={onSelect}
-                testIdPrefix="team-total-home"
-              />
-            )}
-            {ttAwayOptions.length > 0 && (
-              <TeamTotalCard
-                teamName={fixture.awayTeam.name}
-                options={ttAwayOptions}
-                fixture={fixture}
-                onSelect={onSelect}
-                testIdPrefix="team-total-away"
-              />
-            )}
-          </div>
+          <TeamTotalCard
+            teamName={ttTeamName}
+            options={options}
+            fixture={fixture}
+            onSelect={onSelect}
+            testIdPrefix={ttTestPrefix}
+          />
         );
         
       case 'exact-team-goals':

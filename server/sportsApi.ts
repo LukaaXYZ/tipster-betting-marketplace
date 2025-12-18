@@ -620,6 +620,20 @@ const POPULAR_MARKETS = new Set([
   'First Team To Score',
   'Last Team To Score',
   
+  // Team totals (goals per team)
+  'Home Total',
+  'Away Total',
+  'Home Team Total',
+  'Away Team Total',
+  'Total - Home',
+  'Total - Away',
+  'Home Goals Over/Under',
+  'Away Goals Over/Under',
+  'Home Team Goals',
+  'Away Team Goals',
+  'Home Team Exact Goals Number',
+  'Away Team Exact Goals Number',
+  
   // Handicap
   'Asian Handicap',
   'Asian Handicap -1.5',
@@ -684,6 +698,13 @@ export function filterPopularMarkets(odds: TransformedOdds): TransformedOdds {
       if (lowerName.includes('card') && lowerName.match(/\d+\.5/)) {
         return lowerName.includes('3.5') || 
                lowerName.includes('4.5');
+      }
+      
+      // Keep team total markets (Total - Home/Away X.X patterns, Home Total, Away Total)
+      if ((lowerName.startsWith('total - home') || lowerName.startsWith('total - away')) ||
+          ((lowerName.includes('home') || lowerName.includes('away')) &&
+           (lowerName.includes('total') || lowerName.includes('exact goals')))) {
+        return true;
       }
       
       return false;
@@ -752,6 +773,83 @@ function deduplicateMarkets(markets: TransformedMarket[]): TransformedMarket[] {
   }
   
   return Array.from(marketMap.values());
+}
+
+// Consolidate Team Total markets (Total - Home X, Total - Away X) into Home/Away Team Total
+function consolidateTeamTotals(markets: TransformedMarket[]): TransformedMarket[] {
+  const homeTotalOutcomes: TransformedOutcome[] = [];
+  const awayTotalOutcomes: TransformedOutcome[] = [];
+  const otherMarkets: TransformedMarket[] = [];
+  
+  for (const market of markets) {
+    const lowerName = market.name.toLowerCase();
+    
+    // Match "Total - Home X" or "Total - Away X" patterns
+    const isHomeTotal = lowerName.startsWith('total - home');
+    const isAwayTotal = lowerName.startsWith('total - away');
+    
+    if (isHomeTotal || isAwayTotal) {
+      // Extract line from market name (e.g., "Total - Home 3.5" -> 3.5)
+      const lineMatch = market.name.match(/([\d.]+)$/);
+      const line = lineMatch ? parseFloat(lineMatch[1]) : null;
+      
+      // Add outcomes with line info
+      for (const outcome of market.outcomes) {
+        // Normalize label to include line (e.g., "Over" -> "Over 3.5")
+        let normalizedLabel = outcome.label;
+        if (line !== null && !outcome.label.match(/[\d.]+/)) {
+          normalizedLabel = `${outcome.label} ${line}`;
+        }
+        
+        const targetArray = isHomeTotal ? homeTotalOutcomes : awayTotalOutcomes;
+        targetArray.push({
+          ...outcome,
+          label: normalizedLabel,
+          line: line ?? outcome.line,
+        });
+      }
+    } else {
+      otherMarkets.push(market);
+    }
+  }
+  
+  // Sort and add consolidated Home Team Total market
+  if (homeTotalOutcomes.length > 0) {
+    homeTotalOutcomes.sort((a, b) => {
+      const aLine = a.line ?? 999;
+      const bLine = b.line ?? 999;
+      if (aLine !== bLine) return aLine - bLine;
+      const aIsOver = a.label.toLowerCase().includes('over');
+      const bIsOver = b.label.toLowerCase().includes('over');
+      return aIsOver === bIsOver ? 0 : aIsOver ? -1 : 1;
+    });
+    
+    otherMarkets.push({
+      name: 'Home Team Total',
+      marketKey: 'totals_goals',
+      outcomes: homeTotalOutcomes,
+    });
+  }
+  
+  // Sort and add consolidated Away Team Total market
+  if (awayTotalOutcomes.length > 0) {
+    awayTotalOutcomes.sort((a, b) => {
+      const aLine = a.line ?? 999;
+      const bLine = b.line ?? 999;
+      if (aLine !== bLine) return aLine - bLine;
+      const aIsOver = a.label.toLowerCase().includes('over');
+      const bIsOver = b.label.toLowerCase().includes('over');
+      return aIsOver === bIsOver ? 0 : aIsOver ? -1 : 1;
+    });
+    
+    otherMarkets.push({
+      name: 'Away Team Total',
+      marketKey: 'totals_goals',
+      outcomes: awayTotalOutcomes,
+    });
+  }
+  
+  return otherMarkets;
 }
 
 // Consolidate Goals Over/Under markets into Asian Total
@@ -1084,6 +1182,9 @@ export async function getMatchFullOdds(
     
     // Deduplicate markets (e.g., multiple "Draw No Bet" from different sources)
     transformed = { ...transformed, markets: deduplicateMarkets(transformed.markets) };
+    
+    // Consolidate Team Total markets (Total - Home X, Total - Away X) into Home/Away Team Total
+    transformed = { ...transformed, markets: consolidateTeamTotals(transformed.markets) };
     
     // Consolidate Goals Over/Under markets into Asian Total
     transformed = { ...transformed, markets: consolidateAsianTotal(transformed.markets) };
