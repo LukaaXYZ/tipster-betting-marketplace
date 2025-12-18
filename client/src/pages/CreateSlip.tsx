@@ -688,8 +688,7 @@ function GoalsMarketRenderer({
         );
         
       case 'first-half-exact-goals':
-        // 1st Half Exact Goals - Stake.com style: 0, 1, 2, 3+ (4 options max)
-        // Filter to show exact numbers and the highest "more X" as X+
+        // 1st Half Exact Goals - Stake.com style: exactly 0, 1, 2, 3+ (4 options)
         const exactGoalsFiltered: { label: string; option: MarketOption }[] = [];
         
         // Find exact 0, 1, 2
@@ -704,20 +703,20 @@ function GoalsMarketRenderer({
           }
         }
         
-        // Find any "more X" option (could be "more 2", "more 3", "more 4", etc.)
-        // Take the lowest "more" number to act as the catch-all
-        const moreOptions = options.filter(o => /more\s*\d+|\d+\s*\+|\d+\s*or\s*more/i.test(o.label));
-        if (moreOptions.length > 0) {
-          // Sort by number to get the lowest "more" value
-          moreOptions.sort((a, b) => {
-            const aMatch = a.label.match(/(\d+)/);
-            const bMatch = b.label.match(/(\d+)/);
-            return (aMatch ? parseInt(aMatch[1]) : 99) - (bMatch ? parseInt(bMatch[1]) : 99);
-          });
-          const lowestMore = moreOptions[0];
-          const numMatch = lowestMore.label.match(/(\d+)/);
-          const num = numMatch ? numMatch[1] : '3';
-          exactGoalsFiltered.push({ label: `${num}+`, option: lowestMore });
+        // For 3+, first try to find "more 3" or "3+", otherwise use exact "3"
+        const threePlusOpt = options.find(o => /more\s*3|3\s*\+|3\s*or\s*more/i.test(o.label));
+        if (threePlusOpt) {
+          exactGoalsFiltered.push({ label: '3+', option: threePlusOpt });
+        } else {
+          // Fall back to exact "3" and display as "3+"
+          const exactThree = options.find(o => 
+            o.label === '3' || 
+            o.label.toLowerCase() === 'exactly 3' ||
+            /^3$/.test(o.label)
+          );
+          if (exactThree) {
+            exactGoalsFiltered.push({ label: '3+', option: exactThree });
+          }
         }
         
         return (
