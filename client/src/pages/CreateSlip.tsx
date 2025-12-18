@@ -394,9 +394,12 @@ function TeamTotalCard({
     }
   });
   
-  // Sort by line value
+  // Sort by line value - only show lines where BOTH Over AND Under are available (like Stake)
+  // Also limit to reasonable range (up to 5 lines max, like Stake's style)
   const sortedLines = Array.from(lineMap.entries())
-    .sort((a, b) => parseFloat(a[0]) - parseFloat(b[0]));
+    .filter(([_, pair]) => pair.over && pair.under) // Only complete pairs
+    .sort((a, b) => parseFloat(a[0]) - parseFloat(b[0]))
+    .slice(0, 5); // Limit to 5 lines like Stake
   
   // Build flat list for "All" view (Over before Under for each line)
   const allOptions: MarketOption[] = [];
