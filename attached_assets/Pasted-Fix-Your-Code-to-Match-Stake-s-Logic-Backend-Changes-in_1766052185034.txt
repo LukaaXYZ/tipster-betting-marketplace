@@ -1,0 +1,231 @@
+Fix Your Code to Match Stake's Logic
+Backend Changes in consolidateAsianHandicap():
+ts
+// In server/sportsApi.ts - Replace consolidateAsianHandicap function
+function consolidateAsianHandicap(markets: TransformedMarket[]): TransformedMarket[] {
+  const ahMarkets = markets.filter(m => {
+    const name = m.name.toLowerCase();
+    return name.includes('asian handicap') && 
+           !name.includes('first half') && 
+           !name.includes('2nd half') &&
+           !name.includes('corner') &&
+           !name.includes('card');
+  });
+  if (ahMarkets.length === 0) return markets;
+  // Group outcomes by line value (absolute)
+  const lineGroups = new Map<number, {
+    line: number;
+    homeOdds?: number;
+    awayOdds?: number;
+    bookmaker: string;
+  }>();
+  ahMarkets.forEach(market => {
+    market.outcomes.forEach(outcome => {
+      const line = outcome.line || 0;
+      const absLine = Math.abs(line);
+      
+      if (!lineGroups.has(absLine)) {
+        lineGroups.set(absLine, {
+          line: absLine,
+          bookmaker: outcome.bookmaker
+        });
+      }
+      
+      const group = lineGroups.get(absLine)!;
+      
+      // Determine if this is home or away based on the line sign
+      if (line < 0 || (line === 0 && outcome.label.toLowerCase().includes('home'))) {
+        group.homeOdds = outcome.odds;
+      } else {
+        group.awayOdds = outcome.odds;
+      }
+    });
+  });
+  // Convert to paired outcomes
+  const pairedOutcomes: TransformedOutcome[] = [];
+  
+  lineGroups.forEach((group, absLine) => {
+    // Only include if we have both sides
+    if (group.homeOdds && group.awayOdds) {
+      // Home side (negative handicap for favorite)
+      pairedOutcomes.push({
+        label: `Home (${absLine === 0 ? '0' : '-' + absLine})`,
+        odds: group.homeOdds,
+        bookmaker: group.bookmaker,
+        marketKey: 'asian_handicap',
+        outcomeKey: 'home',
+        line: -absLine,
+        side: 'home'
+      });
+      
+      // Away side (positive handicap for underdog)
+      pairedOutcomes.push({
+        label: `Away (${absLine === 0 ? '0' : '+' + absLine})`,
+        odds: group.awayOdds,
+        bookmaker: group.bookmaker,
+        marketKey: 'asian_handicap',
+        outcomeKey: 'away',
+        line: absLine,
+        side: 'away'
+      });
+    }
+  });
+  // Sort by absolute line value
+  pairedOutcomes.sort((a, b) => Math.abs(a.line!) - Math.abs(b.line!));
+  return [
+    ...markets.filter(m => !ahMarkets.includes(m)),
+    {
+      name: 'Asian Handicap',
+      marketKey: 'asian_handicap',
+      outcomes: pairedOutcomes
+    }
+  ];
+}
+Update getRelevantAsianLines() for Stake-like selection:
+ts
+export function getRelevantAsianLines(
+  markets: TransformedMarket[], 
+  matchContext?: { homeOdds?: number; awayOdds?: number; }
+): TransformedMarket[] {
+  
+  const getMatchProfile = () => {
+    if (!matchContext?.homeOdds || !matchContext?.awayOdds) return 'balanced';
+    
+    const favoriteOdds = Math.min(matchContext.homeOdds, matchContext.awayOdds);
+    const underdogOdds = Math.max(matchContext.homeOdds, matchContext.awayOdds);
+    const ratio = underdogOdds / favoriteOdds;
+    
+    // Manchester City (1.17) vs West Ham (14.00) = ratio 11.97 = heavy_favorite
+    if (ratio > 8) return 'heavy_favorite';
+    if (ratio > 3) return 'clear_favorite';
+    return 'balanced';
+  };
+  
+  const profile = getMatchProfile();
+  
+  return markets.map(market => {
+    const lowerName = market.name.toLowerCase();
+    
+    if (lowerName === 'asian handicap') {
+      // Stake's line selection based on match profile
+      let relevantLines: number[];
+      
+      if (profile === 'heavy_favorite') {
+        // Like Man City vs West Ham - show bigger handicaps
+        relevantLines = [1.5, 1.75, 2, 2.25, 2.5];
+      } else if (profile === 'clear_favorite') {
+        relevantLines = [0.5, 1, 1.5, 2];
+      } else {
+        relevantLines = [0, 0.5, 1, 1.5];
+      }
+      
+      const filteredOutcomes = market.outcomes.filter(outcome => {
+        const absLine = Math.abs(outcome.line || 0);
+        return relevantLines.includes(absLine);
+      });
+      
+      return { ...market, outcomes: filteredOutcomes };
+    }
+    
+    // Handle Asian Total similarly...
+    if (lowerName === 'asian total' || lowerName.includes('total goals')) {
+      let relevantLines: number[];
+      
+      if (profile === 'heavy_favorite') {
+        relevantLines = [2.5, 3, 3.5, 4, 4.5]; // Expect more goals
+      } else if (profile === 'clear_favorite') {
+        relevantLines = [2, 2.5, 3, 3.5];
+      } else {
+        relevantLines = [1.5, 2, 2.5, 3];
+      }
+      
+      const filteredOutcomes = market.outcomes.filter(outcome => {
+        return relevantLines.includes(outcome.line || 0);
+      });
+      
+      return { ...market, outcomes: filteredOutcomes };
+    }
+    
+    return market;
+  });
+}
+Frontend: Display like Stake's two-column layout
+In CreateSlip.tsx, create a special component for Asian Handicap:
+
+tsx
+function AsianHandicapDisplay({ 
+  market, 
+  fixture,
+  onSelect 
+}: { 
+  market: any;
+  fixture: ApiFixture;
+  onSelect: (fixture: any, selection: string, odds: number, label: string) => void;
+}) {
+  // Group outcomes by line
+  const lineGroups = new Map();
+  
+  market.outcomes.forEach(outcome => {
+    const absLine = Math.abs(outcome.line || 0);
+    if (!lineGroups.has(absLine)) {
+      lineGroups.set(absLine, { home: null, away: null });
+    }
+    const group = lineGroups.get(absLine);
+    if (outcome.side === 'home') {
+      group.home = outcome;
+    } else {
+      group.away = outcome;
+    }
+  });
+  
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-4 text-sm font-medium text-muted-foreground mb-2">
+        <div>{fixture.homeTeam.name}</div>
+        <div>{fixture.awayTeam.name}</div>
+      </div>
+      
+      {Array.from(lineGroups.entries()).map(([line, group]) => (
+        <div key={line} className="grid grid-cols-2 gap-2">
+          <Button
+            variant="outline"
+            className="justify-between"
+            onClick={() => group.home && onSelect(fixture, group.home.selection, group.home.odds, group.home.label)}
+            disabled={!group.home}
+          >
+            <span>{line === 0 ? '0' : `-${line}`}</span>
+            <span className="font-semibold">{group.home?.odds.toFixed(2) || '-'}</span>
+          </Button>
+          
+          <Button
+            variant="outline"
+            className="justify-between"
+            onClick={() => group.away && onSelect(fixture, group.away.selection, group.away.odds, group.away.label)}
+            disabled={!group.away}
+          >
+            <span>{line === 0 ? '0' : `+${line}`}</span>
+            <span className="font-semibold">{group.away?.odds.toFixed(2) || '-'}</span>
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+Then use it when rendering Asian Handicap markets:
+
+tsx
+// In your market rendering logic
+{market.name === 'Asian Handicap' ? (
+  <AsianHandicapDisplay 
+    market={market} 
+    fixture={selectedFixture}
+    onSelect={handleOddsClick}
+  />
+) : (
+  // Regular market display
+  <div className="grid gap-2">
+    {market.outcomes.map((outcome) => (
+      // ... existing button code
+    ))}
+  </div>
+)}

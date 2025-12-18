@@ -698,7 +698,7 @@ export default function CreateSlip() {
         const basicRes = await fetch(`/api/sports/odds/${matchId}`);
         if (basicRes.ok) {
           const basicData = await basicRes.json();
-          const h2h = basicData.odds?.markets?.find((m: ApiMarket) => 
+          const h2h = basicData.odds?.markets?.find((m: { name: string; outcomes?: MarketOption[]; options?: MarketOption[] }) => 
             m.name.toLowerCase().includes('match') || 
             m.name.toLowerCase().includes('1x2') ||
             m.name.toLowerCase() === 'match winner'
