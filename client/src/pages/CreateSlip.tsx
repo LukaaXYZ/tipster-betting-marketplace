@@ -300,7 +300,9 @@ function classifyGoalsMarket(marketName: string): GoalsMarketType {
   if (/odd\s*(\/|or)?\s*even|even\s*(\/|or)?\s*odd/i.test(lower)) return 'odd-even';
   if (/exact\s*goals?|total\s*goals?\s*exact|goals?\s*exact/i.test(lower)) return 'exact-goals';
   if (/(home|away)\s*(team)?\s*exact\s*goals?|exact\s*goals?\s*(home|away)/i.test(lower)) return 'exact-team-goals';
-  if (/(home|away)\s*(team)?\s*total|total\s*-?\s*(home|away)|team\s*total/i.test(lower)) return 'team-total';
+  // Team Total - only match exact "Home Team Total" or "Away Team Total", NOT half-specific or other variants
+  // Must NOT contain "1st half", "2nd half", "(1st Half)", "(2nd Half)", "Cards", etc.
+  if (/^(home|away)\s*team\s*total$/i.test(lower)) return 'team-total';
   if (/first\s*half\s*(goals?|over|under)|1st\s*half\s*(goals?|over|under)|half\s*1\s*(goals?|over|under)/i.test(lower)) return 'first-half-goals';
   if (/second\s*half\s*(goals?|over|under)|2nd\s*half\s*(goals?|over|under)|half\s*2\s*(goals?|over|under)/i.test(lower)) return 'second-half-goals';
   if (/(total\s*goals?|goals?\s*over|over\s*under|o\s*\/?\s*u)/i.test(lower)) return 'total-goals';
