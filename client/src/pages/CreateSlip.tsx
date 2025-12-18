@@ -3450,11 +3450,11 @@ export default function CreateSlip() {
           <div className="md:hidden fixed bottom-4 right-4 z-50">
             <Button
               size="lg"
-              className={`rounded-full shadow-lg h-14 w-14 transition-all duration-300 ${betslipPulse ? 'scale-125 ring-4 ring-primary/50' : ''}`}
+              className={`rounded-full shadow-lg px-4 h-14 transition-all duration-300 ${betslipPulse ? 'scale-125 ring-4 ring-primary/50' : ''}`}
               onClick={() => setIsMobileBetSlipOpen(true)}
               data-testid="button-mobile-betslip"
             >
-              <ShoppingCart className="h-5 w-5" />
+              <span className="font-semibold">Bet Slip</span>
               <Badge className={`absolute -top-1 -right-1 h-5 w-5 p-0 flex items-center justify-center text-xs transition-all duration-300 ${betslipPulse ? 'scale-125' : ''}`}>
                 {legs.length}
               </Badge>
