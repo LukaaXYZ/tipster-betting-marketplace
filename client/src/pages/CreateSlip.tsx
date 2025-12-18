@@ -59,6 +59,8 @@ interface ApiOdds {
       label: string;
       odds: number;
       bookmaker: string;
+      line?: number;        // For Over/Under lines (e.g., 2.5)
+      outcomeKey?: string;  // For outcome type (over/under/home/away/etc)
     }[];
   }[];
 }
@@ -138,7 +140,7 @@ function MarketWithSearch({
 }
 
 // Type for market option
-type MarketOption = { label: string; odds: number; selection: string; bookmaker: string };
+type MarketOption = { label: string; odds: number; selection: string; bookmaker: string; line?: number; outcomeKey?: string };
 type FormattedMarketType = { name: string; options: MarketOption[]; totalCount?: number };
 
 // Stake.com-style row-based goalscorer display (left-to-right, then next row)
@@ -447,33 +449,30 @@ function GoalsMarketRenderer({
       case 'first-half-goals':
       case 'second-half-goals':
         // Two-column Over/Under layout with table/all toggle
-        const overOptions = options.filter(o => /over|o\s*\d/i.test(o.label));
-        const underOptions = options.filter(o => /under|u\s*\d/i.test(o.label));
+        // Use API's line and outcomeKey properties for proper grouping
+        const tgLineMap = new Map<number, { over?: MarketOption; under?: MarketOption }>();
         
-        // Build line pairs
-        const lineMap = new Map<string, { over?: MarketOption; under?: MarketOption }>();
-        
-        overOptions.forEach(opt => {
-          const match = opt.label.match(/[\d.]+/);
-          if (match) {
-            const line = match[0];
-            if (!lineMap.has(line)) lineMap.set(line, {});
-            lineMap.get(line)!.over = opt;
+        options.forEach(opt => {
+          // Use API's line property, or extract from label as fallback
+          const line = opt.line ?? (opt.label.match(/[\d.]+/) ? parseFloat(opt.label.match(/[\d.]+/)![0]) : null);
+          if (line === null) return;
+          
+          if (!tgLineMap.has(line)) tgLineMap.set(line, {});
+          
+          // Use outcomeKey if available, otherwise check label
+          const isOver = opt.outcomeKey === 'over' || /over|o\s*\d/i.test(opt.label);
+          const isUnder = opt.outcomeKey === 'under' || /under|u\s*\d/i.test(opt.label);
+          
+          if (isOver) {
+            tgLineMap.get(line)!.over = opt;
+          } else if (isUnder) {
+            tgLineMap.get(line)!.under = opt;
           }
         });
         
-        underOptions.forEach(opt => {
-          const match = opt.label.match(/[\d.]+/);
-          if (match) {
-            const line = match[0];
-            if (!lineMap.has(line)) lineMap.set(line, {});
-            lineMap.get(line)!.under = opt;
-          }
-        });
-        
-        const sortedLines = Array.from(lineMap.entries())
+        const sortedLines = Array.from(tgLineMap.entries())
           .filter(([_, pair]) => pair.over && pair.under)
-          .sort((a, b) => parseFloat(a[0]) - parseFloat(b[0]));
+          .sort((a, b) => a[0] - b[0]);
         
         if (overUnderView === 'all') {
           // Flat 3-column grid
@@ -1900,7 +1899,9 @@ export default function CreateSlip() {
         label: outcome.label,
         odds: outcome.odds,
         selection: `${outcome.label} (${market.name})`,
-        bookmaker: outcome.bookmaker
+        bookmaker: outcome.bookmaker,
+        line: outcome.line,           // Preserve line for Over/Under grouping
+        outcomeKey: outcome.outcomeKey // Preserve outcomeKey (over/under/etc)
       }));
 
       const formattedMarket: FormattedMarket = {
