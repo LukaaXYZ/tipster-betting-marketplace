@@ -272,6 +272,134 @@ function getGoalsMarketDisplayName(marketName: string): string {
   }
 }
 
+// Team Total Card - Stake.com style individual team total with Table/All toggle
+function TeamTotalCard({
+  teamName,
+  options,
+  fixture,
+  onSelect,
+  testIdPrefix
+}: {
+  teamName: string;
+  options: MarketOption[];
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  testIdPrefix: string;
+}) {
+  const [viewMode, setViewMode] = useState<'table' | 'all'>('table');
+  
+  // Parse Over/Under options with line values
+  const overOptions = options.filter(o => /over|o\s*\d/i.test(o.label));
+  const underOptions = options.filter(o => /under|u\s*\d/i.test(o.label));
+  
+  const lineMap = new Map<string, { over?: MarketOption; under?: MarketOption }>();
+  
+  overOptions.forEach(opt => {
+    const match = opt.label.match(/[\d.]+/);
+    if (match) {
+      const line = match[0];
+      if (!lineMap.has(line)) lineMap.set(line, {});
+      lineMap.get(line)!.over = opt;
+    }
+  });
+  
+  underOptions.forEach(opt => {
+    const match = opt.label.match(/[\d.]+/);
+    if (match) {
+      const line = match[0];
+      if (!lineMap.has(line)) lineMap.set(line, {});
+      lineMap.get(line)!.under = opt;
+    }
+  });
+  
+  // Sort by line value
+  const sortedLines = Array.from(lineMap.entries())
+    .sort((a, b) => parseFloat(a[0]) - parseFloat(b[0]));
+  
+  // Build flat list for "All" view (Over before Under for each line)
+  const allOptions: MarketOption[] = [];
+  sortedLines.forEach(([_, pair]) => {
+    if (pair.over) allOptions.push(pair.over);
+    if (pair.under) allOptions.push(pair.under);
+  });
+  
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/30">
+        <span className="font-semibold text-sm">{teamName} Total</span>
+        <div className="flex items-center gap-2">
+          <button
+            className={`text-xs font-medium px-2 py-1 rounded ${viewMode === 'table' ? 'text-foreground' : 'text-muted-foreground'}`}
+            onClick={() => setViewMode('table')}
+          >
+            Table
+          </button>
+          <button
+            className={`text-xs font-medium px-2 py-1 rounded ${viewMode === 'all' ? 'text-foreground' : 'text-muted-foreground'}`}
+            onClick={() => setViewMode('all')}
+          >
+            All
+          </button>
+        </div>
+      </div>
+      
+      <div className="p-3">
+        {viewMode === 'table' ? (
+          <div className="space-y-2">
+            {/* Column headers */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="text-center text-xs text-muted-foreground font-medium py-1">Over</div>
+              <div className="text-center text-xs text-muted-foreground font-medium py-1">Under</div>
+            </div>
+            {/* Line rows */}
+            {sortedLines.map(([line, pair], idx) => (
+              <div key={line} className="grid grid-cols-2 gap-3">
+                {pair.over ? (
+                  <Button
+                    variant="outline"
+                    className="justify-between h-auto py-3 px-4"
+                    onClick={() => onSelect(fixture, pair.over!.selection, pair.over!.odds, pair.over!.label)}
+                    data-testid={`button-${testIdPrefix}-over-${idx}`}
+                  >
+                    <span className="font-medium">{line}</span>
+                    <span className="text-primary font-semibold">{pair.over.odds.toFixed(2)}</span>
+                  </Button>
+                ) : <div />}
+                {pair.under ? (
+                  <Button
+                    variant="outline"
+                    className="justify-between h-auto py-3 px-4"
+                    onClick={() => onSelect(fixture, pair.under!.selection, pair.under!.odds, pair.under!.label)}
+                    data-testid={`button-${testIdPrefix}-under-${idx}`}
+                  >
+                    <span className="font-medium">{line}</span>
+                    <span className="text-primary font-semibold">{pair.under.odds.toFixed(2)}</span>
+                  </Button>
+                ) : <div />}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-3 gap-2">
+            {allOptions.map((opt, idx) => (
+              <Button
+                key={idx}
+                variant="outline"
+                className="justify-between h-auto py-3 px-3"
+                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                data-testid={`button-${testIdPrefix}-all-${idx}`}
+              >
+                <span className="font-medium text-sm truncate">{opt.label}</span>
+                <span className="text-primary font-semibold ml-1">{opt.odds.toFixed(2)}</span>
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 // Goals Market Renderer - Stake.com style layouts for each market type
 function GoalsMarketRenderer({ 
   market, 
@@ -538,16 +666,76 @@ function GoalsMarketRenderer({
         );
         
       case 'team-total':
-      case 'exact-team-goals':
-        // Group by team (Home/Away)
-        const homeOptions = options.filter(o => /home|newcastle/i.test(o.label) || o.label.includes(fixture.homeTeam.name));
-        const awayOptions = options.filter(o => /away|chelsea/i.test(o.label) || o.label.includes(fixture.awayTeam.name));
-        const otherOptions = options.filter(o => 
-          !homeOptions.includes(o) && !awayOptions.includes(o)
+        // Stake.com style - separate cards for each team with Table/All toggle
+        // Filter options by team - check for team name or home/away keywords
+        const ttHomeOptions = options.filter(o => 
+          /home/i.test(o.label) || 
+          o.label.toLowerCase().includes(fixture.homeTeam.name.toLowerCase())
+        );
+        const ttAwayOptions = options.filter(o => 
+          /away/i.test(o.label) || 
+          o.label.toLowerCase().includes(fixture.awayTeam.name.toLowerCase())
         );
         
         // If we can't distinguish teams, show generic grid
-        if (homeOptions.length === 0 && awayOptions.length === 0) {
+        if (ttHomeOptions.length === 0 && ttAwayOptions.length === 0) {
+          return (
+            <div className="grid grid-cols-3 gap-2">
+              {options.map((opt, idx) => (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className="justify-between h-auto py-3 px-3"
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                >
+                  <span className="font-medium text-sm truncate">{opt.label}</span>
+                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
+                </Button>
+              ))}
+            </div>
+          );
+        }
+        
+        // Render separate TeamTotalCard for each team
+        return (
+          <div className="space-y-4">
+            {ttHomeOptions.length > 0 && (
+              <TeamTotalCard
+                teamName={fixture.homeTeam.name}
+                options={ttHomeOptions}
+                fixture={fixture}
+                onSelect={onSelect}
+                testIdPrefix="team-total-home"
+              />
+            )}
+            {ttAwayOptions.length > 0 && (
+              <TeamTotalCard
+                teamName={fixture.awayTeam.name}
+                options={ttAwayOptions}
+                fixture={fixture}
+                onSelect={onSelect}
+                testIdPrefix="team-total-away"
+              />
+            )}
+          </div>
+        );
+        
+      case 'exact-team-goals':
+        // Group by team (Home/Away)
+        const etgHomeOptions = options.filter(o => 
+          /home/i.test(o.label) || 
+          o.label.toLowerCase().includes(fixture.homeTeam.name.toLowerCase())
+        );
+        const etgAwayOptions = options.filter(o => 
+          /away/i.test(o.label) || 
+          o.label.toLowerCase().includes(fixture.awayTeam.name.toLowerCase())
+        );
+        const etgOtherOptions = options.filter(o => 
+          !etgHomeOptions.includes(o) && !etgAwayOptions.includes(o)
+        );
+        
+        // If we can't distinguish teams, show generic grid
+        if (etgHomeOptions.length === 0 && etgAwayOptions.length === 0) {
           return (
             <div className="grid grid-cols-3 gap-2">
               {options.map((opt, idx) => (
@@ -567,17 +755,17 @@ function GoalsMarketRenderer({
         
         return (
           <div className="space-y-4">
-            {homeOptions.length > 0 && (
+            {etgHomeOptions.length > 0 && (
               <div>
                 <div className="text-sm font-semibold mb-2 text-muted-foreground">{fixture.homeTeam.name}</div>
-                <div className="grid grid-cols-2 gap-2">
-                  {homeOptions.map((opt, idx) => (
+                <div className="grid grid-cols-3 gap-2">
+                  {etgHomeOptions.map((opt, idx) => (
                     <Button
                       key={idx}
                       variant="outline"
                       className="justify-between h-auto py-3 px-3"
                       onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                      data-testid={`button-goals-home-${idx}`}
+                      data-testid={`button-exact-team-goals-home-${idx}`}
                     >
                       <span className="font-medium text-sm">{opt.label.replace(fixture.homeTeam.name, '').replace(/home/i, '').trim() || opt.label}</span>
                       <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
@@ -586,17 +774,17 @@ function GoalsMarketRenderer({
                 </div>
               </div>
             )}
-            {awayOptions.length > 0 && (
+            {etgAwayOptions.length > 0 && (
               <div>
                 <div className="text-sm font-semibold mb-2 text-muted-foreground">{fixture.awayTeam.name}</div>
-                <div className="grid grid-cols-2 gap-2">
-                  {awayOptions.map((opt, idx) => (
+                <div className="grid grid-cols-3 gap-2">
+                  {etgAwayOptions.map((opt, idx) => (
                     <Button
                       key={idx}
                       variant="outline"
                       className="justify-between h-auto py-3 px-3"
                       onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                      data-testid={`button-goals-away-${idx}`}
+                      data-testid={`button-exact-team-goals-away-${idx}`}
                     >
                       <span className="font-medium text-sm">{opt.label.replace(fixture.awayTeam.name, '').replace(/away/i, '').trim() || opt.label}</span>
                       <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
@@ -605,9 +793,9 @@ function GoalsMarketRenderer({
                 </div>
               </div>
             )}
-            {otherOptions.length > 0 && (
-              <div className="grid grid-cols-2 gap-2">
-                {otherOptions.map((opt, idx) => (
+            {etgOtherOptions.length > 0 && (
+              <div className="grid grid-cols-3 gap-2">
+                {etgOtherOptions.map((opt, idx) => (
                   <Button
                     key={idx}
                     variant="outline"
@@ -2204,6 +2392,7 @@ export default function CreateSlip() {
                                   .sort((a, b) => {
                                     const GOALS_MARKET_ORDER = [
                                       'asian-total',
+                                      'team-total', // Right after Asian Total per Stake.com
                                       'total-goals',
                                       'btts',
                                       'exact-goals',
@@ -2211,7 +2400,6 @@ export default function CreateSlip() {
                                       'btts-over',
                                       'first-half-goals',
                                       'second-half-goals',
-                                      'team-total',
                                       'exact-team-goals',
                                       'correct-score',
                                       'goals-both-halves',
