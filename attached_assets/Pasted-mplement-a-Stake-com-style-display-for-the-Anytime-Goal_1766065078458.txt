@@ -1,0 +1,122 @@
+mplement a Stake.com-style display for the "Anytime Goal Scorer" market with these exact specifications:
+ 
+BACKEND CHANGES (server/sportsApi.ts):
+ 
+1. In consolidateMarkets or transformFullOdds, identify "Anytime Goal Scorer" market and add special handling:
+   - Sort outcomes by odds (ascending - favorites first)
+   - Add a marketType: 'goalscorer' flag to the market object
+ 
+2. For goalscorer markets, ensure the outcome structure includes:
+   - Player name (label)
+   - Odds value
+   - Optional: team affiliation if available in the data
+ 
+FRONTEND COMPONENT (client/src/pages/CreateSlip.tsx):
+ 
+Create a new component called GoalscorerDisplay with this exact structure:
+ 
+```tsx
+function GoalscorerDisplay({ 
+  market, 
+  fixture,
+  onSelect 
+}: { 
+  market: any;
+  fixture: ApiFixture;
+  onSelect: (fixture: any, selection: string, odds: number, label: string) => void;
+}) {
+  // Sort outcomes by odds (favorites first)
+  const sortedOutcomes = [...market.outcomes].sort((a, b) => a.odds - b.odds);
+  
+  // Split into 3 columns
+  const itemsPerColumn = Math.ceil(sortedOutcomes.length / 3);
+  const column1 = sortedOutcomes.slice(0, itemsPerColumn);
+  const column2 = sortedOutcomes.slice(itemsPerColumn, itemsPerColumn * 2);
+  const column3 = sortedOutcomes.slice(itemsPerColumn * 2);
+  
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      {/* Column 1 */}
+      <div className="space-y-2">
+        {column1.map((outcome, idx) => (
+          <Button
+            key={idx}
+            variant="outline"
+            className="w-full justify-between h-12 px-4 hover:bg-accent"
+            onClick={() => onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
+          >
+            <span className="text-sm font-medium truncate mr-2">{outcome.label}</span>
+            <span className="text-sm font-bold text-primary">{outcome.odds.toFixed(2)}</span>
+          </Button>
+        ))}
+      </div>
+      
+      {/* Column 2 */}
+      <div className="space-y-2">
+        {column2.map((outcome, idx) => (
+          <Button
+            key={idx}
+            variant="outline"
+            className="w-full justify-between h-12 px-4 hover:bg-accent"
+            onClick={() => onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
+          >
+            <span className="text-sm font-medium truncate mr-2">{outcome.label}</span>
+            <span className="text-sm font-bold text-primary">{outcome.odds.toFixed(2)}</span>
+          </Button>
+        ))}
+      </div>
+      
+      {/* Column 3 */}
+      <div className="space-y-2">
+        {column3.map((outcome, idx) => (
+          <Button
+            key={idx}
+            variant="outline"
+            className="w-full justify-between h-12 px-4 hover:bg-accent"
+            onClick={() => onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
+          >
+            <span className="text-sm font-medium truncate mr-2">{outcome.label}</span>
+            <span className="text-sm font-bold text-primary">{outcome.odds.toFixed(2)}</span>
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+In the market rendering logic, detect goalscorer markets and use the special component:
+tsx
+// In TabsContent for "goals" or wherever goalscorer markets appear
+{market.name.toLowerCase().includes('anytime goal') || 
+ market.name.toLowerCase().includes('first goal') ||
+ market.name.toLowerCase().includes('last goal') ? (
+  <AccordionItem value={`item-${market.name}`}>
+    <AccordionTrigger className="text-base font-medium">
+      {market.name}
+    </AccordionTrigger>
+    <AccordionContent>
+      <GoalscorerDisplay 
+        market={market} 
+        fixture={selectedFixture}
+        onSelect={handleOddsClick}
+      />
+    </AccordionContent>
+  </AccordionItem>
+) : (
+  // Regular market display
+  // ... existing accordion code
+)}
+KEY STYLING POINTS:
+
+3-column grid on desktop (md:grid-cols-3), single column on mobile
+Fixed button height of 48px (h-12)
+Player names truncate with ellipsis if too long
+Odds displayed in bold with primary color
+Buttons sorted by odds (lowest/favorites first)
+Consistent spacing between buttons (space-y-2)
+Hover effect on buttons (hover:bg-accent)
+RESPONSIVE BEHAVIOR:
+
+Mobile: Stack all players in single column
+Tablet/Desktop: 3 equal columns
+Columns fill top-to-bottom, then left-to-right
+This matches Stake's exact display format for goalscorer markets.

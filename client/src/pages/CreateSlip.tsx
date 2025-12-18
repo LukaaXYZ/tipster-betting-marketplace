@@ -141,6 +141,56 @@ function MarketWithSearch({
 type MarketOption = { label: string; odds: number; selection: string; bookmaker: string };
 type FormattedMarketType = { name: string; options: MarketOption[]; totalCount?: number };
 
+// Stake.com-style 3-column goalscorer display
+function GoalscorerDisplay({ 
+  market, 
+  fixture,
+  onSelect 
+}: { 
+  market: FormattedMarketType;
+  fixture: ApiFixture;
+  onSelect: (fixture: any, selection: string, odds: number, label: string) => void;
+}) {
+  const sortedOutcomes = [...market.options].sort((a, b) => a.odds - b.odds);
+  const itemsPerColumn = Math.ceil(sortedOutcomes.length / 3);
+  const column1 = sortedOutcomes.slice(0, itemsPerColumn);
+  const column2 = sortedOutcomes.slice(itemsPerColumn, itemsPerColumn * 2);
+  const column3 = sortedOutcomes.slice(itemsPerColumn * 2);
+
+  const renderColumn = (items: MarketOption[], colIdx: number) => (
+    <div className="space-y-2">
+      {items.map((outcome, idx) => (
+        <Button
+          key={idx}
+          variant="outline"
+          className="w-full justify-between h-12 px-4"
+          onClick={() => onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
+          data-testid={`button-goalscorer-${colIdx}-${idx}`}
+        >
+          <span className="text-sm font-medium truncate mr-2">{outcome.label}</span>
+          <span className="text-sm font-bold text-primary">{outcome.odds.toFixed(2)}</span>
+        </Button>
+      ))}
+    </div>
+  );
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      {renderColumn(column1, 0)}
+      {renderColumn(column2, 1)}
+      {renderColumn(column3, 2)}
+    </div>
+  );
+}
+
+// Helper to check if market is a goalscorer market
+function isGoalscorerMarket(marketName: string): boolean {
+  const lower = marketName.toLowerCase();
+  return lower.includes('anytime goal') || 
+         lower.includes('first goal scorer') || 
+         lower.includes('last goal scorer');
+}
+
 // Market display name mapping - maps API names to display names (e.g., "Match Winner" -> "1X2")
 const MARKET_DISPLAY_NAMES: { pattern: RegExp; displayName: string }[] = [
   { pattern: /^(1x2|match result|match winner|full\s*time\s*result)$/i, displayName: '1X2' },
@@ -1328,7 +1378,16 @@ export default function CreateSlip() {
                               ) : categorizedMarkets.goals.length > 0 ? (
                                 categorizedMarkets.goals.map((market, idx) => (
                                   <Accordion key={idx} type="multiple" defaultValue={market.options.length <= 10 ? [`item-${market.name}`] : []}>
-                                    {market.options.length > 20 ? (
+                                    {isGoalscorerMarket(market.name) ? (
+                                      <AccordionItem value={`item-${market.name}`}>
+                                        <AccordionTrigger className="text-base font-medium" data-testid={`accordion-goalscorer-${market.name.toLowerCase().replace(/\s+/g, '-')}`}>
+                                          {market.name} <span className="text-muted-foreground text-sm ml-2">({market.options.length} players)</span>
+                                        </AccordionTrigger>
+                                        <AccordionContent>
+                                          <GoalscorerDisplay market={market} fixture={selectedFixture} onSelect={handleOddsClick} />
+                                        </AccordionContent>
+                                      </AccordionItem>
+                                    ) : market.options.length > 20 ? (
                                       <MarketWithSearch market={market} fixture={selectedFixture} onSelect={handleOddsClick} testIdPrefix="goals" />
                                     ) : (
                                       <AccordionItem value={`item-${market.name}`}>
