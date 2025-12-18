@@ -2262,10 +2262,11 @@ export default function CreateSlip() {
     if (cardPatterns.some(p => lowerName.includes(p))) return 'cards';
     
     const goalPatterns = [
-      'goal', 'goals', 'over', 'under', 'o u', 'total', 'score', 
+      'goal', 'goals', 'over', 'under', 'o u', 'total', 'score', 'scoring',
       'ht ft', 'correct score', 'first half', 'second half', '1st half', '2nd half',
       'halftime', 'half time', 'exact', 'clean sheet', 'to score', 'scorer',
-      'anytime', 'first goal', 'last goal', 'winning margin', 'goal line'
+      'anytime', 'first goal', 'last goal', 'winning margin', 'goal line',
+      'highest'
     ];
     if (goalPatterns.some(p => lowerName.includes(p))) return 'goals';
     
