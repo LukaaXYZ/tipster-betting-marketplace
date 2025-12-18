@@ -2469,19 +2469,31 @@ export default function CreateSlip() {
 
   const handleOddsClick = (fixture: ApiFixture, selection: string, odds: number, customLabel?: string) => {
     const selectionText = customLabel || selection;
-
-    const leg: BetLeg = {
-      id: Date.now().toString(),
-      sport: "soccer" as SportType,
-      event: `${fixture.homeTeam.name} vs ${fixture.awayTeam.name}`,
-      selection: selectionText,
-      odds: odds,
-    };
-
-    setLegs([...legs, leg]);
+    const eventName = `${fixture.homeTeam.name} vs ${fixture.awayTeam.name}`;
     
-    if (window.innerWidth < 768) {
-      setIsMobileBetSlipOpen(true);
+    // Check if this bet is already in the betslip
+    const existingLegIndex = legs.findIndex(
+      leg => leg.event === eventName && leg.selection === selectionText
+    );
+    
+    if (existingLegIndex !== -1) {
+      // Remove the bet (toggle off)
+      setLegs(legs.filter((_, idx) => idx !== existingLegIndex));
+    } else {
+      // Add the bet (toggle on)
+      const leg: BetLeg = {
+        id: Date.now().toString(),
+        sport: "soccer" as SportType,
+        event: eventName,
+        selection: selectionText,
+        odds: odds,
+      };
+
+      setLegs([...legs, leg]);
+      
+      if (window.innerWidth < 768) {
+        setIsMobileBetSlipOpen(true);
+      }
     }
   };
 
