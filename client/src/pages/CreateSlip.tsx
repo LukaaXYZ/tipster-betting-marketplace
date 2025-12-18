@@ -2943,6 +2943,31 @@ export default function CreateSlip() {
                               ) : categorizedMarkets.goals.length > 0 ? (
                                 // Sort goals markets by priority (popular markets first)
                                 [...categorizedMarkets.goals]
+                                  .filter((market) => {
+                                    const ALLOWED_GOALS_MARKETS = [
+                                      'asian-total',
+                                      'team-total',
+                                      'result-total',
+                                      'total-btts',
+                                      'btts',
+                                      'btts-first-half',
+                                      'btts-second-half',
+                                      'first-half-exact-goals',
+                                      'second-half-exact-goals',
+                                      'highest-scoring-half',
+                                      'clean-sheet-home',
+                                      'clean-sheet-away',
+                                      'home-exact-goals',
+                                      'away-exact-goals',
+                                      'winning-margin',
+                                      'odd-even',
+                                      'home-odd-even',
+                                      'away-odd-even',
+                                      'home-score-both-halves',
+                                      'away-score-both-halves',
+                                    ];
+                                    return ALLOWED_GOALS_MARKETS.includes(classifyGoalsMarket(market.name));
+                                  })
                                   .sort((a, b) => {
                                     const GOALS_MARKET_ORDER = [
                                       'asian-total',
@@ -2965,20 +2990,6 @@ export default function CreateSlip() {
                                       'away-odd-even', // Away Team Odd/Even
                                       'home-score-both-halves', // Home to Score in Both Halves
                                       'away-score-both-halves', // Away to Score in Both Halves
-                                      'first-goal', // 1st Goal
-                                      'last-goal', // Last Goal
-                                      'total-goals',
-                                      'exact-goals',
-                                      'btts-over',
-                                      'first-half-goals',
-                                      'second-half-goals',
-                                      'exact-team-goals',
-                                      'correct-score',
-                                      'goals-both-halves',
-                                      'race-to-goals',
-                                      'goal-bands',
-                                      'clean-sheet',
-                                      'goalscorer',
                                     ];
                                     const aType = classifyGoalsMarket(a.name);
                                     const bType = classifyGoalsMarket(b.name);
