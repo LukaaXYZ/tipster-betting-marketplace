@@ -141,7 +141,7 @@ function MarketWithSearch({
 type MarketOption = { label: string; odds: number; selection: string; bookmaker: string };
 type FormattedMarketType = { name: string; options: MarketOption[]; totalCount?: number };
 
-// Stake.com-style 3-column goalscorer display
+// Stake.com-style row-based goalscorer display (left-to-right, then next row)
 function GoalscorerDisplay({ 
   market, 
   fixture,
@@ -151,34 +151,38 @@ function GoalscorerDisplay({
   fixture: ApiFixture;
   onSelect: (fixture: any, selection: string, odds: number, label: string) => void;
 }) {
-  const sortedOutcomes = [...market.options].sort((a, b) => a.odds - b.odds);
-  const itemsPerColumn = Math.ceil(sortedOutcomes.length / 3);
-  const column1 = sortedOutcomes.slice(0, itemsPerColumn);
-  const column2 = sortedOutcomes.slice(itemsPerColumn, itemsPerColumn * 2);
-  const column3 = sortedOutcomes.slice(itemsPerColumn * 2);
-
-  const renderColumn = (items: MarketOption[], colIdx: number) => (
-    <div className="space-y-2">
-      {items.map((outcome, idx) => (
-        <Button
-          key={idx}
-          variant="outline"
-          className="w-full justify-between h-12 px-4"
-          onClick={() => onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
-          data-testid={`button-goalscorer-${colIdx}-${idx}`}
-        >
-          <span className="text-sm font-medium truncate mr-2">{outcome.label}</span>
-          <span className="text-sm font-bold text-primary">{outcome.odds.toFixed(2)}</span>
-        </Button>
-      ))}
-    </div>
-  );
-
+  const sortedOutcomes = [...market.options].sort((a, b) => {
+    const oddsA = typeof a.odds === 'number' ? a.odds : parseFloat(String(a.odds));
+    const oddsB = typeof b.odds === 'number' ? b.odds : parseFloat(String(b.odds));
+    return oddsA - oddsB;
+  });
+  
+  const rows: MarketOption[][] = [];
+  for (let i = 0; i < sortedOutcomes.length; i += 3) {
+    rows.push(sortedOutcomes.slice(i, i + 3));
+  }
+  
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-      {renderColumn(column1, 0)}
-      {renderColumn(column2, 1)}
-      {renderColumn(column3, 2)}
+    <div className="space-y-2">
+      {rows.map((row, rowIdx) => (
+        <div key={rowIdx} className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {row.map((outcome, idx) => (
+            <Button
+              key={idx}
+              variant="outline"
+              className="w-full justify-between h-12 px-4"
+              onClick={() => onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
+              data-testid={`button-goalscorer-${rowIdx}-${idx}`}
+            >
+              <span className="text-sm font-medium truncate mr-2">{outcome.label}</span>
+              <span className="text-sm font-bold text-primary">{outcome.odds.toFixed(2)}</span>
+            </Button>
+          ))}
+          {row.length < 3 && Array(3 - row.length).fill(0).map((_, i) => (
+            <div key={`empty-${i}`} className="hidden md:block" />
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
