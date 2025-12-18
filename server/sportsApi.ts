@@ -612,6 +612,9 @@ const POPULAR_MARKETS = new Set([
   'Total & BTTS',
   'Goals & BTTS',
   'Over/Under & BTTS',
+  '1st Half - Asian Total',
+  'First Half Asian Total',
+  '1st Half Asian Total',
   
   // Goals markets
   'Over/Under 1.5',
