@@ -2460,6 +2460,7 @@ export default function CreateSlip() {
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
   const [isMobileBetSlipOpen, setIsMobileBetSlipOpen] = useState(false);
+  const [betslipPulse, setBetslipPulse] = useState(false);
   
   const [isUserRegistered, setIsUserRegistered] = useState(true);
   const [selectedLeagueId, setSelectedLeagueId] = useState<string | null>(null);
@@ -2598,8 +2599,10 @@ export default function CreateSlip() {
 
       setLegs([...legs, leg]);
       
+      // Trigger pulse animation on mobile betslip button
       if (window.innerWidth < 768) {
-        setIsMobileBetSlipOpen(true);
+        setBetslipPulse(true);
+        setTimeout(() => setBetslipPulse(false), 600);
       }
     }
   };
@@ -3447,11 +3450,12 @@ export default function CreateSlip() {
           <div className="md:hidden fixed bottom-4 right-4 z-50">
             <Button
               size="lg"
-              className="rounded-full shadow-lg h-14 w-14"
+              className={`rounded-full shadow-lg h-14 w-14 transition-all duration-300 ${betslipPulse ? 'scale-125 ring-4 ring-primary/50' : ''}`}
               onClick={() => setIsMobileBetSlipOpen(true)}
+              data-testid="button-mobile-betslip"
             >
               <ShoppingCart className="h-5 w-5" />
-              <Badge className="absolute -top-1 -right-1 h-5 w-5 p-0 flex items-center justify-center text-xs">
+              <Badge className={`absolute -top-1 -right-1 h-5 w-5 p-0 flex items-center justify-center text-xs transition-all duration-300 ${betslipPulse ? 'scale-125' : ''}`}>
                 {legs.length}
               </Badge>
             </Button>
