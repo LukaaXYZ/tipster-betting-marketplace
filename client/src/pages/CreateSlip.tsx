@@ -2188,7 +2188,7 @@ function MainMarketRenderer({
           return (
             <div className="grid grid-cols-3 gap-3">
               <Select value={htSelection} onValueChange={setHtSelection}>
-                <SelectTrigger data-testid="select-htft-halftime">
+                <SelectTrigger className="h-auto py-3 px-4" data-testid="select-htft-halftime">
                   <SelectValue placeholder={fixture.homeTeam.name} />
                 </SelectTrigger>
                 <SelectContent>
@@ -2201,7 +2201,7 @@ function MainMarketRenderer({
               </Select>
               
               <Select value={ftSelection} onValueChange={setFtSelection}>
-                <SelectTrigger data-testid="select-htft-fulltime">
+                <SelectTrigger className="h-auto py-3 px-4" data-testid="select-htft-fulltime">
                   <SelectValue placeholder={fixture.homeTeam.name} />
                 </SelectTrigger>
                 <SelectContent>
