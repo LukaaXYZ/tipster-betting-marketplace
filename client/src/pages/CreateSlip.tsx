@@ -1813,8 +1813,8 @@ function MainMarketRenderer({
   const [asianTotalView, setAsianTotalView] = useState<'table' | 'all'>('table');
   const [asianHandicapView, setAsianHandicapView] = useState<'table' | 'all'>('table');
   const [htftView, setHtftView] = useState<'select' | 'all'>('select');
-  const [htSelection, setHtSelection] = useState<string>('1');
-  const [ftSelection, setFtSelection] = useState<string>('1');
+  const [htSelection, setHtSelection] = useState<string>('Home');
+  const [ftSelection, setFtSelection] = useState<string>('Home');
   
   // For Asian markets, try to pair Over/Under or Home/Away
   const renderAsianTable = () => {
