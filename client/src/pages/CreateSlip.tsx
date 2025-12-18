@@ -216,6 +216,10 @@ type GoalsMarketType =
   | 'first-half-exact-goals' // 1st Half Exact Goals (0, 1, 2, 3+)
   | 'second-half-exact-goals' // 2nd Half Exact Goals (0, 1, 2+)
   | 'highest-scoring-half' // Highest Scoring Half (1st Half, 2nd Half, Equal)
+  | 'clean-sheet-home' // Home Team Clean Sheet (Yes/No)
+  | 'clean-sheet-away' // Away Team Clean Sheet (Yes/No)
+  | 'home-exact-goals' // Home Team Exact Goals (0, 1, 2, 3+)
+  | 'away-exact-goals' // Away Team Exact Goals (0, 1, 2, 3+)
   | 'first-goal' // First Goal / First Team to Score
   | 'last-goal' // Last Goal / Last Team to Score
   | 'exact-goals' // Exact total goals
@@ -266,6 +270,14 @@ function classifyGoalsMarket(marketName: string): GoalsMarketType {
   if (/(2nd|second)\s*half\s*exact\s*goals/i.test(lower)) return 'second-half-exact-goals';
   // Highest Scoring Half
   if (/highest\s*scoring\s*half/i.test(lower)) return 'highest-scoring-half';
+  // Clean Sheet - Home
+  if (/clean\s*sheet.*home|home.*clean\s*sheet/i.test(lower)) return 'clean-sheet-home';
+  // Clean Sheet - Away
+  if (/clean\s*sheet.*away|away.*clean\s*sheet/i.test(lower)) return 'clean-sheet-away';
+  // Home Team Exact Goals
+  if (/home\s*team\s*exact\s*goals/i.test(lower)) return 'home-exact-goals';
+  // Away Team Exact Goals
+  if (/away\s*team\s*exact\s*goals/i.test(lower)) return 'away-exact-goals';
   // First Goal / First Team to Score
   if (/first\s*(goal|team\s*to\s*score)|1st\s*goal/i.test(lower)) return 'first-goal';
   // Last Goal / Last Team to Score
@@ -295,6 +307,10 @@ function getGoalsMarketDisplayName(marketName: string): string {
     case 'first-half-exact-goals': return '1st Half - Exact Goals';
     case 'second-half-exact-goals': return '2nd Half - Exact Goals';
     case 'highest-scoring-half': return 'Highest Scoring Half';
+    case 'clean-sheet-home': return `${fixture?.homeTeam || 'Home'} Clean Sheet`;
+    case 'clean-sheet-away': return `${fixture?.awayTeam || 'Away'} Clean Sheet`;
+    case 'home-exact-goals': return `${fixture?.homeTeam || 'Home'} Exact Goals`;
+    case 'away-exact-goals': return `${fixture?.awayTeam || 'Away'} Exact Goals`;
     case 'first-goal': return '1st Goal';
     case 'last-goal': return 'Last Goal';
     case 'exact-goals': return 'Exact Goals';
@@ -814,6 +830,75 @@ function GoalsMarketRenderer({
                 </Button>
               );
             })}
+          </div>
+        );
+        
+      case 'clean-sheet-home':
+      case 'clean-sheet-away':
+        // Clean Sheet - 2-column grid (Yes/No)
+        return (
+          <div className="grid grid-cols-2 gap-2">
+            {options.map((opt, idx) => (
+              <Button
+                key={idx}
+                variant="outline"
+                className="justify-between h-auto py-3 px-3"
+                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                data-testid={`button-goals-cleansheet-${idx}`}
+              >
+                <span className="font-medium text-sm">{opt.label}</span>
+                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
+              </Button>
+            ))}
+          </div>
+        );
+        
+      case 'home-exact-goals':
+      case 'away-exact-goals':
+        // Team Exact Goals - Stake.com style: 0, 1, 2, 3+ (4 options in grid)
+        const teamExactFiltered: { label: string; option: MarketOption }[] = [];
+        
+        // Find exact 0, 1, 2
+        for (let i = 0; i <= 2; i++) {
+          const exactOpt = options.find(o => 
+            o.label === String(i) || 
+            o.label.toLowerCase() === `exactly ${i}` ||
+            new RegExp(`^${i}$`).test(o.label)
+          );
+          if (exactOpt) {
+            teamExactFiltered.push({ label: String(i), option: exactOpt });
+          }
+        }
+        
+        // For 3+, first try to find "more 2" or "3+", otherwise use exact "3"
+        const teamThreePlusOpt = options.find(o => /more\s*2|3\s*\+|3\s*or\s*more/i.test(o.label));
+        if (teamThreePlusOpt) {
+          teamExactFiltered.push({ label: '3+', option: teamThreePlusOpt });
+        } else {
+          const exactThree = options.find(o => 
+            o.label === '3' || 
+            o.label.toLowerCase() === 'exactly 3' ||
+            /^3$/.test(o.label)
+          );
+          if (exactThree) {
+            teamExactFiltered.push({ label: '3+', option: exactThree });
+          }
+        }
+        
+        return (
+          <div className="grid grid-cols-3 gap-2">
+            {teamExactFiltered.map((item, idx) => (
+              <Button
+                key={idx}
+                variant="outline"
+                className="justify-between h-auto py-3 px-3"
+                onClick={() => onSelect(fixture, item.option.selection, item.option.odds, item.label)}
+                data-testid={`button-goals-team-exact-${idx}`}
+              >
+                <span className="font-medium text-sm">{item.label}</span>
+                <span className="text-primary font-semibold">{item.option.odds.toFixed(2)}</span>
+              </Button>
+            ))}
           </div>
         );
         
@@ -2744,6 +2829,10 @@ export default function CreateSlip() {
                                       'first-half-exact-goals', // 1st Half - Exact Goals
                                       'second-half-exact-goals', // 2nd Half - Exact Goals
                                       'highest-scoring-half', // Highest Scoring Half
+                                      'clean-sheet-home', // Home Team Clean Sheet
+                                      'clean-sheet-away', // Away Team Clean Sheet
+                                      'home-exact-goals', // Home Team Exact Goals
+                                      'away-exact-goals', // Away Team Exact Goals
                                       'first-goal', // 1st Goal
                                       'last-goal', // Last Goal
                                       'total-goals',
