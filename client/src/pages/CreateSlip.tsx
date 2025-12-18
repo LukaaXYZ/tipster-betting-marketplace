@@ -2108,7 +2108,64 @@ function MainMarketRenderer({
           );
         }
         
-        // 3-column grid (1X2 & BTTS)
+        // Check if this is 1X2 & BTTS market - format as "Team & Yes/No"
+        if (/results?\/both|1x2.*(both|btts)|(both|btts).*1x2|result.*(both|btts)/i.test(market.name)) {
+          // Transform labels: "Home/Yes" -> "TeamName & Yes", "Draw/No" -> "Draw & No"
+          const formatBttsLabel = (label: string): string => {
+            const parts = label.split('/');
+            if (parts.length !== 2) return label;
+            
+            let resultPart = parts[0].trim();
+            const bttsPart = parts[1].trim();
+            
+            // Replace Home/Away with team names
+            if (/^home$/i.test(resultPart)) {
+              resultPart = fixture.homeTeam.name;
+            } else if (/^away$/i.test(resultPart)) {
+              resultPart = fixture.awayTeam.name;
+            }
+            
+            return `${resultPart} & ${bttsPart}`;
+          };
+          
+          // Sort options: Home variants first, then Draw, then Away
+          const sortedOptions = [...options].sort((a, b) => {
+            const order = (label: string) => {
+              if (/^home/i.test(label)) return 0;
+              if (/^draw/i.test(label)) return 1;
+              if (/^away/i.test(label)) return 2;
+              return 3;
+            };
+            const orderDiff = order(a.label) - order(b.label);
+            if (orderDiff !== 0) return orderDiff;
+            // Within same result, Yes before No
+            if (/yes$/i.test(a.label) && /no$/i.test(b.label)) return -1;
+            if (/no$/i.test(a.label) && /yes$/i.test(b.label)) return 1;
+            return 0;
+          });
+          
+          return (
+            <div className="grid grid-cols-3 gap-2">
+              {sortedOptions.map((opt, idx) => {
+                const displayLabel = formatBttsLabel(opt.label);
+                return (
+                  <Button
+                    key={idx}
+                    variant="outline"
+                    className="justify-between h-auto py-3 px-3"
+                    onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
+                    data-testid={`button-1x2btts-${idx}`}
+                  >
+                    <span className="font-medium text-sm truncate flex-1 text-left">{displayLabel}</span>
+                    <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
+                  </Button>
+                );
+              })}
+            </div>
+          );
+        }
+        
+        // 3-column grid (default)
         const showSearch = options.length > 12;
         const filteredOptions = search 
           ? options.filter(o => o.label.toLowerCase().includes(search.toLowerCase()))
