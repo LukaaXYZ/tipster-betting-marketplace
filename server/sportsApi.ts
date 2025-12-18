@@ -620,6 +620,12 @@ const POPULAR_MARKETS = new Set([
   '1st Half - Both Teams to Score',
   '2nd Half - Both Teams to Score',
   '1st/2nd Half Both Teams to Score',
+  '1st Half Exact Goals Number',
+  '1st Half - Exact Goals',
+  'First Goal',
+  '1st Goal',
+  'Last Goal',
+  'First Team to Score',
   
   // Goals markets
   'Over/Under 1.5',

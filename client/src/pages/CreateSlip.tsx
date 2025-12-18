@@ -213,6 +213,9 @@ type GoalsMarketType =
   | 'btts-first-half' // 1st Half Both Teams to Score
   | 'btts-second-half' // 2nd Half Both Teams to Score
   | 'btts-halves' // 1st/2nd Half Both Teams to Score combined
+  | 'first-half-exact-goals' // 1st Half Exact Goals (0, 1, 2, 3+)
+  | 'first-goal' // First Goal / First Team to Score
+  | 'last-goal' // Last Goal / Last Team to Score
   | 'exact-goals' // Exact total goals
   | 'odd-even' // Odd/Even goals
   | 'btts-over' // BTTS + Over 2.5
@@ -255,6 +258,12 @@ function classifyGoalsMarket(marketName: string): GoalsMarketType {
   // 2nd Half Both Teams to Score
   if (/(2nd|second)\s*half.*(both\s*teams?|btts)|(both\s*teams?|btts).*(2nd|second)\s*half/i.test(lower)) return 'btts-second-half';
   if (/both\s*teams?\s*to\s*score|btts/i.test(lower)) return 'btts';
+  // 1st Half Exact Goals
+  if (/(1st|first)\s*half\s*exact\s*goals/i.test(lower)) return 'first-half-exact-goals';
+  // First Goal / First Team to Score
+  if (/first\s*(goal|team\s*to\s*score)|1st\s*goal/i.test(lower)) return 'first-goal';
+  // Last Goal / Last Team to Score
+  if (/last\s*(goal|team\s*to\s*score)/i.test(lower)) return 'last-goal';
   if (/odd\s*(\/|or)?\s*even|even\s*(\/|or)?\s*odd/i.test(lower)) return 'odd-even';
   if (/exact\s*goals?|total\s*goals?\s*exact|goals?\s*exact/i.test(lower)) return 'exact-goals';
   if (/(home|away)\s*(team)?\s*exact\s*goals?|exact\s*goals?\s*(home|away)/i.test(lower)) return 'exact-team-goals';
@@ -277,6 +286,9 @@ function getGoalsMarketDisplayName(marketName: string): string {
     case 'btts-first-half': return '1st Half - Both Teams to Score';
     case 'btts-second-half': return '2nd Half - Both Teams to Score';
     case 'btts-halves': return '1st/2nd Half Both Teams to Score';
+    case 'first-half-exact-goals': return '1st Half - Exact Goals';
+    case 'first-goal': return '1st Goal';
+    case 'last-goal': return 'Last Goal';
     case 'exact-goals': return 'Exact Goals';
     case 'odd-even': return 'Odd/Even Goals';
     case 'btts-over': return 'BTTS & Over 2.5';
@@ -672,6 +684,53 @@ function GoalsMarketRenderer({
                 <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
               </Button>
             ))}
+          </div>
+        );
+        
+      case 'first-half-exact-goals':
+        // 1st Half Exact Goals - 3-column grid (0, 1, 2, 3+)
+        return (
+          <div className="grid grid-cols-3 gap-2">
+            {options.map((opt, idx) => (
+              <Button
+                key={idx}
+                variant="outline"
+                className="justify-between h-auto py-3 px-3"
+                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                data-testid={`button-goals-1h-exact-${idx}`}
+              >
+                <span className="font-medium text-sm">{opt.label}</span>
+                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
+              </Button>
+            ))}
+          </div>
+        );
+        
+      case 'first-goal':
+      case 'last-goal':
+        // First/Last Goal - 3-column grid with team names (Home, None, Away)
+        return (
+          <div className="grid grid-cols-3 gap-2">
+            {options.map((opt, idx) => {
+              // Replace Home/Away with team names
+              let displayLabel = opt.label;
+              if (/^home$/i.test(opt.label)) displayLabel = fixture.homeTeam.name;
+              else if (/^away$/i.test(opt.label)) displayLabel = fixture.awayTeam.name;
+              else if (/^(no goal|none|draw|no one)$/i.test(opt.label)) displayLabel = 'None';
+              
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className="justify-between h-auto py-3 px-3"
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
+                  data-testid={`button-goals-${marketType}-${idx}`}
+                >
+                  <span className="font-medium text-sm truncate flex-1 text-left">{displayLabel}</span>
+                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
         
@@ -2561,7 +2620,9 @@ export default function CreateSlip() {
                                       'btts', // Both Teams to Score right after Total & BTTS
                                       'btts-first-half', // 1st Half - Both Teams to Score
                                       'btts-second-half', // 2nd Half - Both Teams to Score
-                                      'btts-halves', // 1st/2nd Half Both Teams to Score
+                                      'first-half-exact-goals', // 1st Half - Exact Goals
+                                      'first-goal', // 1st Goal
+                                      'last-goal', // Last Goal
                                       'total-goals',
                                       'exact-goals',
                                       'odd-even',
