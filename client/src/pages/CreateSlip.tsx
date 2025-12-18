@@ -281,10 +281,10 @@ function MainMarketRenderer({
         }
       });
       
-      // Sort by line value and limit to max 4 (like Stake)
+      // Sort by line value, limit to max 4, and only show complete pairs (like Stake)
       const MAX_LINE = 4;
       const sortedLines = Array.from(lineMap.entries())
-        .filter(([line]) => parseFloat(line) <= MAX_LINE)
+        .filter(([line, pair]) => parseFloat(line) <= MAX_LINE && pair.over && pair.under)
         .sort((a, b) => parseFloat(a[0]) - parseFloat(b[0]));
       
       // Build flat list for "All" view
