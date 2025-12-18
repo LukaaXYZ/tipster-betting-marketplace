@@ -214,6 +214,8 @@ type GoalsMarketType =
   | 'btts-second-half' // 2nd Half Both Teams to Score
   | 'btts-halves' // 1st/2nd Half Both Teams to Score combined
   | 'first-half-exact-goals' // 1st Half Exact Goals (0, 1, 2, 3+)
+  | 'second-half-exact-goals' // 2nd Half Exact Goals (0, 1, 2+)
+  | 'highest-scoring-half' // Highest Scoring Half (1st Half, 2nd Half, Equal)
   | 'first-goal' // First Goal / First Team to Score
   | 'last-goal' // Last Goal / Last Team to Score
   | 'exact-goals' // Exact total goals
@@ -260,6 +262,10 @@ function classifyGoalsMarket(marketName: string): GoalsMarketType {
   if (/both\s*teams?\s*to\s*score|btts/i.test(lower)) return 'btts';
   // 1st Half Exact Goals
   if (/(1st|first)\s*half\s*exact\s*goals/i.test(lower)) return 'first-half-exact-goals';
+  // 2nd Half Exact Goals
+  if (/(2nd|second)\s*half\s*exact\s*goals/i.test(lower)) return 'second-half-exact-goals';
+  // Highest Scoring Half
+  if (/highest\s*scoring\s*half/i.test(lower)) return 'highest-scoring-half';
   // First Goal / First Team to Score
   if (/first\s*(goal|team\s*to\s*score)|1st\s*goal/i.test(lower)) return 'first-goal';
   // Last Goal / Last Team to Score
@@ -287,6 +293,8 @@ function getGoalsMarketDisplayName(marketName: string): string {
     case 'btts-second-half': return '2nd Half - Both Teams to Score';
     case 'btts-halves': return '1st/2nd Half Both Teams to Score';
     case 'first-half-exact-goals': return '1st Half - Exact Goals';
+    case 'second-half-exact-goals': return '2nd Half - Exact Goals';
+    case 'highest-scoring-half': return 'Highest Scoring Half';
     case 'first-goal': return '1st Goal';
     case 'last-goal': return 'Last Goal';
     case 'exact-goals': return 'Exact Goals';
@@ -733,6 +741,79 @@ function GoalsMarketRenderer({
                 <span className="text-primary font-semibold">{item.option.odds.toFixed(2)}</span>
               </Button>
             ))}
+          </div>
+        );
+        
+      case 'second-half-exact-goals':
+        // 2nd Half Exact Goals - Stake.com style: 0, 1, 2+ (3 options)
+        const secondHalfExactFiltered: { label: string; option: MarketOption }[] = [];
+        
+        // Find exact 0, 1
+        for (let i = 0; i <= 1; i++) {
+          const exactOpt = options.find(o => 
+            o.label === String(i) || 
+            o.label.toLowerCase() === `exactly ${i}` ||
+            new RegExp(`^${i}$`).test(o.label)
+          );
+          if (exactOpt) {
+            secondHalfExactFiltered.push({ label: String(i), option: exactOpt });
+          }
+        }
+        
+        // For 2+, first try to find "more 2" or "2+", otherwise use exact "2"
+        const twoPlusOpt = options.find(o => /more\s*2|2\s*\+|2\s*or\s*more/i.test(o.label));
+        if (twoPlusOpt) {
+          secondHalfExactFiltered.push({ label: '2+', option: twoPlusOpt });
+        } else {
+          const exactTwo = options.find(o => 
+            o.label === '2' || 
+            o.label.toLowerCase() === 'exactly 2' ||
+            /^2$/.test(o.label)
+          );
+          if (exactTwo) {
+            secondHalfExactFiltered.push({ label: '2+', option: exactTwo });
+          }
+        }
+        
+        return (
+          <div className="grid grid-cols-3 gap-2">
+            {secondHalfExactFiltered.map((item, idx) => (
+              <Button
+                key={idx}
+                variant="outline"
+                className="justify-between h-auto py-3 px-3"
+                onClick={() => onSelect(fixture, item.option.selection, item.option.odds, item.label)}
+                data-testid={`button-goals-2h-exact-${idx}`}
+              >
+                <span className="font-medium text-sm">{item.label}</span>
+                <span className="text-primary font-semibold">{item.option.odds.toFixed(2)}</span>
+              </Button>
+            ))}
+          </div>
+        );
+        
+      case 'highest-scoring-half':
+        // Highest Scoring Half - 3-column grid (1st Half, 2nd Half, Equal)
+        return (
+          <div className="grid grid-cols-3 gap-2">
+            {options.map((opt, idx) => {
+              // Normalize labels: Draw -> Equal
+              let displayLabel = opt.label;
+              if (/^draw$/i.test(opt.label)) displayLabel = 'Equal';
+              
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className="justify-between h-auto py-3 px-3"
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
+                  data-testid={`button-goals-hsh-${idx}`}
+                >
+                  <span className="font-medium text-sm">{displayLabel}</span>
+                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
         
@@ -2660,6 +2741,8 @@ export default function CreateSlip() {
                                       'btts-first-half', // 1st Half - Both Teams to Score
                                       'btts-second-half', // 2nd Half - Both Teams to Score
                                       'first-half-exact-goals', // 1st Half - Exact Goals
+                                      'second-half-exact-goals', // 2nd Half - Exact Goals
+                                      'highest-scoring-half', // Highest Scoring Half
                                       'first-goal', // 1st Goal
                                       'last-goal', // Last Goal
                                       'total-goals',
