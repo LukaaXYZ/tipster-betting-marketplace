@@ -212,6 +212,7 @@ type GoalsMarketType =
   | 'exact-goals' // Exact total goals
   | 'odd-even' // Odd/Even goals
   | 'btts-over' // BTTS + Over 2.5
+  | 'total-btts' // Total & Both Teams to Score (combined market)
   | 'first-half-goals' // First Half Over/Under
   | 'second-half-goals' // Second Half Over/Under
   | 'team-total' // Home/Away team totals
@@ -239,6 +240,8 @@ function classifyGoalsMarket(marketName: string): GoalsMarketType {
   if (/goal\s*(band|range)|(\d+-\d+)\s*goals/i.test(lower)) return 'goal-bands';
   if (/goals?\s*(in\s*)?both\s*halv/i.test(lower)) return 'goals-both-halves';
   if (/both\s*teams?\s*.*over\s*2\.5|btts.*over|over.*btts/i.test(lower)) return 'btts-over';
+  // Total & BTTS - combined Over/Under + Both Teams to Score (check before standalone btts)
+  if (/total\s*[&+]\s*(both\s*teams?|btts)|(both\s*teams?|btts)\s*[&+]\s*total|goals?\s*[&+]\s*(both\s*teams?|btts)/i.test(lower)) return 'total-btts';
   if (/both\s*teams?\s*to\s*score|btts/i.test(lower)) return 'btts';
   if (/odd\s*(\/|or)?\s*even|even\s*(\/|or)?\s*odd/i.test(lower)) return 'odd-even';
   if (/exact\s*goals?|total\s*goals?\s*exact|goals?\s*exact/i.test(lower)) return 'exact-goals';
@@ -261,6 +264,7 @@ function getGoalsMarketDisplayName(marketName: string): string {
     case 'exact-goals': return 'Exact Goals';
     case 'odd-even': return 'Odd/Even Goals';
     case 'btts-over': return 'BTTS & Over 2.5';
+    case 'total-btts': return 'Total & Both Teams to Score';
     case 'first-half-goals': return 'First Half Goals';
     case 'second-half-goals': return 'Second Half Goals';
     case 'team-total': return 'Team Total Goals';
