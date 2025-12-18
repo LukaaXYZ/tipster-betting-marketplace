@@ -2220,7 +2220,6 @@ function MainMarketRenderer({
                   <Button
                     variant="outline"
                     className={getOddsButtonClasses(isSelected)}
-                    disabled={!selectedOutcome}
                     onClick={() => {
                       if (selectedOutcome) {
                         onSelect(fixture, selectedOutcome.selection, selectedOutcome.odds, displayLabel);
