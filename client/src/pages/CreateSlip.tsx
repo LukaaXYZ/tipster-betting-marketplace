@@ -221,6 +221,10 @@ type GoalsMarketType =
   | 'home-exact-goals' // Home Team Exact Goals (0, 1, 2, 3+)
   | 'away-exact-goals' // Away Team Exact Goals (0, 1, 2, 3+)
   | 'winning-margin' // Winning Margin (Home by 1/2/3+, Away by 1/2/3+, Draw)
+  | 'home-odd-even' // Home Team Odd/Even
+  | 'away-odd-even' // Away Team Odd/Even
+  | 'home-score-both-halves' // Home Team to Score in Both Halves
+  | 'away-score-both-halves' // Away Team to Score in Both Halves
   | 'first-goal' // First Goal / First Team to Score
   | 'last-goal' // Last Goal / Last Team to Score
   | 'exact-goals' // Exact total goals
@@ -281,6 +285,14 @@ function classifyGoalsMarket(marketName: string): GoalsMarketType {
   if (/away\s*team\s*exact\s*goals/i.test(lower)) return 'away-exact-goals';
   // Winning Margin
   if (/winning\s*margin/i.test(lower)) return 'winning-margin';
+  // Home Odd/Even
+  if (/home\s*odd.*even/i.test(lower)) return 'home-odd-even';
+  // Away Odd/Even
+  if (/away\s*odd.*even/i.test(lower)) return 'away-odd-even';
+  // Home Team to Score in Both Halves
+  if (/home.*score.*both\s*halves|home\s*team.*score.*both/i.test(lower)) return 'home-score-both-halves';
+  // Away Team to Score in Both Halves
+  if (/away.*score.*both\s*halves|away\s*team.*score.*both/i.test(lower)) return 'away-score-both-halves';
   // First Goal / First Team to Score
   if (/first\s*(goal|team\s*to\s*score)|1st\s*goal/i.test(lower)) return 'first-goal';
   // Last Goal / Last Team to Score
@@ -315,6 +327,10 @@ function getGoalsMarketDisplayName(marketName: string, fixture?: ApiFixture): st
     case 'home-exact-goals': return `${fixture?.homeTeam?.name || 'Home'} Exact Goals`;
     case 'away-exact-goals': return `${fixture?.awayTeam?.name || 'Away'} Exact Goals`;
     case 'winning-margin': return 'Winning Margin';
+    case 'home-odd-even': return `${fixture?.homeTeam?.name || 'Home'} Odd/Even`;
+    case 'away-odd-even': return `${fixture?.awayTeam?.name || 'Away'} Odd/Even`;
+    case 'home-score-both-halves': return `${fixture?.homeTeam?.name || 'Home'} to Score in Both Halves`;
+    case 'away-score-both-halves': return `${fixture?.awayTeam?.name || 'Away'} to Score in Both Halves`;
     case 'first-goal': return '1st Goal';
     case 'last-goal': return 'Last Goal';
     case 'exact-goals': return 'Exact Goals';
@@ -901,6 +917,28 @@ function GoalsMarketRenderer({
               >
                 <span className="font-medium text-sm">{item.label}</span>
                 <span className="text-primary font-semibold">{item.option.odds.toFixed(2)}</span>
+              </Button>
+            ))}
+          </div>
+        );
+        
+      case 'home-odd-even':
+      case 'away-odd-even':
+      case 'home-score-both-halves':
+      case 'away-score-both-halves':
+        // Team Odd/Even and Score in Both Halves - 2-column grid (Yes/No or Odd/Even)
+        return (
+          <div className="grid grid-cols-2 gap-2">
+            {options.map((opt, idx) => (
+              <Button
+                key={idx}
+                variant="outline"
+                className="justify-between h-auto py-3 px-3"
+                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                data-testid={`button-goals-team-market-${idx}`}
+              >
+                <span className="font-medium text-sm">{opt.label}</span>
+                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
               </Button>
             ))}
           </div>
@@ -2922,6 +2960,10 @@ export default function CreateSlip() {
                                       'home-exact-goals', // Home Team Exact Goals
                                       'away-exact-goals', // Away Team Exact Goals
                                       'winning-margin', // Winning Margin
+                                      'home-odd-even', // Home Team Odd/Even
+                                      'away-odd-even', // Away Team Odd/Even
+                                      'home-score-both-halves', // Home to Score in Both Halves
+                                      'away-score-both-halves', // Away to Score in Both Halves
                                       'odd-even', // Odd/Even
                                       'first-goal', // 1st Goal
                                       'last-goal', // Last Goal
