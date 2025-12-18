@@ -2446,8 +2446,8 @@ export default function CreateSlip() {
     { pattern: /asian\s*total|asian\s*(over|under)|total\s*goals?\s*asian/i, name: 'Asian Total' },
     // Asian Handicap (only full-time consolidated, not half-specific)
     { pattern: /^asian\s*handicap$/i, name: 'Asian Handicap' },
-    // Both Teams to Score
-    { pattern: /both\s*teams?\s*to\s*score|btts/i, name: 'Both Teams to Score' },
+    // Both Teams to Score (only full-time, not half-specific)
+    { pattern: /^both\s*teams?\s*to\s*score$|^btts$/i, name: 'Both Teams to Score' },
     // 1X2 & Both Teams to Score (combo)
     { pattern: /(1x2|result).*(both|btts)|(both|btts).*(1x2|result)|match\s*result.*both|both.*match\s*result/i, name: '1X2 & Both Teams to Score' },
     // Halftime/Fulltime
