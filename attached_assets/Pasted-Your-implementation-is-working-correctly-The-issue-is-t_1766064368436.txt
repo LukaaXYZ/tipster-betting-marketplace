@@ -1,0 +1,95 @@
+Your implementation is working correctly. The issue is that the API only provides limited Asian Handicap lines (0.5 and 1.5) for this match, so after filtering for heavy favorites (1.0-4.0 range), you only get the 1.5 line.
+
+Add a fallback to ensure minimum outcomes
+Update getRelevantAsianLines() to guarantee at least 3-4 lines are shown:
+
+ts
+// In server/sportsApi.ts, modify getRelevantAsianLines function
+export function getRelevantAsianLines(
+  markets: TransformedMarket[], 
+  matchContext?: { homeOdds?: number; awayOdds?: number; }
+): TransformedMarket[] {
+  
+  const getMatchProfile = () => {
+    if (!matchContext?.homeOdds || !matchContext?.awayOdds) return 'balanced';
+    
+    const favoriteOdds = Math.min(matchContext.homeOdds, matchContext.awayOdds);
+    const underdogOdds = Math.max(matchContext.homeOdds, matchContext.awayOdds);
+    const ratio = underdogOdds / favoriteOdds;
+    
+    if (ratio > 8) return 'heavy_favorite';
+    if (ratio > 3) return 'clear_favorite';
+    return 'balanced';
+  };
+  
+  const profile = getMatchProfile();
+  
+  return markets.map(market => {
+    const lowerName = market.name.toLowerCase();
+    
+    if (lowerName === 'asian handicap') {
+      let minLine: number, maxLine: number;
+      
+      // Define ranges based on profile
+      if (profile === 'heavy_favorite') {
+        minLine = 1.0;
+        maxLine = 4.0;
+      } else if (profile === 'clear_favorite') {
+        minLine = 0.5;
+        maxLine = 2.5;
+      } else {
+        minLine = 0;
+        maxLine = 1.5;
+      }
+      
+      // Filter by range
+      let filteredOutcomes = market.outcomes.filter(outcome => {
+        const absLine = Math.abs(outcome.line || 0);
+        return absLine >= minLine && absLine <= maxLine;
+      });
+      
+      // FALLBACK: If we have too few outcomes, expand the range
+      if (filteredOutcomes.length < 6) { // Less than 3 pairs
+        // Get all available outcomes sorted by line
+        const allSorted = [...market.outcomes].sort((a, b) => 
+          Math.abs(a.line || 0) - Math.abs(b.line || 0)
+        );
+        
+        // For heavy favorites, take the highest lines available
+        if (profile === 'heavy_favorite') {
+          filteredOutcomes = allSorted.slice(-8); // Last 8 (4 pairs)
+        } else {
+          filteredOutcomes = allSorted.slice(0, 8); // First 8 (4 pairs)
+        }
+      }
+      
+      return { ...market, outcomes: filteredOutcomes };
+    }
+    
+    // Asian Total - already has good data (8 outcomes)
+    if (lowerName === 'asian total' || lowerName.includes('total goals')) {
+      let minLine: number, maxLine: number;
+      
+      if (profile === 'heavy_favorite') {
+        minLine = 2.5;
+        maxLine = 5.0;
+      } else if (profile === 'clear_favorite') {
+        minLine = 2.0;
+        maxLine = 4.0;
+      } else {
+        minLine = 1.5;
+        maxLine = 3.5;
+      }
+      
+      const filteredOutcomes = market.outcomes.filter(outcome => {
+        const line = outcome.line || 0;
+        return line >= minLine && line <= maxLine;
+      });
+      
+      // Cap at 10 outcomes (5 lines) for cleaner display
+      return { ...market, outcomes: filteredOutcomes.slice(0, 10) };
+    }
+    
+    return market;
+  });
+}

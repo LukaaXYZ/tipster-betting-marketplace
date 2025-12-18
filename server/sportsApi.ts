@@ -839,37 +839,32 @@ function consolidateAsianHandicap(markets: TransformedMarket[]): TransformedMark
   }>();
   
   ahMarkets.forEach(market => {
-    // Extract line from market name if available
-    const marketLineMatch = market.name.match(/([+-]?[\d.]+)$/);
+    // Extract line from market name (e.g., "Asian Handicap -0.5", "Asian Handicap -1.25")
+    const marketLineMatch = market.name.match(/([+-]?\d+(?:\.\d+)?)$/);
     const marketLine = marketLineMatch ? parseFloat(marketLineMatch[1]) : null;
     
+    if (marketLine === null) return; // Skip markets without a line in the name
+    
+    const absLine = Math.abs(marketLine);
+    
+    if (!lineGroups.has(absLine)) {
+      lineGroups.set(absLine, {
+        line: absLine,
+        bookmaker: ''
+      });
+    }
+    
+    const group = lineGroups.get(absLine)!;
+    
+    // The market name tells us the favorite direction (e.g., "-0.5" means home gives 0.5)
+    // Outcomes are labeled "Home" and "Away"
     market.outcomes.forEach(outcome => {
-      // Get line from outcome, market name, or label
-      let line = outcome.line ?? marketLine;
-      if (line === null || line === undefined) {
-        const labelMatch = outcome.label.match(/([+-]?[\d.]+)/);
-        if (labelMatch) line = parseFloat(labelMatch[1]);
-      }
-      if (line === null || line === undefined) return;
-      
-      const absLine = Math.abs(line);
-      
-      if (!lineGroups.has(absLine)) {
-        lineGroups.set(absLine, {
-          line: absLine,
-          bookmaker: outcome.bookmaker
-        });
-      }
-      
-      const group = lineGroups.get(absLine)!;
-      
-      // Determine if this is home or away based on the line sign or label
       const lowerLabel = outcome.label.toLowerCase();
-      const isHome = lowerLabel.includes('home') || lowerLabel === '1' || line < 0 || (line === 0 && lowerLabel.includes('home'));
       
-      if (isHome) {
+      if (lowerLabel === 'home' || lowerLabel === '1') {
         group.homeOdds = outcome.odds;
-      } else {
+        group.bookmaker = outcome.bookmaker;
+      } else if (lowerLabel === 'away' || lowerLabel === '2') {
         group.awayOdds = outcome.odds;
       }
     });
@@ -970,14 +965,28 @@ function getRelevantAsianLines(
         maxLine = 1.5;
       }
       
-      const filteredOutcomes = market.outcomes.filter(outcome => {
+      let filteredOutcomes = market.outcomes.filter(outcome => {
         const absLine = Math.abs(outcome.line || 0);
         return absLine >= minLine && absLine <= maxLine;
       });
       
-      // Limit to max 10 outcomes (5 line pairs), fallback to first 10 if no matches
-      const limited = filteredOutcomes.slice(0, 10);
-      return { ...market, outcomes: limited.length > 0 ? limited : market.outcomes.slice(0, 10) };
+      // FALLBACK: If we have too few outcomes (< 6 = less than 3 pairs), expand to show more
+      if (filteredOutcomes.length < 6 && market.outcomes.length > 0) {
+        // Sort all outcomes by absolute line value
+        const allSorted = [...market.outcomes].sort((a, b) => 
+          Math.abs(a.line || 0) - Math.abs(b.line || 0)
+        );
+        
+        // For heavy favorites, prefer higher lines (take from end)
+        // For others, prefer lower lines (take from beginning)
+        if (profile === 'heavy_favorite') {
+          filteredOutcomes = allSorted.slice(-10); // Last 10 (5 pairs max)
+        } else {
+          filteredOutcomes = allSorted.slice(0, 10); // First 10 (5 pairs max)
+        }
+      }
+      
+      return { ...market, outcomes: filteredOutcomes.slice(0, 10) };
     }
     
     // Filter Asian Total lines (Stake.com-like selection using ranges)
