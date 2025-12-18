@@ -1539,7 +1539,7 @@ function GoalsMarketRenderer({
   const isOverUnderType = ['asian-total', 'first-half-asian-total', 'total-goals', 'first-half-goals', 'second-half-goals', 'team-total'].includes(marketType);
   
   return (
-    <Accordion type="multiple" defaultValue={options.length <= 12 ? [`goals-${market.name}`] : []}>
+    <Accordion type="multiple" defaultValue={options.length <= 12 || marketType === 'team-total' ? [`goals-${market.name}`] : []}>
       <AccordionItem value={`goals-${market.name}`} className="border rounded-lg mb-3 px-4">
         <div className="flex items-center justify-between py-4">
           <AccordionTrigger className="text-base font-semibold hover:no-underline flex-1 py-0 [&>svg]:hidden">
