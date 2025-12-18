@@ -685,24 +685,69 @@ export default function CreateSlip() {
     enabled: !!selectedLeagueId,
   });
 
-  // Fetch odds for selected match
+  // Fetch odds for selected match with smart line filtering
   const { data: oddsData, isLoading: oddsLoading } = useQuery<{ odds: ApiOdds }>({
     queryKey: ['fullOdds', selectedFixture?.id, showAllMarkets],
     queryFn: async () => {
       const matchId = selectedFixture?.id;
       if (!matchId) return { odds: { matchId: "", markets: [] } };
       
+      // First, get basic odds to understand match profile for smart line filtering
+      let matchContext: { homeOdds?: number; awayOdds?: number } = {};
+      try {
+        const basicRes = await fetch(`/api/sports/odds/${matchId}`);
+        if (basicRes.ok) {
+          const basicData = await basicRes.json();
+          const h2h = basicData.odds?.markets?.find((m: ApiMarket) => 
+            m.name.toLowerCase().includes('match') || 
+            m.name.toLowerCase().includes('1x2') ||
+            m.name.toLowerCase() === 'match winner'
+          );
+          if (h2h) {
+            // API uses 'outcomes' not 'options'
+            const outcomes = h2h.outcomes || h2h.options || [];
+            const home = outcomes.find((o: MarketOption) => 
+              o.label?.toLowerCase().includes('home') || o.label === '1'
+            );
+            const away = outcomes.find((o: MarketOption) => 
+              o.label?.toLowerCase().includes('away') || o.label === '2'
+            );
+            matchContext = {
+              homeOdds: home?.odds,
+              awayOdds: away?.odds
+            };
+          }
+        }
+      } catch (e) {
+        console.warn('Could not get match context for smart filtering');
+      }
+      
+      // Now get full odds with match context for smart Asian line filtering
       const url = showAllMarkets 
         ? `/api/sports/full-odds/${matchId}?all=true`
         : `/api/sports/full-odds/${matchId}`;
       
+      try {
+        const fullRes = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ matchContext })
+        });
+        if (fullRes.ok) {
+          return fullRes.json();
+        }
+      } catch (e) {
+        console.warn('FullOdds POST failed, trying GET');
+      }
+      
+      // Fallback to GET without context
       try {
         const fullRes = await fetch(url);
         if (fullRes.ok) {
           return fullRes.json();
         }
       } catch (e) {
-        console.warn('FullOdds failed, falling back to basic odds');
+        console.warn('FullOdds GET failed, falling back to basic odds');
       }
       
       const basicRes = await fetch(`/api/sports/odds/${matchId}`);

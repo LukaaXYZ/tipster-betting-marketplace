@@ -413,11 +413,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Get full odds with all markets (100+ markets including cards, corners, goalscorer)
   // Use ?all=true to get all 200+ markets (default returns ~20-30 popular markets)
+  // Supports POST with matchContext for smart Asian line filtering
   app.get("/api/sports/full-odds/:matchId", async (req, res) => {
     try {
       const { matchId } = req.params;
       const allMarkets = req.query.all === 'true';
-      const odds = await sportsApi.getMatchFullOdds(matchId, allMarkets);
+      const odds = await sportsApi.getMatchFullOdds(matchId, { allMarkets });
+      return res.json({ odds });
+    } catch (error) {
+      console.error("Get full odds error:", error);
+      return res.status(500).json({ error: "Failed to fetch full odds" });
+    }
+  });
+  
+  // POST version with match context for smart Asian line filtering
+  app.post("/api/sports/full-odds/:matchId", async (req, res) => {
+    try {
+      const { matchId } = req.params;
+      const allMarkets = req.query.all === 'true';
+      const matchContext = req.body?.matchContext;
+      const odds = await sportsApi.getMatchFullOdds(matchId, { allMarkets, matchContext });
       return res.json({ odds });
     } catch (error) {
       console.error("Get full odds error:", error);

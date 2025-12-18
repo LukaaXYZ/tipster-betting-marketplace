@@ -895,8 +895,100 @@ function consolidateAsianHandicap(markets: TransformedMarket[]): TransformedMark
   return otherMarkets;
 }
 
+// Match profile types for smart line filtering
+type MatchProfile = 'balanced' | 'clear_favorite' | 'heavy_favorite';
+
+interface MatchContext {
+  homeOdds?: number;
+  awayOdds?: number;
+}
+
+// Determine match profile based on 1X2 odds ratio
+function getMatchProfile(context?: MatchContext): MatchProfile {
+  if (!context?.homeOdds || !context?.awayOdds) return 'balanced';
+  
+  const favorite = Math.min(context.homeOdds, context.awayOdds);
+  const underdog = Math.max(context.homeOdds, context.awayOdds);
+  const ratio = underdog / favorite;
+  
+  if (ratio < 1.5) return 'balanced';       // Close match
+  if (ratio < 3.0) return 'clear_favorite'; // Clear favorite
+  return 'heavy_favorite';                   // Heavy favorite
+}
+
+// Filter Asian lines to show only relevant ones (like Stake.com)
+function getRelevantAsianLines(
+  markets: TransformedMarket[],
+  matchContext?: MatchContext
+): TransformedMarket[] {
+  const profile = getMatchProfile(matchContext);
+  
+  return markets.map(market => {
+    const lowerName = market.name.toLowerCase();
+    
+    // Filter Asian Total lines
+    if (market.name === 'Asian Total') {
+      const relevantLines = market.outcomes.filter(outcome => {
+        const line = outcome.line;
+        if (!line) return false;
+        
+        // Profile-based selection for Asian Total
+        if (profile === 'balanced') {
+          // Low to normal scoring: 1.5, 2.0, 2.5, 3.0, 3.5
+          return line >= 1.5 && line <= 3.5;
+        } else if (profile === 'clear_favorite') {
+          // Normal to higher scoring: 2.0, 2.5, 3.0, 3.5, 4.0
+          return line >= 2.0 && line <= 4.0;
+        } else {
+          // High scoring expected: 2.5, 3.0, 3.5, 4.0, 4.5, 5.0
+          return line >= 2.5 && line <= 5.0;
+        }
+      });
+      
+      // Limit to max 8 lines (4 pairs of Over/Under)
+      const limitedLines = relevantLines.slice(0, 8);
+      
+      return { ...market, outcomes: limitedLines.length > 0 ? limitedLines : market.outcomes.slice(0, 8) };
+    }
+    
+    // Filter Asian Handicap lines
+    if (market.name === 'Asian Handicap') {
+      const relevantLines = market.outcomes.filter(outcome => {
+        const line = Math.abs(outcome.line || 0);
+        
+        if (profile === 'balanced') {
+          // Close match: show 0, 0.25, 0.5, 0.75, 1, 1.5
+          return line <= 1.5;
+        } else if (profile === 'clear_favorite') {
+          // Clear favorite: show 0.5 to 2.5
+          return line >= 0.5 && line <= 2.5;
+        } else {
+          // Heavy favorite: show 1.5 to 3.5
+          return line >= 1.5 && line <= 3.5;
+        }
+      });
+      
+      // Limit to max 12 lines (6 pairs of Home/Away)
+      const limitedLines = relevantLines.slice(0, 12);
+      
+      return { ...market, outcomes: limitedLines.length > 0 ? limitedLines : market.outcomes.slice(0, 12) };
+    }
+    
+    return market; // Return other markets unchanged
+  });
+}
+
 // Get full odds with market filtering option
-export async function getMatchFullOdds(matchId: string, allMarkets = false): Promise<TransformedOdds> {
+export async function getMatchFullOdds(
+  matchId: string, 
+  options?: { 
+    allMarkets?: boolean;
+    matchContext?: MatchContext;
+  }
+): Promise<TransformedOdds> {
+  const allMarkets = options?.allMarkets ?? false;
+  const matchContext = options?.matchContext;
+  
   try {
     const raw = await getFullOdds(matchId);
     let transformed = transformFullOdds(matchId, raw);
@@ -909,6 +1001,11 @@ export async function getMatchFullOdds(matchId: string, allMarkets = false): Pro
     
     // Consolidate Asian Handicap markets into single Asian Handicap
     transformed = { ...transformed, markets: consolidateAsianHandicap(transformed.markets) };
+    
+    // Apply smart Asian line filtering (like Stake.com) unless showing all markets
+    if (!allMarkets) {
+      transformed = { ...transformed, markets: getRelevantAsianLines(transformed.markets, matchContext) };
+    }
     
     // Sort outcomes within markets
     transformed = { ...transformed, markets: sortMarketOutcomes(transformed.markets) };
