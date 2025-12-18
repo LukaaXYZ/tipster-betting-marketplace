@@ -1,0 +1,186 @@
+Based on the DOM structure, the buttons are pushed right because the parent has justify-between. Here's how to center them:
+
+Change the parent div structure:
+Current (line ~1569):
+
+tsx
+<div className="flex items-center justify-between py-4">
+  <AccordionTrigger>Market Title</AccordionTrigger>
+  <div className="flex items-center gap-1 mr-2">
+    {/* Table/All buttons */}
+  </div>
+  <ChevronDown className="h-4 w-4" />
+</div>
+Fix - Use absolute positioning for centered buttons:
+
+tsx
+<div className="flex items-center justify-between py-4 relative">
+  <AccordionTrigger>Market Title</AccordionTrigger>
+  
+  {/* Center the buttons with absolute positioning */}
+  <div className="flex items-center gap-1 absolute left-1/2 transform -translate-x-1/2">
+    {/* Table/All buttons */}
+  </div>
+  
+  <ChevronDown className="h-4 w-4" />
+</div>
+Alternative - Use grid layout:
+tsx
+<div className="grid grid-cols-3 items-center py-4">
+  <AccordionTrigger className="justify-self-start">Market Title</AccordionTrigger>
+  
+  <div className="flex items-center gap-1 justify-self-center">
+    {/* Table/All buttons */}
+  </div>
+  
+  <ChevronDown className="h-4 w-4 justify-self-end" />
+</div>
+Simplest fix - Add flex-1 to title and empty spacer:
+tsx
+<div className="flex items-center justify-between py-4">
+  <AccordionTrigger className="flex-1">Market Title</AccordionTrigger>
+  
+  <div className="flex items-center gap-1">
+    {/* Table/All buttons - remove mr-2 */}
+  </div>
+  
+  <div className="flex-1 flex justify-end">
+    <ChevronDown className="h-4 w-4" />
+  </div>
+</div>
+The key is modifying the parent div's layout, not just the button container's classes.
+
+Based on your exact DOM structure, here's the specific fix:
+
+Change these two lines:
+Line ~1569 (parent div):
+
+tsx
+// FROM:
+<div className="flex items-center justify-between py-4">
+// TO:
+<div className="flex items-center py-4 relative">
+Line 1571 (button container):
+
+tsx
+// FROM:
+<div className="flex items-center gap-1 mr-2">
+// TO:
+<div className="flex items-center gap-1 absolute left-1/2 transform -translate-x-1/2">
+This will:
+
+Remove justify-between that pushes buttons right
+Add relative to parent for positioning context
+Use absolute positioning to perfectly center the buttons
+Remove the mr-2 margin
+The buttons will now be centered between the market title and chevron icon.
+
+Feedback submitted
+
+
+DOM Hierarchy
+AccordionItem (border rounded-lg mb-3 px-4)
+└── Header div (flex items-center justify-between py-4) ← GRANDPARENT
+    ├── AccordionTrigger (market title, flex-1)
+    ├── Button Container (flex items-center gap-1 mr-2) ← PARENT
+    │   ├── [Table] button ← THIS BUTTON (line 1555)
+    │   └── [All] button (sibling)
+    └── ChevronDown (h-4 w-4)
+
+Position Specifications
+Level	Element	Class	Computed Value
+Grandparent	Header div	flex items-center justify-between py-4	Flexbox, 16px vertical padding
+Parent	Button container	flex items-center gap-1 mr-2	Flexbox, 4px gap, 8px right margin
+This Button	Table button	text-sm px-2 py-1 rounded	14px font, 8px horiz padding, 4px vert padding
+Button Styling Details
+Property	Tailwind Class	CSS Value
+Font size	text-sm	14px (0.875rem)
+Line height	(default)	20px (1.25rem)
+Padding left/right	px-2	8px (0.5rem)
+Padding top/bottom	py-1	4px (0.25rem)
+Border radius	rounded	4px (0.25rem)
+Font weight (active)	font-semibold	600
+Color (active)	text-foreground	hsl(240 5% 10%)
+Color (inactive)	text-muted-foreground	hsl(240 4% 35%)
+Visual Position
+┌─────────────────────────────────────────────────────────────┐
+│  16px padding (px-4 on AccordionItem)                       │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ 16px (py-4)                                          │   │
+│  │  [Market Title]        [Table][All]  8px  [▼]       │   │
+│  │                         ↑     ↑      ↑              │   │
+│  │                       4px gap  mr-2                  │   │
+│  │ 16px (py-4)                                          │   │
+│  └─────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────┘
+
+Key positioning:
+
+Button sits between market title and chevron icon
+Right-aligned due to justify-between on grandparent
+
+1
+Fix Table/All button centering - buttons still right-aligned despite previous attempts
+
+Provide working solution to center buttons in accordion header
+
+Since the buttons are still right-aligned, the issue is that justify-between on the grandparent is forcing them to the right. Here's the definitive fix:
+
+Replace the entire header structure:
+Current structure (around line 1555):
+
+tsx
+<div className="flex items-center justify-between py-4">
+  <AccordionTrigger className="flex-1">Market Title</AccordionTrigger>
+  <div className="flex items-center gap-1 mr-2">
+    <button>Table</button>
+    <button>All</button>
+  </div>
+  <ChevronDown className="h-4 w-4" />
+</div>
+Replace with this (using grid for precise control):
+
+tsx
+<div className="grid grid-cols-[1fr_auto_1fr] items-center py-4">
+  <AccordionTrigger>Market Title</AccordionTrigger>
+  <div className="flex items-center gap-1">
+    <button>Table</button>
+    <button>All</button>
+  </div>
+  <div className="flex justify-end">
+    <ChevronDown className="h-4 w-4" />
+  </div>
+</div>
+Or if you can't change the parent structure, override with absolute:
+Keep the parent as-is but change the button container:
+
+tsx
+// Add 'relative' to the parent div
+<div className="flex items-center justify-between py-4 relative">
+  <AccordionTrigger className="flex-1">Market Title</AccordionTrigger>
+  
+  {/* Force center with absolute positioning */}
+  <div className="flex items-center gap-1 absolute left-1/2 -translate-x-1/2 z-10">
+    <button>Table</button>
+    <button>All</button>
+  </div>
+  
+  <ChevronDown className="h-4 w-4" />
+</div>
+If those don't work, use this workaround:
+tsx
+<div className="flex items-center py-4">
+  <div className="w-1/3">
+    <AccordionTrigger>Market Title</AccordionTrigger>
+  </div>
+  <div className="w-1/3 flex justify-center">
+    <div className="flex items-center gap-1">
+      <button>Table</button>
+      <button>All</button>
+    </div>
+  </div>
+  <div className="w-1/3 flex justify-end">
+    <ChevronDown className="h-4 w-4" />
+  </div>
+</div>
+The grid solution with grid-cols-[1fr_auto_1fr] is the most reliable - it creates three columns where the center one auto-sizes to the buttons and stays centered.
