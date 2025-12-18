@@ -1,0 +1,61 @@
+You need to revert the classifyMarket change. Goalscorer markets should stay in the Main tab, not Goals tab.
+
+Fix: Keep goalscorers in Main tab but use GoalscorerDisplay
+In CreateSlip.tsx:
+
+Revert classifyMarket() to keep goalscorers in main:
+tsx
+const classifyMarket = (marketName: string): MarketCategory => {
+  const lowerName = marketName.toLowerCase();
+  
+  // Main markets (INCLUDING goalscorers - they go in Main tab)
+  if (isMainMarket(marketName)) return 'main';
+  
+  // Goals markets (totals, exact scores, but NOT goalscorers)
+  if (lowerName.includes('total goals') || 
+      lowerName.includes('exact goals') ||
+      lowerName.includes('odd/even') ||
+      (lowerName.includes('over') && lowerName.includes('under'))) {
+    return 'goals';
+  }
+  
+  // Rest of classifications...
+In the Main tab rendering, use GoalscorerDisplay for goalscorer markets:
+tsx
+<TabsContent value="main" className="space-y-4">
+  {categorizedMarkets.main.map((market, idx) => {
+    // Check if this is a goalscorer market
+    const isGoalscorerMarket = market.name.toLowerCase().includes('goal scorer') ||
+                               market.name.toLowerCase().includes('goalscorer') ||
+                               market.name.toLowerCase().includes('anytime goal');
+    
+    if (isGoalscorerMarket) {
+      // Use special goalscorer display
+      return (
+        <Accordion key={idx} type="multiple">
+          <AccordionItem value={`item-${market.name}`}>
+            <AccordionTrigger className="text-base font-medium">
+              {market.name}
+            </AccordionTrigger>
+            <AccordionContent>
+              <GoalscorerDisplay 
+                market={market} 
+                fixture={selectedFixture}
+                onSelect={handleOddsClick}
+              />
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+      );
+    }
+    
+    // Regular market display for non-goalscorer markets
+    return (
+      <Accordion key={idx} type="multiple" defaultValue={market.options.length <= 10 ? [`item-${market.name}`] : []}>
+        <AccordionItem value={`item-${market.name}`}>
+          {/* ... existing regular market rendering ... */}
+        </AccordionItem>
+      </Accordion>
+    );
+  })}
+</TabsContent>
