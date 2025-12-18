@@ -311,6 +311,9 @@ function MainMarketRenderer({
   const [search, setSearch] = useState('');
   const [asianTotalView, setAsianTotalView] = useState<'table' | 'all'>('table');
   const [asianHandicapView, setAsianHandicapView] = useState<'table' | 'all'>('table');
+  const [htftView, setHtftView] = useState<'select' | 'all'>('select');
+  const [htSelection, setHtSelection] = useState<string>('');
+  const [ftSelection, setFtSelection] = useState<string>('');
   
   // For Asian markets, try to pair Over/Under or Home/Away
   const renderAsianTable = () => {
@@ -596,7 +599,132 @@ function MainMarketRenderer({
           return <GoalscorerDisplay market={market} fixture={fixture} onSelect={onSelect} />;
         }
         
-        // 3-column grid (1X2 & BTTS, HT/FT)
+        // Check if this is HT/FT market - use special Stake-like display
+        if (/half\s*time.*full\s*time|ht.*ft|halftime.*fulltime/i.test(market.name)) {
+          // Parse HT/FT outcomes - format is typically "Home/Home", "Home/Draw", "Draw/Away", etc.
+          const htftOptions = ['Home', 'Draw', 'Away'];
+          const teamLabels = {
+            'Home': fixture.homeTeam.name,
+            'Draw': 'Draw', 
+            'Away': fixture.awayTeam.name
+          };
+          
+          // Find the matching outcome for selected HT/FT combination
+          const findOutcome = (ht: string, ft: string) => {
+            return options.find(opt => {
+              const label = opt.label.toLowerCase();
+              const htKey = ht.toLowerCase();
+              const ftKey = ft.toLowerCase();
+              // Match patterns like "Home/Home", "Draw/Away", "1/2", "X/1", etc.
+              return label === `${htKey}/${ftKey}` ||
+                     label === `${htKey}/${ftKey}`.replace('home', '1').replace('away', '2').replace('draw', 'x') ||
+                     (htKey === 'home' && ftKey === 'home' && (label.includes('home/home') || label === '1/1')) ||
+                     (htKey === 'draw' && ftKey === 'draw' && (label.includes('draw/draw') || label === 'x/x')) ||
+                     (htKey === 'away' && ftKey === 'away' && (label.includes('away/away') || label === '2/2')) ||
+                     (htKey === 'home' && ftKey === 'draw' && (label.includes('home/draw') || label === '1/x')) ||
+                     (htKey === 'home' && ftKey === 'away' && (label.includes('home/away') || label === '1/2')) ||
+                     (htKey === 'draw' && ftKey === 'home' && (label.includes('draw/home') || label === 'x/1')) ||
+                     (htKey === 'draw' && ftKey === 'away' && (label.includes('draw/away') || label === 'x/2')) ||
+                     (htKey === 'away' && ftKey === 'home' && (label.includes('away/home') || label === '2/1')) ||
+                     (htKey === 'away' && ftKey === 'draw' && (label.includes('away/draw') || label === '2/x'));
+            });
+          };
+          
+          const selectedOutcome = htSelection && ftSelection ? findOutcome(htSelection, ftSelection) : null;
+          
+          if (htftView === 'all') {
+            // "All" view - 3x3 grid showing all combinations
+            return (
+              <div className="grid grid-cols-3 gap-2">
+                {options.map((opt, idx) => {
+                  // Format label to show team names
+                  let displayLabel = opt.label;
+                  displayLabel = displayLabel.replace(/home/gi, fixture.homeTeam.name);
+                  displayLabel = displayLabel.replace(/away/gi, fixture.awayTeam.name);
+                  displayLabel = displayLabel.replace(/^1\//i, `${fixture.homeTeam.name}/`);
+                  displayLabel = displayLabel.replace(/\/1$/i, `/${fixture.homeTeam.name}`);
+                  displayLabel = displayLabel.replace(/^2\//i, `${fixture.awayTeam.name}/`);
+                  displayLabel = displayLabel.replace(/\/2$/i, `/${fixture.awayTeam.name}`);
+                  displayLabel = displayLabel.replace(/^x\//i, 'Draw/');
+                  displayLabel = displayLabel.replace(/\/x$/i, '/Draw');
+                  
+                  return (
+                    <Button
+                      key={idx}
+                      variant="outline"
+                      className="justify-between h-auto py-3 px-3"
+                      onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
+                      data-testid={`button-htft-${idx}`}
+                    >
+                      <span className="font-medium text-sm truncate flex-1 text-left">{displayLabel}</span>
+                      <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
+                    </Button>
+                  );
+                })}
+              </div>
+            );
+          }
+          
+          // "Select" view - two dropdowns + result button
+          return (
+            <div className="grid grid-cols-3 gap-3">
+              <Select value={htSelection} onValueChange={setHtSelection}>
+                <SelectTrigger data-testid="select-htft-halftime">
+                  <SelectValue placeholder={fixture.homeTeam.name} />
+                </SelectTrigger>
+                <SelectContent>
+                  {htftOptions.map(opt => (
+                    <SelectItem key={opt} value={opt} data-testid={`select-ht-${opt.toLowerCase()}`}>
+                      {teamLabels[opt as keyof typeof teamLabels]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              
+              <Select value={ftSelection} onValueChange={setFtSelection}>
+                <SelectTrigger data-testid="select-htft-fulltime">
+                  <SelectValue placeholder={fixture.homeTeam.name} />
+                </SelectTrigger>
+                <SelectContent>
+                  {htftOptions.map(opt => (
+                    <SelectItem key={opt} value={opt} data-testid={`select-ft-${opt.toLowerCase()}`}>
+                      {teamLabels[opt as keyof typeof teamLabels]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              
+              <Button
+                variant="outline"
+                className="justify-between h-auto py-3 px-3"
+                disabled={!selectedOutcome}
+                onClick={() => {
+                  if (selectedOutcome) {
+                    const htLabel = teamLabels[htSelection as keyof typeof teamLabels];
+                    const ftLabel = teamLabels[ftSelection as keyof typeof teamLabels];
+                    const displayLabel = `${htLabel}/${ftLabel}`;
+                    onSelect(fixture, selectedOutcome.selection, selectedOutcome.odds, displayLabel);
+                  }
+                }}
+                data-testid="button-htft-add"
+              >
+                {selectedOutcome ? (
+                  <>
+                    <span className="font-medium text-sm truncate flex-1 text-left">
+                      {teamLabels[htSelection as keyof typeof teamLabels]?.substring(0, 3).toUpperCase()}/
+                      {teamLabels[ftSelection as keyof typeof teamLabels]?.substring(0, 3).toUpperCase()}
+                    </span>
+                    <span className="text-primary font-semibold ml-2">{selectedOutcome.odds.toFixed(2)}</span>
+                  </>
+                ) : (
+                  <span className="text-muted-foreground text-sm">Select HT & FT</span>
+                )}
+              </Button>
+            </div>
+          );
+        }
+        
+        // 3-column grid (1X2 & BTTS)
         const showSearch = options.length > 12;
         const filteredOptions = search 
           ? options.filter(o => o.label.toLowerCase().includes(search.toLowerCase()))
@@ -666,6 +794,7 @@ function MainMarketRenderer({
   const displayName = getMarketDisplayName(market.name);
   const isAsianTotal = /asian\s*total|total.*asian/i.test(market.name);
   const isAsianHandicap = /asian\s*handicap|ah\s*[+-]?\d/i.test(market.name) && !isAsianTotal;
+  const isHtft = /half\s*time.*full\s*time|ht.*ft|halftime.*fulltime/i.test(market.name);
   
   return (
     <Accordion type="multiple" defaultValue={[`item-${market.name}`]}>
@@ -705,6 +834,24 @@ function MainMarketRenderer({
                 onClick={() => setAsianHandicapView('all')}
                 className={`text-sm px-2 py-1 rounded ${asianHandicapView === 'all' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
                 data-testid="button-asian-handicap-all-view"
+              >
+                All
+              </button>
+            </div>
+          )}
+          {isHtft && (
+            <div className="flex items-center gap-1 mr-2" onClick={(e) => e.stopPropagation()}>
+              <button
+                onClick={() => setHtftView('select')}
+                className={`text-sm px-2 py-1 rounded ${htftView === 'select' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+                data-testid="button-htft-select-view"
+              >
+                Select
+              </button>
+              <button
+                onClick={() => setHtftView('all')}
+                className={`text-sm px-2 py-1 rounded ${htftView === 'all' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+                data-testid="button-htft-all-view"
               >
                 All
               </button>
