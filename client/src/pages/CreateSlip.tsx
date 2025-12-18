@@ -325,8 +325,8 @@ function TeamTotalCard({
   
   return (
     <div className="space-y-2">
-      {/* Table/All toggle - no redundant header since accordion shows team name */}
-      <div className="flex items-center justify-end gap-2 mb-2">
+      {/* Table/All toggle - centered like Asian Total */}
+      <div className="flex items-center justify-center gap-2 mb-2">
         <button
           className={`text-xs font-medium px-2 py-1 rounded ${viewMode === 'table' ? 'text-foreground' : 'text-muted-foreground'}`}
           onClick={() => setViewMode('table')}
