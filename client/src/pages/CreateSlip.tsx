@@ -261,7 +261,7 @@ function classifyGoalsMarket(marketName: string): GoalsMarketType {
   if (/goals?\s*(in\s*)?both\s*halv/i.test(lower)) return 'goals-both-halves';
   if (/both\s*teams?\s*.*over\s*2\.5|btts.*over|over.*btts/i.test(lower)) return 'btts-over';
   // Total & BTTS - combined Over/Under + Both Teams to Score (check before standalone btts)
-  if (/total\s*[&+]\s*(both\s*teams?|btts)|(both\s*teams?|btts)\s*[&+]\s*total|goals?\s*[&+]\s*(both\s*teams?|btts)/i.test(lower)) return 'total-btts';
+  if (/total\s*[&+\/]\s*(both\s*teams?|btts)|(both\s*teams?|btts)\s*[&+\/]\s*total|goals?\s*[&+\/]\s*(both\s*teams?|btts)/i.test(lower)) return 'total-btts';
   // 1st/2nd Half Both Teams to Score combined (check before individual half BTTS)
   if (/(1st|first)\s*\/?\s*(2nd|second)\s*half.*(both\s*teams?|btts)|half.*(both\s*teams?).*half/i.test(lower)) return 'btts-halves';
   // 1st Half Both Teams to Score
@@ -3022,32 +3022,41 @@ export default function CreateSlip() {
                                 </div>
                               ) : categorizedMarkets.goals.length > 0 ? (
                                 // Sort goals markets by priority (popular markets first)
-                                [...categorizedMarkets.goals]
-                                  .filter((market) => {
-                                    const ALLOWED_GOALS_MARKETS = [
-                                      'asian-total',
-                                      'team-total',
-                                      'result-total',
-                                      'total-btts',
-                                      'btts',
-                                      'btts-first-half',
-                                      'btts-second-half',
-                                      'first-half-exact-goals',
-                                      'second-half-exact-goals',
-                                      'highest-scoring-half',
-                                      'clean-sheet-home',
-                                      'clean-sheet-away',
-                                      'home-exact-goals',
-                                      'away-exact-goals',
-                                      'winning-margin',
-                                      'odd-even',
-                                      'home-odd-even',
-                                      'away-odd-even',
-                                      'home-score-both-halves',
-                                      'away-score-both-halves',
-                                    ];
-                                    return ALLOWED_GOALS_MARKETS.includes(classifyGoalsMarket(market.name));
-                                  })
+                                // Deduplicate by market type to prevent showing same market type twice
+                                (() => {
+                                  const ALLOWED_GOALS_MARKETS = [
+                                    'asian-total',
+                                    'team-total',
+                                    'result-total',
+                                    'total-btts',
+                                    'btts',
+                                    'btts-first-half',
+                                    'btts-second-half',
+                                    'first-half-exact-goals',
+                                    'second-half-exact-goals',
+                                    'highest-scoring-half',
+                                    'clean-sheet-home',
+                                    'clean-sheet-away',
+                                    'home-exact-goals',
+                                    'away-exact-goals',
+                                    'winning-margin',
+                                    'odd-even',
+                                    'home-odd-even',
+                                    'away-odd-even',
+                                    'home-score-both-halves',
+                                    'away-score-both-halves',
+                                  ];
+                                  const seenTypes = new Set<string>();
+                                  return [...categorizedMarkets.goals]
+                                    .filter((market) => {
+                                      const marketType = classifyGoalsMarket(market.name);
+                                      if (!ALLOWED_GOALS_MARKETS.includes(marketType)) return false;
+                                      // Deduplicate by market type
+                                      if (seenTypes.has(marketType)) return false;
+                                      seenTypes.add(marketType);
+                                      return true;
+                                    });
+                                })()
                                   .sort((a, b) => {
                                     const GOALS_MARKET_ORDER = [
                                       'asian-total',
