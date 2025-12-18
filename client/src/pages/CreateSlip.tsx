@@ -294,7 +294,7 @@ function classifyGoalsMarket(marketName: string): GoalsMarketType {
 }
 
 // Goals Market Display Names
-function getGoalsMarketDisplayName(marketName: string): string {
+function getGoalsMarketDisplayName(marketName: string, fixture?: ApiFixture): string {
   const type = classifyGoalsMarket(marketName);
   switch (type) {
     case 'asian-total': return 'Asian Total';
@@ -473,7 +473,7 @@ function GoalsMarketRenderer({
   const marketType = classifyGoalsMarket(market.name);
   
   // For team-total, use actual team name + "Total" instead of generic "Team Total Goals"
-  let displayName = getGoalsMarketDisplayName(market.name);
+  let displayName = getGoalsMarketDisplayName(market.name, fixture);
   if (marketType === 'team-total') {
     const isHomeTeamTotal = /home/i.test(market.name);
     const isAwayTeamTotal = /away/i.test(market.name);
