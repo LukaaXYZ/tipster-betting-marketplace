@@ -2020,6 +2020,11 @@ export default function CreateSlip() {
       if (category !== 'goals' && /asian\s*total|asian\s*(over|under)|total\s*goals?\s*asian/i.test(market.name)) {
         result.goals.push({ ...formattedMarket, options: [...formattedMarket.options] });
       }
+      
+      // Duplicate Both Teams to Score to goals tab
+      if (category !== 'goals' && /both\s*teams?\s*to\s*score|^btts$/i.test(market.name)) {
+        result.goals.push({ ...formattedMarket, options: [...formattedMarket.options] });
+      }
     });
 
     return result;
