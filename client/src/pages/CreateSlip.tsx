@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import Header from "@/components/Header";
@@ -153,20 +153,30 @@ function GoalscorerDisplay({
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   
-  const sortedOutcomes = [...market.options].sort((a, b) => {
-    const oddsA = typeof a.odds === 'number' ? a.odds : parseFloat(String(a.odds));
-    const oddsB = typeof b.odds === 'number' ? b.odds : parseFloat(String(b.odds));
-    return oddsA - oddsB;
-  });
+  const sortedOutcomes = useMemo(() => {
+    const copy = [...market.options];
+    copy.sort((a, b) => {
+      const oddsA = parseFloat(String(a.odds));
+      const oddsB = parseFloat(String(b.odds));
+      if (isNaN(oddsA)) return 1;
+      if (isNaN(oddsB)) return -1;
+      return oddsA - oddsB;
+    });
+    return copy;
+  }, [market.options]);
   
-  const filteredOutcomes = searchTerm 
-    ? sortedOutcomes.filter(o => o.label.toLowerCase().includes(searchTerm.toLowerCase()))
-    : sortedOutcomes;
+  const filteredOutcomes = useMemo(() => {
+    if (!searchTerm) return sortedOutcomes;
+    return sortedOutcomes.filter(o => o.label.toLowerCase().includes(searchTerm.toLowerCase()));
+  }, [sortedOutcomes, searchTerm]);
   
-  const rows: MarketOption[][] = [];
-  for (let i = 0; i < filteredOutcomes.length; i += 3) {
-    rows.push(filteredOutcomes.slice(i, i + 3));
-  }
+  const rows = useMemo(() => {
+    const result: MarketOption[][] = [];
+    for (let i = 0; i < filteredOutcomes.length; i += 3) {
+      result.push(filteredOutcomes.slice(i, Math.min(i + 3, filteredOutcomes.length)));
+    }
+    return result;
+  }, [filteredOutcomes]);
   
   return (
     <div className="space-y-3">
@@ -178,22 +188,27 @@ function GoalscorerDisplay({
         data-testid="input-search-goalscorer"
       />
       
-      {rows.map((row, rowIdx) => (
-        <div key={rowIdx} className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {row.map((outcome, idx) => (
-            <Button
-              key={`${rowIdx}-${idx}`}
-              variant="outline"
-              className="w-full justify-between h-12 px-4"
-              onClick={() => onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
-              data-testid={`button-goalscorer-${rowIdx}-${idx}`}
-            >
-              <span className="text-sm font-medium truncate mr-2">{outcome.label}</span>
-              <span className="text-sm font-bold text-primary">{outcome.odds.toFixed(2)}</span>
-            </Button>
-          ))}
-        </div>
-      ))}
+      <div className="space-y-2">
+        {rows.map((row, rowIdx) => (
+          <div key={rowIdx} className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {row.map((outcome, idx) => (
+              <Button
+                key={`${rowIdx}-${idx}-${outcome.label}`}
+                variant="outline"
+                className="w-full justify-between h-12 px-4"
+                onClick={() => onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
+                data-testid={`button-goalscorer-${rowIdx}-${idx}`}
+              >
+                <span className="text-sm font-medium truncate mr-2">{outcome.label}</span>
+                <span className="text-sm font-bold text-primary">{parseFloat(String(outcome.odds)).toFixed(2)}</span>
+              </Button>
+            ))}
+            {row.length < 3 && Array(3 - row.length).fill(0).map((_, i) => (
+              <div key={`empty-${i}`} className="hidden md:block" />
+            ))}
+          </div>
+        ))}
+      </div>
       
       <div className="text-center text-sm text-muted-foreground">
         Showing {filteredOutcomes.length} of {market.options.length}. Type to search all.

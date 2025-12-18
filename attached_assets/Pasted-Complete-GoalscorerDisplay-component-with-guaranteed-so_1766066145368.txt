@@ -1,0 +1,120 @@
+Complete GoalscorerDisplay component with guaranteed sorting:
+tsx
+function GoalscorerDisplay({ 
+  market, 
+  fixture,
+  onSelect 
+}: { 
+  market: any;
+  fixture: ApiFixture;
+  onSelect: (fixture: any, selection: string, odds: number, label: string) => void;
+}) {
+  const [searchTerm, setSearchTerm] = useState('');
+  
+  // STEP 1: Sort the outcomes - THIS IS THE CRITICAL PART
+  const sortedOutcomes = useMemo(() => {
+    // Create a copy and sort
+    const copy = [...market.outcomes];
+    
+    // Sort by odds ascending (lowest first)
+    copy.sort((a, b) => {
+      const oddsA = parseFloat(String(a.odds));
+      const oddsB = parseFloat(String(b.odds));
+      
+      // Handle any NaN cases
+      if (isNaN(oddsA)) return 1;
+      if (isNaN(oddsB)) return -1;
+      
+      return oddsA - oddsB;
+    });
+    
+    // VERIFY the sort worked - check console
+    console.log('SORTING CHECK:');
+    console.log('First 3:', copy.slice(0, 3).map(o => `${o.label}: ${o.odds}`));
+    console.log('Last 3:', copy.slice(-3).map(o => `${o.label}: ${o.odds}`));
+    
+    return copy;
+  }, [market.outcomes]);
+  
+  // STEP 2: Apply search filter to SORTED array
+  const filteredOutcomes = useMemo(() => {
+    if (!searchTerm) return sortedOutcomes;
+    
+    return sortedOutcomes.filter(outcome =>
+      outcome.label.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [sortedOutcomes, searchTerm]);
+  
+  // STEP 3: Group into rows of 3 from FILTERED array
+  const rows = useMemo(() => {
+    const result = [];
+    for (let i = 0; i < filteredOutcomes.length; i += 3) {
+      result.push(filteredOutcomes.slice(i, Math.min(i + 3, filteredOutcomes.length)));
+    }
+    return result;
+  }, [filteredOutcomes]);
+  
+  return (
+    <div className="space-y-3">
+      {/* Search bar */}
+      <Input
+        placeholder="Search options..."
+        value={searchTerm}
+        onChange={(e) => setSearchTerm(e.target.value)}
+        className="w-full"
+      />
+      
+      {/* Display rows */}
+      <div className="space-y-2">
+        {rows.map((row, rowIndex) => (
+          <div key={rowIndex} className="grid grid-cols-3 gap-3">
+            {row.map((outcome, colIndex) => (
+              <Button
+                key={`${rowIndex}-${colIndex}-${outcome.label}`}
+                variant="outline"
+                className="w-full justify-between h-12 px-4 hover:bg-accent"
+                onClick={() => onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
+              >
+                <span className="text-sm font-medium truncate mr-2">
+                  {outcome.label}
+                </span>
+                <span className="text-sm font-bold text-primary">
+                  {parseFloat(String(outcome.odds)).toFixed(2)}
+                </span>
+              </Button>
+            ))}
+            {/* Fill empty cells */}
+            {row.length < 3 && Array(3 - row.length).fill(0).map((_, i) => (
+              <div key={`empty-${i}`} className="hidden md:block" />
+            ))}
+          </div>
+        ))}
+      </div>
+      
+      {/* Status text */}
+      <div className="text-center text-sm text-muted-foreground">
+        Showing {filteredOutcomes.length} of {market.outcomes.length}. Type to search all.
+      </div>
+    </div>
+  );
+}
+If this STILL doesn't work, then the issue is in how the component is being called. Check:
+
+Is the component actually being used? Add this right at the start:
+tsx
+console.log('GoalscorerDisplay rendering with', market.outcomes.length, 'outcomes');
+Is the data structure correct? Add:
+tsx
+console.log('Sample outcome:', market.outcomes[0]);
+Force a re-render after mount to ensure sorting happens:
+tsx
+const [, forceUpdate] = useReducer(x => x + 1, 0);
+useEffect(() => {
+  forceUpdate();
+}, []);
+The expected output after this fix should be:
+
+Row 1: 1.80 (Mukasa), 2.75 (Cherki), 3.00 (Doku)
+Row 2: 4.00 (Silva), 4.00 (Rodri), 5.00 (Gonzalez)
+Row 3: 5.50 (Marshall), 6.50 (Nouri), 6.50 (Nunes)
+Check the browser console for the "SORTING CHECK" logs - they'll show if sorting is actually happening.
