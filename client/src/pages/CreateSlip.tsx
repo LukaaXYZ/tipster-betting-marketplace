@@ -246,6 +246,7 @@ function MainMarketRenderer({
 }) {
   const layoutType = getMarketLayoutType(market.name);
   const [search, setSearch] = useState('');
+  const [asianTotalView, setAsianTotalView] = useState<'table' | 'all'>('table');
   
   // For Asian markets, try to pair Over/Under or Home/Away
   const renderAsianTable = () => {
@@ -260,7 +261,6 @@ function MainMarketRenderer({
       const underOptions = options.filter(o => /under|u\s*\d/i.test(o.label));
       
       // Extract line values and pair them
-      const pairs: { line: string; over?: MarketOption; under?: MarketOption }[] = [];
       const lineMap = new Map<string, { over?: MarketOption; under?: MarketOption }>();
       
       overOptions.forEach(opt => {
@@ -281,10 +281,40 @@ function MainMarketRenderer({
         }
       });
       
-      // Sort by line value
+      // Sort by line value and limit to max 4 (like Stake)
+      const MAX_LINE = 4;
       const sortedLines = Array.from(lineMap.entries())
+        .filter(([line]) => parseFloat(line) <= MAX_LINE)
         .sort((a, b) => parseFloat(a[0]) - parseFloat(b[0]));
       
+      // Build flat list for "All" view
+      const allOptions: MarketOption[] = [];
+      sortedLines.forEach(([_, pair]) => {
+        if (pair.over) allOptions.push(pair.over);
+        if (pair.under) allOptions.push(pair.under);
+      });
+      
+      if (asianTotalView === 'all') {
+        // 3-column grid view (like Stake "All" view)
+        return (
+          <div className="grid grid-cols-3 gap-2">
+            {allOptions.map((opt, idx) => (
+              <Button
+                key={idx}
+                variant="outline"
+                className="justify-between h-auto py-3 px-3"
+                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                data-testid={`button-asian-total-all-${idx}`}
+              >
+                <span className="font-medium text-sm">{opt.label}</span>
+                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
+              </Button>
+            ))}
+          </div>
+        );
+      }
+      
+      // Table view (default) - two-column Over/Under layout
       return (
         <div className="space-y-0">
           {/* Header */}
@@ -300,6 +330,7 @@ function MainMarketRenderer({
                 className="justify-between h-auto py-3 px-4"
                 onClick={() => pair.over && onSelect(fixture, pair.over.selection, pair.over.odds, pair.over.label)}
                 disabled={!pair.over}
+                data-testid={`button-asian-total-over-${line}`}
               >
                 <span className="font-medium">{line}</span>
                 <span className="text-primary font-semibold">{pair.over?.odds.toFixed(2) || '-'}</span>
@@ -309,6 +340,7 @@ function MainMarketRenderer({
                 className="justify-between h-auto py-3 px-4"
                 onClick={() => pair.under && onSelect(fixture, pair.under.selection, pair.under.odds, pair.under.label)}
                 disabled={!pair.under}
+                data-testid={`button-asian-total-under-${line}`}
               >
                 <span className="font-medium">{line}</span>
                 <span className="text-primary font-semibold">{pair.under?.odds.toFixed(2) || '-'}</span>
@@ -512,13 +544,35 @@ function MainMarketRenderer({
   };
   
   const displayName = getMarketDisplayName(market.name);
+  const isAsianTotal = /asian\s*total|total.*asian/i.test(market.name);
   
   return (
     <Accordion type="multiple" defaultValue={[`item-${market.name}`]}>
       <AccordionItem value={`item-${market.name}`} className="border rounded-lg mb-3 px-4">
-        <AccordionTrigger className="text-base font-semibold hover:no-underline">
-          {displayName}
-        </AccordionTrigger>
+        <div className="flex items-center justify-between py-4">
+          <AccordionTrigger className="text-base font-semibold hover:no-underline flex-1 py-0 [&>svg]:hidden">
+            {displayName}
+          </AccordionTrigger>
+          {isAsianTotal && (
+            <div className="flex items-center gap-1 mr-2" onClick={(e) => e.stopPropagation()}>
+              <button
+                onClick={() => setAsianTotalView('table')}
+                className={`text-sm px-2 py-1 rounded ${asianTotalView === 'table' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+                data-testid="button-asian-total-table-view"
+              >
+                Table
+              </button>
+              <button
+                onClick={() => setAsianTotalView('all')}
+                className={`text-sm px-2 py-1 rounded ${asianTotalView === 'all' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+                data-testid="button-asian-total-all-view"
+              >
+                All
+              </button>
+            </div>
+          )}
+          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200" />
+        </div>
         <AccordionContent className="pb-4">
           {renderContent()}
         </AccordionContent>
