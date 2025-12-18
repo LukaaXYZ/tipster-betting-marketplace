@@ -215,6 +215,7 @@ type GoalsMarketType =
   | 'first-half-goals' // First Half Over/Under
   | 'second-half-goals' // Second Half Over/Under
   | 'team-total' // Home/Away team totals
+  | 'result-total' // 1x2 & Total (Match Result + Over/Under combined)
   | 'exact-team-goals' // Exact goals per team
   | 'correct-score' // Correct score
   | 'goals-both-halves' // Goals in both halves
@@ -227,6 +228,8 @@ type GoalsMarketType =
 function classifyGoalsMarket(marketName: string): GoalsMarketType {
   const lower = marketName.toLowerCase();
   
+  // 1x2 & Total / Result & Total - combined match result + over/under (check early)
+  if (/1x2\s*[&+]\s*total|result\s*[&\/]\s*total|match.*total\s*goals|total.*match\s*result/i.test(lower)) return 'result-total';
   // Asian Total must be checked before total-goals (more specific)
   if (/asian\s*total|asian\s*(over|under)|total\s*goals?\s*asian/i.test(lower)) return 'asian-total';
   if (isGoalscorerMarket(marketName)) return 'goalscorer';
@@ -261,6 +264,7 @@ function getGoalsMarketDisplayName(marketName: string): string {
     case 'first-half-goals': return 'First Half Goals';
     case 'second-half-goals': return 'Second Half Goals';
     case 'team-total': return 'Team Total Goals';
+    case 'result-total': return '1x2 & Total';
     case 'exact-team-goals': return 'Exact Team Goals';
     case 'correct-score': return 'Correct Score';
     case 'goals-both-halves': return 'Goals in Both Halves';
@@ -692,6 +696,35 @@ function GoalsMarketRenderer({
             onSelect={onSelect}
             testIdPrefix={ttTestPrefix}
           />
+        );
+        
+      case 'result-total':
+        // 1x2 & Total - combined match result + over/under (Stake.com style 3-column grid)
+        // Labels format: "Team A & Under 1.5", "Draw & Over 2.5", etc.
+        return (
+          <div className="grid grid-cols-3 gap-2">
+            {options.map((opt, idx) => {
+              // Replace Home/Away with team names in labels
+              let resultTotalLabel = opt.label;
+              resultTotalLabel = resultTotalLabel.replace(/\bhome\b/gi, fixture.homeTeam.name);
+              resultTotalLabel = resultTotalLabel.replace(/\baway\b/gi, fixture.awayTeam.name);
+              resultTotalLabel = resultTotalLabel.replace(/\b1\b/g, fixture.homeTeam.name);
+              resultTotalLabel = resultTotalLabel.replace(/\b2\b/g, fixture.awayTeam.name);
+              
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className="justify-between h-auto py-3 px-3"
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, resultTotalLabel)}
+                  data-testid={`button-result-total-${idx}`}
+                >
+                  <span className="font-medium text-sm truncate flex-1 text-left">{resultTotalLabel}</span>
+                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
+          </div>
         );
         
       case 'exact-team-goals':
@@ -2367,6 +2400,7 @@ export default function CreateSlip() {
                                     const GOALS_MARKET_ORDER = [
                                       'asian-total',
                                       'team-total', // Right after Asian Total per Stake.com
+                                      'result-total', // 1x2 & Total comes after team totals
                                       'total-goals',
                                       'btts',
                                       'exact-goals',

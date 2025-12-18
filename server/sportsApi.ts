@@ -605,6 +605,9 @@ const POPULAR_MARKETS = new Set([
   'BTTS',
   'Asian Total',
   'Asian Handicap',
+  '1x2 & Total',
+  'Result/Total Goals',
+  'Match Result & Total',
   
   // Goals markets
   'Over/Under 1.5',
@@ -704,6 +707,12 @@ export function filterPopularMarkets(odds: TransformedOdds): TransformedOdds {
       if ((lowerName.startsWith('total - home') || lowerName.startsWith('total - away')) ||
           ((lowerName.includes('home') || lowerName.includes('away')) &&
            (lowerName.includes('total') || lowerName.includes('exact goals')))) {
+        return true;
+      }
+      
+      // Keep 1x2 & Total / Result & Total combined markets
+      if ((lowerName.includes('1x2') && lowerName.includes('total')) ||
+          (lowerName.includes('result') && lowerName.includes('total'))) {
         return true;
       }
       
