@@ -691,18 +691,27 @@ function GoalsMarketRenderer({
         // 1st Half Exact Goals - 3-column grid (0, 1, 2, 3+)
         return (
           <div className="grid grid-cols-3 gap-2">
-            {options.map((opt, idx) => (
-              <Button
-                key={idx}
-                variant="outline"
-                className="justify-between h-auto py-3 px-3"
-                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                data-testid={`button-goals-1h-exact-${idx}`}
-              >
-                <span className="font-medium text-sm">{opt.label}</span>
-                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-              </Button>
-            ))}
+            {options.map((opt, idx) => {
+              // Transform labels like "more 4" to "4+"
+              let exactLabel = opt.label;
+              const moreMatch = exactLabel.match(/more\s*(\d+)/i);
+              if (moreMatch) {
+                exactLabel = `${moreMatch[1]}+`;
+              }
+              
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className="justify-between h-auto py-3 px-3"
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, exactLabel)}
+                  data-testid={`button-goals-1h-exact-${idx}`}
+                >
+                  <span className="font-medium text-sm">{exactLabel}</span>
+                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
         
@@ -757,18 +766,27 @@ function GoalsMarketRenderer({
         // Grid of buttons (0, 1, 2, 3, 4, 5, 6+) - 3 columns
         return (
           <div className="grid grid-cols-3 gap-2">
-            {options.map((opt, idx) => (
-              <Button
-                key={idx}
-                variant="outline"
-                className="justify-between h-auto py-3 px-3"
-                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                data-testid={`button-goals-exact-${idx}`}
-              >
-                <span className="font-medium text-sm">{opt.label}</span>
-                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-              </Button>
-            ))}
+            {options.map((opt, idx) => {
+              // Transform labels like "more 6" to "6+"
+              let egLabel = opt.label;
+              const egMatch = egLabel.match(/more\s*(\d+)/i);
+              if (egMatch) {
+                egLabel = `${egMatch[1]}+`;
+              }
+              
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className="justify-between h-auto py-3 px-3"
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, egLabel)}
+                  data-testid={`button-goals-exact-${idx}`}
+                >
+                  <span className="font-medium text-sm">{egLabel}</span>
+                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
         
