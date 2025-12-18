@@ -2948,21 +2948,6 @@ export default function CreateSlip() {
                             </div>
                           </div>
 
-                          {hasRealOdds && (
-                            <div className="flex items-center justify-between mb-4 px-1">
-                              <span className="text-sm text-muted-foreground" data-testid="text-market-count">
-                                Showing {matchOdds?.markets?.length || 0} markets
-                              </span>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setShowAllMarkets(!showAllMarkets)}
-                                data-testid="button-toggle-all-markets"
-                              >
-                                {showAllMarkets ? 'Show Popular' : 'Show All Markets'}
-                              </Button>
-                            </div>
-                          )}
 
                           {/* Tabs for bet categories */}
                           <Tabs value={betCategory} onValueChange={setBetCategory}>
