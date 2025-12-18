@@ -307,10 +307,10 @@ function getGoalsMarketDisplayName(marketName: string, fixture?: ApiFixture): st
     case 'first-half-exact-goals': return '1st Half - Exact Goals';
     case 'second-half-exact-goals': return '2nd Half - Exact Goals';
     case 'highest-scoring-half': return 'Highest Scoring Half';
-    case 'clean-sheet-home': return `${fixture?.homeTeam || 'Home'} Clean Sheet`;
-    case 'clean-sheet-away': return `${fixture?.awayTeam || 'Away'} Clean Sheet`;
-    case 'home-exact-goals': return `${fixture?.homeTeam || 'Home'} Exact Goals`;
-    case 'away-exact-goals': return `${fixture?.awayTeam || 'Away'} Exact Goals`;
+    case 'clean-sheet-home': return `${fixture?.homeTeam?.name || 'Home'} Clean Sheet`;
+    case 'clean-sheet-away': return `${fixture?.awayTeam?.name || 'Away'} Clean Sheet`;
+    case 'home-exact-goals': return `${fixture?.homeTeam?.name || 'Home'} Exact Goals`;
+    case 'away-exact-goals': return `${fixture?.awayTeam?.name || 'Away'} Exact Goals`;
     case 'first-goal': return '1st Goal';
     case 'last-goal': return 'Last Goal';
     case 'exact-goals': return 'Exact Goals';
