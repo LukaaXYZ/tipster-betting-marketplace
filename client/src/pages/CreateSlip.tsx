@@ -324,26 +324,24 @@ function TeamTotalCard({
   });
   
   return (
-    <Card className="overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/30">
-        <span className="font-semibold text-sm">{teamName} Total</span>
-        <div className="flex items-center gap-2">
-          <button
-            className={`text-xs font-medium px-2 py-1 rounded ${viewMode === 'table' ? 'text-foreground' : 'text-muted-foreground'}`}
-            onClick={() => setViewMode('table')}
-          >
-            Table
-          </button>
-          <button
-            className={`text-xs font-medium px-2 py-1 rounded ${viewMode === 'all' ? 'text-foreground' : 'text-muted-foreground'}`}
-            onClick={() => setViewMode('all')}
-          >
-            All
-          </button>
-        </div>
+    <div className="space-y-2">
+      {/* Table/All toggle - no redundant header since accordion shows team name */}
+      <div className="flex items-center justify-end gap-2 mb-2">
+        <button
+          className={`text-xs font-medium px-2 py-1 rounded ${viewMode === 'table' ? 'text-foreground' : 'text-muted-foreground'}`}
+          onClick={() => setViewMode('table')}
+        >
+          Table
+        </button>
+        <button
+          className={`text-xs font-medium px-2 py-1 rounded ${viewMode === 'all' ? 'text-foreground' : 'text-muted-foreground'}`}
+          onClick={() => setViewMode('all')}
+        >
+          All
+        </button>
       </div>
       
-      <div className="p-3">
+      <div>
         {viewMode === 'table' ? (
           <div className="space-y-2">
             {/* Column headers */}
@@ -396,7 +394,7 @@ function TeamTotalCard({
           </div>
         )}
       </div>
-    </Card>
+    </div>
   );
 }
 
@@ -413,7 +411,16 @@ function GoalsMarketRenderer({
   const [overUnderView, setOverUnderView] = useState<'table' | 'all'>('table');
   const [scoreSearch, setScoreSearch] = useState(''); // For correct-score search
   const marketType = classifyGoalsMarket(market.name);
-  const displayName = getGoalsMarketDisplayName(market.name);
+  
+  // For team-total, use actual team name + "Total" instead of generic "Team Total Goals"
+  let displayName = getGoalsMarketDisplayName(market.name);
+  if (marketType === 'team-total') {
+    const isHomeTeamTotal = /home/i.test(market.name);
+    const isAwayTeamTotal = /away/i.test(market.name);
+    displayName = isHomeTeamTotal ? `${fixture.homeTeam.name} Total` : 
+                  isAwayTeamTotal ? `${fixture.awayTeam.name} Total` : 
+                  market.name;
+  }
   const options = market.options;
   
   const renderContent = () => {
