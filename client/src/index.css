@@ -121,8 +121,8 @@
   --destructive-border: hsl(var(--destructive));
   --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
 
-  /* Odds display color - darker green for light mode visibility */
-  --odds: 142 76% 32%;
+  /* Odds display color - darker neon green for light mode visibility */
+  --odds: 66 88% 38%;
 }
 
 .dark {
