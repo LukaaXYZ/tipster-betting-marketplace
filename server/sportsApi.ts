@@ -629,6 +629,8 @@ const POPULAR_MARKETS = new Set([
   'Clean Sheet - Away',
   'Home Team Exact Goals Number',
   'Away Team Exact Goals Number',
+  'Winning Margin',
+  'Odd/Even',
   'First Goal',
   '1st Goal',
   'Last Goal',

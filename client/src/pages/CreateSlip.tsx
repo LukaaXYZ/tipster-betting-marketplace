@@ -220,6 +220,7 @@ type GoalsMarketType =
   | 'clean-sheet-away' // Away Team Clean Sheet (Yes/No)
   | 'home-exact-goals' // Home Team Exact Goals (0, 1, 2, 3+)
   | 'away-exact-goals' // Away Team Exact Goals (0, 1, 2, 3+)
+  | 'winning-margin' // Winning Margin (Home by 1/2/3+, Away by 1/2/3+, Draw)
   | 'first-goal' // First Goal / First Team to Score
   | 'last-goal' // Last Goal / Last Team to Score
   | 'exact-goals' // Exact total goals
@@ -278,6 +279,8 @@ function classifyGoalsMarket(marketName: string): GoalsMarketType {
   if (/home\s*team\s*exact\s*goals/i.test(lower)) return 'home-exact-goals';
   // Away Team Exact Goals
   if (/away\s*team\s*exact\s*goals/i.test(lower)) return 'away-exact-goals';
+  // Winning Margin
+  if (/winning\s*margin/i.test(lower)) return 'winning-margin';
   // First Goal / First Team to Score
   if (/first\s*(goal|team\s*to\s*score)|1st\s*goal/i.test(lower)) return 'first-goal';
   // Last Goal / Last Team to Score
@@ -311,6 +314,7 @@ function getGoalsMarketDisplayName(marketName: string, fixture?: ApiFixture): st
     case 'clean-sheet-away': return `${fixture?.awayTeam?.name || 'Away'} Clean Sheet`;
     case 'home-exact-goals': return `${fixture?.homeTeam?.name || 'Home'} Exact Goals`;
     case 'away-exact-goals': return `${fixture?.awayTeam?.name || 'Away'} Exact Goals`;
+    case 'winning-margin': return 'Winning Margin';
     case 'first-goal': return '1st Goal';
     case 'last-goal': return 'Last Goal';
     case 'exact-goals': return 'Exact Goals';
@@ -899,6 +903,90 @@ function GoalsMarketRenderer({
                 <span className="text-primary font-semibold">{item.option.odds.toFixed(2)}</span>
               </Button>
             ))}
+          </div>
+        );
+        
+      case 'winning-margin':
+        // Winning Margin - 3-column table (Home, Away, Draw)
+        // API format: "1 by 1" = Home by 1, "2 by 1" = Away by 1, "Score Draw", "Draw"
+        const homeMargins = options.filter(o => /^1\s*by/i.test(o.label));
+        const awayMargins = options.filter(o => /^2\s*by/i.test(o.label));
+        const drawOptions = options.filter(o => /draw/i.test(o.label));
+        
+        // Sort margins by number (1, 2, 3, 4+)
+        const sortMargins = (opts: MarketOption[]) => {
+          return [...opts].sort((a, b) => {
+            const aMatch = a.label.match(/by\s*(\d+)/);
+            const bMatch = b.label.match(/by\s*(\d+)/);
+            const aNum = aMatch ? parseInt(aMatch[1]) : 99;
+            const bNum = bMatch ? parseInt(bMatch[1]) : 99;
+            return aNum - bNum;
+          });
+        };
+        
+        const sortedHomeMargins = sortMargins(homeMargins);
+        const sortedAwayMargins = sortMargins(awayMargins);
+        
+        // Format label: "1 by 2" -> "by 2", "1 by 4+" -> "by 3+"
+        const formatMarginLabel = (label: string) => {
+          const match = label.match(/by\s*(\d+\+?)/i);
+          return match ? `by ${match[1]}` : label;
+        };
+        
+        const maxRows = Math.max(sortedHomeMargins.length, sortedAwayMargins.length, drawOptions.length > 0 ? 1 : 0);
+        
+        return (
+          <div className="space-y-0">
+            {/* Header */}
+            <div className="grid grid-cols-3 gap-2 mb-2">
+              <div className="text-sm text-muted-foreground text-center font-medium py-2">{fixture.homeTeam.name}</div>
+              <div className="text-sm text-muted-foreground text-center font-medium py-2">{fixture.awayTeam.name}</div>
+              <div className="text-sm text-muted-foreground text-center font-medium py-2">Draw</div>
+            </div>
+            {/* Rows */}
+            {Array.from({ length: maxRows }).map((_, idx) => {
+              const homeOpt = sortedHomeMargins[idx];
+              const awayOpt = sortedAwayMargins[idx];
+              const drawOpt = idx === 0 ? drawOptions[0] : undefined;
+              
+              return (
+                <div key={idx} className="grid grid-cols-3 gap-2 mb-1">
+                  {homeOpt ? (
+                    <Button
+                      variant="outline"
+                      className="justify-between h-auto py-3 px-3"
+                      onClick={() => onSelect(fixture, homeOpt.selection, homeOpt.odds, `${fixture.homeTeam.name} ${formatMarginLabel(homeOpt.label)}`)}
+                      data-testid={`button-wm-home-${idx}`}
+                    >
+                      <span className="font-medium text-sm">{formatMarginLabel(homeOpt.label)}</span>
+                      <span className="text-primary font-semibold">{homeOpt.odds.toFixed(2)}</span>
+                    </Button>
+                  ) : <div />}
+                  {awayOpt ? (
+                    <Button
+                      variant="outline"
+                      className="justify-between h-auto py-3 px-3"
+                      onClick={() => onSelect(fixture, awayOpt.selection, awayOpt.odds, `${fixture.awayTeam.name} ${formatMarginLabel(awayOpt.label)}`)}
+                      data-testid={`button-wm-away-${idx}`}
+                    >
+                      <span className="font-medium text-sm">{formatMarginLabel(awayOpt.label)}</span>
+                      <span className="text-primary font-semibold">{awayOpt.odds.toFixed(2)}</span>
+                    </Button>
+                  ) : <div />}
+                  {drawOpt ? (
+                    <Button
+                      variant="outline"
+                      className="justify-between h-auto py-3 px-3"
+                      onClick={() => onSelect(fixture, drawOpt.selection, drawOpt.odds, 'Draw')}
+                      data-testid={`button-wm-draw-${idx}`}
+                    >
+                      <span className="font-medium text-sm">Draw</span>
+                      <span className="text-primary font-semibold">{drawOpt.odds.toFixed(2)}</span>
+                    </Button>
+                  ) : <div />}
+                </div>
+              );
+            })}
           </div>
         );
         
@@ -2351,7 +2439,7 @@ export default function CreateSlip() {
       'ht ft', 'correct score', 'first half', 'second half', '1st half', '2nd half',
       'halftime', 'half time', 'exact', 'clean sheet', 'to score', 'scorer',
       'anytime', 'first goal', 'last goal', 'winning margin', 'goal line',
-      'highest'
+      'highest', 'margin', 'odd', 'even'
     ];
     if (goalPatterns.some(p => lowerName.includes(p))) return 'goals';
     
@@ -2833,11 +2921,12 @@ export default function CreateSlip() {
                                       'clean-sheet-away', // Away Team Clean Sheet
                                       'home-exact-goals', // Home Team Exact Goals
                                       'away-exact-goals', // Away Team Exact Goals
+                                      'winning-margin', // Winning Margin
+                                      'odd-even', // Odd/Even
                                       'first-goal', // 1st Goal
                                       'last-goal', // Last Goal
                                       'total-goals',
                                       'exact-goals',
-                                      'odd-even',
                                       'btts-over',
                                       'first-half-goals',
                                       'second-half-goals',
