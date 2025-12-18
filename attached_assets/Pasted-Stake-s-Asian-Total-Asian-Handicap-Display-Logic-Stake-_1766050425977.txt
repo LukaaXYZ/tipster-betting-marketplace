@@ -1,0 +1,188 @@
+Stake's Asian Total & Asian Handicap Display Logic
+Stake (and most professional sportsbooks) use dynamic line selection based on:
+
+Match competitiveness (favorites vs underdogs)
+Expected goal range
+Market liquidity/popularity
+Asian Total (Over/Under) - Stake's Pattern
+For low-scoring expected matches (defensive teams):
+
+Shows: 1.5, 2.0, 2.5, 3.0
+Sometimes adds: 1.75, 2.25
+For normal matches:
+
+Shows: 2.0, 2.5, 3.0, 3.5
+Sometimes adds: 2.25, 2.75
+For high-scoring expected matches:
+
+Shows: 2.5, 3.0, 3.5, 4.0, 4.5
+Sometimes adds: 3.25, 3.75
+Asian Handicap - Stake's Pattern
+For balanced matches (close odds):
+
+Shows: 0, +0.5/-0.5, +1/-1
+Sometimes adds: +0.25/-0.25
+For matches with clear favorite:
+
+Shows: -1.5/+1.5, -2/+2, -2.5/+2.5
+Sometimes adds: -1.25/+1.25, -1.75/+1.75
+For heavy favorites:
+
+Shows: -2.5/+2.5, -3/+3, -3.5/+3.5
+The Problem with Your Current Display
+You're showing ALL lines from the API (probably 10-20 lines), while Stake shows 3-6 relevant lines.
+
+Implement Stake-like Filtering
+In your server/sportsApi.ts, add this intelligent filtering:
+
+ts
+// Add this function after transformFullOdds
+export function getRelevantAsianLines(
+  markets: TransformedMarket[], 
+  matchContext?: { 
+    homeOdds?: number;  // 1X2 home odds
+    awayOdds?: number;  // 1X2 away odds
+  }
+): TransformedMarket[] {
+  
+  // Determine match profile based on 1X2 odds
+  const getMatchProfile = () => {
+    if (!matchContext?.homeOdds || !matchContext?.awayOdds) return 'balanced';
+    
+    const favorite = Math.min(matchContext.homeOdds, matchContext.awayOdds);
+    const underdog = Math.max(matchContext.homeOdds, matchContext.awayOdds);
+    const ratio = underdog / favorite;
+    
+    if (ratio < 1.5) return 'balanced';      // Close match
+    if (ratio < 3.0) return 'clear_favorite'; // Clear favorite
+    return 'heavy_favorite';                  // Heavy favorite
+  };
+  
+  const profile = getMatchProfile();
+  
+  return markets.map(market => {
+    const lowerName = market.name.toLowerCase();
+    
+    // Filter Asian Total lines
+    if (lowerName.includes('total') || lowerName.includes('over/under')) {
+      const relevantLines = market.outcomes.filter(outcome => {
+        const line = outcome.line;
+        if (!line) return false;
+        
+        // Always show main lines
+        if ([2.5, 3.5].includes(line)) return true;
+        
+        // Profile-based selection
+        if (profile === 'balanced') {
+          return [2.0, 2.5, 3.0, 3.5].includes(line);
+        } else if (profile === 'clear_favorite') {
+          return [2.5, 3.0, 3.5, 4.0].includes(line);
+        } else {
+          return [3.5, 4.0, 4.5, 5.0].includes(line);
+        }
+      });
+      
+      return { ...market, outcomes: relevantLines };
+    }
+    
+    // Filter Asian Handicap lines
+    if (lowerName.includes('asian handicap') || lowerName.includes('handicap')) {
+      const relevantLines = market.outcomes.filter(outcome => {
+        const line = Math.abs(outcome.line || 0);
+        
+        if (profile === 'balanced') {
+          return line <= 1.5; // Show 0, 0.5, 1, 1.5
+        } else if (profile === 'clear_favorite') {
+          return line >= 0.5 && line <= 2.5; // Show 0.5 to 2.5
+        } else {
+          return line >= 1.5 && line <= 3.5; // Show 1.5 to 3.5
+        }
+      });
+      
+      return { ...market, outcomes: relevantLines };
+    }
+    
+    return market; // Return other markets unchanged
+  });
+}
+// Update getMatchFullOdds to use smart filtering
+export async function getMatchFullOdds(
+  matchId: string, 
+  options?: { 
+    allMarkets?: boolean;
+    matchContext?: { homeOdds?: number; awayOdds?: number; }
+  }
+): Promise<TransformedOdds> {
+  try {
+    const raw = await getFullOdds(matchId);
+    let transformed = transformFullOdds(matchId, raw);
+    
+    // Apply smart Asian line filtering
+    if (!options?.allMarkets) {
+      transformed = {
+        ...transformed,
+        markets: getRelevantAsianLines(transformed.markets, options?.matchContext)
+      };
+      
+      // Then apply popular market filter
+      transformed = filterPopularMarkets(transformed);
+    }
+    
+    return transformed;
+  } catch (error) {
+    console.error('Error fetching full odds for match', matchId, error);
+    return { matchId, markets: [] };
+  }
+}
+Frontend: Pass match context for smart filtering
+In CreateSlip.tsx, update your odds query:
+
+tsx
+const { data: oddsData, isLoading: oddsLoading } = useQuery<{ odds: ApiOdds }>({
+  queryKey: ['fullOdds', selectedFixture?.id, showAllMarkets],
+  queryFn: async () => {
+    const matchId = selectedFixture?.id;
+    if (!matchId) return { odds: { matchId: "", markets: [] } };
+    
+    // First, get basic odds to understand match profile
+    let matchContext = {};
+    try {
+      const basicRes = await fetch(`/api/sports/odds/${matchId}`);
+      if (basicRes.ok) {
+        const basicData = await basicRes.json();
+        const h2h = basicData.odds?.markets?.find(m => 
+          m.name.toLowerCase().includes('match') || 
+          m.name.toLowerCase().includes('1x2')
+        );
+        if (h2h) {
+          const home = h2h.outcomes.find(o => o.label.includes('Home'));
+          const away = h2h.outcomes.find(o => o.label.includes('Away'));
+          matchContext = {
+            homeOdds: home?.odds,
+            awayOdds: away?.odds
+          };
+        }
+      }
+    } catch (e) {
+      console.warn('Could not get match context');
+    }
+    
+    // Now get full odds with context
+    const url = showAllMarkets 
+      ? `/api/sports/full-odds/${matchId}?all=true`
+      : `/api/sports/full-odds/${matchId}`;
+    
+    const fullRes = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ matchContext })
+    });
+    
+    if (fullRes.ok) return fullRes.json();
+    
+    // Fallback
+    const basicRes = await fetch(`/api/sports/odds/${matchId}`);
+    return basicRes.json();
+  },
+  enabled: !!selectedFixture?.id,
+});

@@ -604,6 +604,7 @@ const POPULAR_MARKETS = new Set([
   'Both Teams to Score',
   'BTTS',
   'Asian Total',
+  'Asian Handicap',
   
   // Goals markets
   'Over/Under 1.5',
@@ -814,6 +815,86 @@ function consolidateAsianTotal(markets: TransformedMarket[]): TransformedMarket[
   return otherMarkets;
 }
 
+// Consolidate Asian Handicap markets into single market (like "Asian Handicap +0.5", "Asian Handicap -1.5" -> "Asian Handicap")
+function consolidateAsianHandicap(markets: TransformedMarket[]): TransformedMarket[] {
+  const asianHandicapOutcomes: TransformedOutcome[] = [];
+  const otherMarkets: TransformedMarket[] = [];
+  
+  for (const market of markets) {
+    const lowerName = market.name.toLowerCase();
+    
+    // Match full-time Asian Handicap markets (not half-specific, corners, or cards)
+    const isAsianHandicap = lowerName.includes('asian handicap');
+    const isFullTime = !lowerName.includes('half') && 
+      !lowerName.includes('1st') && 
+      !lowerName.includes('2nd') &&
+      !lowerName.includes('corner') &&
+      !lowerName.includes('card');
+    
+    if (isAsianHandicap && isFullTime) {
+      // Extract line from market name (e.g., "Asian Handicap +0.5" -> +0.5)
+      const lineMatch = market.name.match(/([+-]?[\d.]+)$/);
+      const marketLine = lineMatch ? parseFloat(lineMatch[1]) : null;
+      
+      // Also try to extract line from outcome label (e.g., "Home +0.5" or "+0.5")
+      const extractOutcomeLineFromLabel = (label: string): number | null => {
+        const match = label.match(/([+-]?[\d.]+)/);
+        return match ? parseFloat(match[1]) : null;
+      };
+      
+      // Add outcomes with line info
+      for (const outcome of market.outcomes) {
+        // Try: market line -> outcome.line -> line extracted from label
+        const labelLine = extractOutcomeLineFromLabel(outcome.label);
+        const effectiveLine = marketLine ?? outcome.line ?? labelLine;
+        
+        // Skip outcomes without any line information
+        if (effectiveLine === null || effectiveLine === undefined) {
+          continue;
+        }
+        
+        // Determine if home or away based on label
+        const lowerLabel = outcome.label.toLowerCase();
+        const isHome = lowerLabel.includes('home') || lowerLabel === '1' || lowerLabel.startsWith('home');
+        const teamIndicator = isHome ? 'Home' : 'Away';
+        
+        // Format label: "Home (+0.5)" or "Away (-0.5)"
+        const lineStr = effectiveLine >= 0 ? `+${effectiveLine}` : `${effectiveLine}`;
+        const formattedLabel = `${teamIndicator} (${lineStr})`;
+        
+        asianHandicapOutcomes.push({
+          ...outcome,
+          label: formattedLabel,
+          line: effectiveLine,
+        });
+      }
+    } else {
+      otherMarkets.push(market);
+    }
+  }
+  
+  // If we found Asian Handicap outcomes, create the consolidated market
+  if (asianHandicapOutcomes.length > 0) {
+    // Sort by absolute line value (0, 0.25, 0.5, etc.), then Home before Away
+    asianHandicapOutcomes.sort((a, b) => {
+      const aLine = Math.abs(a.line ?? 999);
+      const bLine = Math.abs(b.line ?? 999);
+      if (aLine !== bLine) return aLine - bLine;
+      const aIsHome = a.label.toLowerCase().includes('home');
+      const bIsHome = b.label.toLowerCase().includes('home');
+      return aIsHome === bIsHome ? 0 : aIsHome ? -1 : 1;
+    });
+    
+    otherMarkets.push({
+      name: 'Asian Handicap',
+      marketKey: 'asian_handicap',
+      outcomes: asianHandicapOutcomes,
+    });
+  }
+  
+  return otherMarkets;
+}
+
 // Get full odds with market filtering option
 export async function getMatchFullOdds(matchId: string, allMarkets = false): Promise<TransformedOdds> {
   try {
@@ -825,6 +906,9 @@ export async function getMatchFullOdds(matchId: string, allMarkets = false): Pro
     
     // Consolidate Goals Over/Under markets into Asian Total
     transformed = { ...transformed, markets: consolidateAsianTotal(transformed.markets) };
+    
+    // Consolidate Asian Handicap markets into single Asian Handicap
+    transformed = { ...transformed, markets: consolidateAsianHandicap(transformed.markets) };
     
     // Sort outcomes within markets
     transformed = { ...transformed, markets: sortMarketOutcomes(transformed.markets) };

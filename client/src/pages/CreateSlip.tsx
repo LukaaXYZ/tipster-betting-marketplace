@@ -352,32 +352,41 @@ function MainMarketRenderer({
       );
     }
     
-    // Asian Handicap - group by team with Table/All toggle
-    const homeTeamOptions = options.filter(o => 
-      o.label.toLowerCase().includes(fixture.homeTeam.name.toLowerCase()) ||
-      o.label.includes(fixture.homeTeam.abbr)
-    );
-    const awayTeamOptions = options.filter(o => 
-      o.label.toLowerCase().includes(fixture.awayTeam.name.toLowerCase()) ||
-      o.label.includes(fixture.awayTeam.abbr)
-    );
+    // Asian Handicap - filter by Home/Away keyword, extract handicap from parentheses
+    // Labels format: "Home (+0.5)", "Away (-0.5)", etc.
+    const homeOptions = options.filter(o => o.label.toLowerCase().startsWith('home'));
+    const awayOptions = options.filter(o => o.label.toLowerCase().startsWith('away'));
     
-    // Sort options by handicap value
+    // Extract handicap from label like "Home (+0.5)" -> "+0.5"
+    const extractHandicap = (label: string): string => {
+      const match = label.match(/\(([+-]?[\d.]+)\)/);
+      return match ? match[1] : label;
+    };
+    
+    // Sort options by handicap value (absolute value for cleaner display)
     const sortByHandicap = (opts: MarketOption[]) => {
       return [...opts].sort((a, b) => {
-        const aMatch = a.label.match(/[+-]?[\d.]+/);
-        const bMatch = b.label.match(/[+-]?[\d.]+/);
-        const aVal = aMatch ? parseFloat(aMatch[0]) : 0;
-        const bVal = bMatch ? parseFloat(bMatch[0]) : 0;
-        return aVal - bVal;
+        const aHandicap = extractHandicap(a.label);
+        const bHandicap = extractHandicap(b.label);
+        const aVal = parseFloat(aHandicap) || 0;
+        const bVal = parseFloat(bHandicap) || 0;
+        return Math.abs(aVal) - Math.abs(bVal);
       });
     };
     
-    const sortedHomeOptions = sortByHandicap(homeTeamOptions);
-    const sortedAwayOptions = sortByHandicap(awayTeamOptions);
+    const sortedHomeOptions = sortByHandicap(homeOptions);
+    const sortedAwayOptions = sortByHandicap(awayOptions);
     
-    // If we can't split by team, just show in grid
-    if (homeTeamOptions.length === 0 && awayTeamOptions.length === 0) {
+    // Format label for "All" view: replace Home/Away with team name
+    const formatHandicapLabel = (opt: MarketOption): string => {
+      const handicap = extractHandicap(opt.label);
+      const isHome = opt.label.toLowerCase().startsWith('home');
+      const teamName = isHome ? fixture.homeTeam.name : fixture.awayTeam.name;
+      return `${teamName} (${handicap})`;
+    };
+    
+    // If we can't split, just show in grid
+    if (homeOptions.length === 0 && awayOptions.length === 0) {
       return (
         <div className="grid grid-cols-3 gap-2">
           {options.map((opt, idx) => (
@@ -395,28 +404,31 @@ function MainMarketRenderer({
       );
     }
     
-    // "All" view - 3-column grid with team name + handicap
+    // "All" view - 3-column grid with "Team Name (handicap)" format
     if (asianHandicapView === 'all') {
       const allOptions = [...options];
       return (
         <div className="grid grid-cols-3 gap-2">
-          {allOptions.map((opt, idx) => (
-            <Button
-              key={idx}
-              variant="outline"
-              className="justify-between h-auto py-3 px-3"
-              onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-              data-testid={`button-asian-handicap-all-${idx}`}
-            >
-              <span className="font-medium text-sm truncate flex-1 text-left">{opt.label}</span>
-              <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
-            </Button>
-          ))}
+          {allOptions.map((opt, idx) => {
+            const displayLabel = formatHandicapLabel(opt);
+            return (
+              <Button
+                key={idx}
+                variant="outline"
+                className="justify-between h-auto py-3 px-3"
+                onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
+                data-testid={`button-asian-handicap-all-${idx}`}
+              >
+                <span className="font-medium text-sm truncate flex-1 text-left">{displayLabel}</span>
+                <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
+              </Button>
+            );
+          })}
         </div>
       );
     }
     
-    // Table view (default) - two columns with team names
+    // Table view (default) - two columns with team names as headers
     const maxRows = Math.max(sortedHomeOptions.length, sortedAwayOptions.length);
     
     return (
@@ -430,8 +442,8 @@ function MainMarketRenderer({
         {Array.from({ length: maxRows }).map((_, idx) => {
           const homeOpt = sortedHomeOptions[idx];
           const awayOpt = sortedAwayOptions[idx];
-          const homeHandicap = homeOpt?.label.match(/[+-]?[\d.]+/)?.[0] || '';
-          const awayHandicap = awayOpt?.label.match(/[+-]?[\d.]+/)?.[0] || '';
+          const homeHandicap = homeOpt ? extractHandicap(homeOpt.label) : '';
+          const awayHandicap = awayOpt ? extractHandicap(awayOpt.label) : '';
           
           return (
             <div key={idx} className="grid grid-cols-2 gap-2 mb-1">
@@ -439,7 +451,7 @@ function MainMarketRenderer({
                 <Button
                   variant="outline"
                   className="justify-between h-auto py-3 px-4"
-                  onClick={() => onSelect(fixture, homeOpt.selection, homeOpt.odds, homeOpt.label)}
+                  onClick={() => onSelect(fixture, homeOpt.selection, homeOpt.odds, `${fixture.homeTeam.name} (${homeHandicap})`)}
                   data-testid={`button-asian-handicap-home-${idx}`}
                 >
                   <span className="font-medium">{homeHandicap}</span>
@@ -452,7 +464,7 @@ function MainMarketRenderer({
                 <Button
                   variant="outline"
                   className="justify-between h-auto py-3 px-4"
-                  onClick={() => onSelect(fixture, awayOpt.selection, awayOpt.odds, awayOpt.label)}
+                  onClick={() => onSelect(fixture, awayOpt.selection, awayOpt.odds, `${fixture.awayTeam.name} (${awayHandicap})`)}
                   data-testid={`button-asian-handicap-away-${idx}`}
                 >
                   <span className="font-medium">{awayHandicap}</span>
