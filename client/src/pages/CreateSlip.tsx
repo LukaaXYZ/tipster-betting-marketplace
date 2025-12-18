@@ -151,24 +151,38 @@ function GoalscorerDisplay({
   fixture: ApiFixture;
   onSelect: (fixture: any, selection: string, odds: number, label: string) => void;
 }) {
+  const [searchTerm, setSearchTerm] = useState('');
+  
   const sortedOutcomes = [...market.options].sort((a, b) => {
     const oddsA = typeof a.odds === 'number' ? a.odds : parseFloat(String(a.odds));
     const oddsB = typeof b.odds === 'number' ? b.odds : parseFloat(String(b.odds));
     return oddsA - oddsB;
   });
   
+  const filteredOutcomes = searchTerm 
+    ? sortedOutcomes.filter(o => o.label.toLowerCase().includes(searchTerm.toLowerCase()))
+    : sortedOutcomes;
+  
   const rows: MarketOption[][] = [];
-  for (let i = 0; i < sortedOutcomes.length; i += 3) {
-    rows.push(sortedOutcomes.slice(i, i + 3));
+  for (let i = 0; i < filteredOutcomes.length; i += 3) {
+    rows.push(filteredOutcomes.slice(i, i + 3));
   }
   
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
+      <Input
+        placeholder="Search players..."
+        value={searchTerm}
+        onChange={(e) => setSearchTerm(e.target.value)}
+        className="w-full"
+        data-testid="input-search-goalscorer"
+      />
+      
       {rows.map((row, rowIdx) => (
         <div key={rowIdx} className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {row.map((outcome, idx) => (
             <Button
-              key={idx}
+              key={`${rowIdx}-${idx}`}
               variant="outline"
               className="w-full justify-between h-12 px-4"
               onClick={() => onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
@@ -178,11 +192,12 @@ function GoalscorerDisplay({
               <span className="text-sm font-bold text-primary">{outcome.odds.toFixed(2)}</span>
             </Button>
           ))}
-          {row.length < 3 && Array(3 - row.length).fill(0).map((_, i) => (
-            <div key={`empty-${i}`} className="hidden md:block" />
-          ))}
         </div>
       ))}
+      
+      <div className="text-center text-sm text-muted-foreground">
+        Showing {filteredOutcomes.length} of {market.options.length}. Type to search all.
+      </div>
     </div>
   );
 }
