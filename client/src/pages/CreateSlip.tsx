@@ -2960,11 +2960,11 @@ export default function CreateSlip() {
                                       'home-exact-goals', // Home Team Exact Goals
                                       'away-exact-goals', // Away Team Exact Goals
                                       'winning-margin', // Winning Margin
+                                      'odd-even', // Odd/Even
                                       'home-odd-even', // Home Team Odd/Even
                                       'away-odd-even', // Away Team Odd/Even
                                       'home-score-both-halves', // Home to Score in Both Halves
                                       'away-score-both-halves', // Away to Score in Both Halves
-                                      'odd-even', // Odd/Even
                                       'first-goal', // 1st Goal
                                       'last-goal', // Last Goal
                                       'total-goals',
