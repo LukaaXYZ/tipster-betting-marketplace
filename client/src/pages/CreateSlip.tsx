@@ -206,6 +206,7 @@ function isGoalscorerMarket(marketName: string): boolean {
 
 // Goals Market Type Detection
 type GoalsMarketType = 
+  | 'asian-total' // Asian Total (Over/Under with lines)
   | 'total-goals' // Over/Under 
   | 'btts' // Both Teams to Score
   | 'exact-goals' // Exact total goals
@@ -226,6 +227,8 @@ type GoalsMarketType =
 function classifyGoalsMarket(marketName: string): GoalsMarketType {
   const lower = marketName.toLowerCase();
   
+  // Asian Total must be checked before total-goals (more specific)
+  if (/asian\s*total|asian\s*(over|under)|total\s*goals?\s*asian/i.test(lower)) return 'asian-total';
   if (isGoalscorerMarket(marketName)) return 'goalscorer';
   if (/correct\s*score/i.test(lower)) return 'correct-score';
   if (/clean\s*sheet/i.test(lower)) return 'clean-sheet';
@@ -249,6 +252,7 @@ function classifyGoalsMarket(marketName: string): GoalsMarketType {
 function getGoalsMarketDisplayName(marketName: string): string {
   const type = classifyGoalsMarket(marketName);
   switch (type) {
+    case 'asian-total': return 'Asian Total';
     case 'total-goals': return 'Total Goals Over/Under';
     case 'btts': return 'Both Teams to Score';
     case 'exact-goals': return 'Exact Goals';
@@ -288,6 +292,97 @@ function GoalsMarketRenderer({
     switch (marketType) {
       case 'goalscorer':
         return <GoalscorerDisplay market={market} fixture={fixture} onSelect={onSelect} />;
+      
+      case 'asian-total':
+        // Asian Total - Stake.com style two-column Over/Under with table/all toggle
+        const atOverOptions = options.filter(o => /over|o\s*\d/i.test(o.label));
+        const atUnderOptions = options.filter(o => /under|u\s*\d/i.test(o.label));
+        
+        const atLineMap = new Map<string, { over?: MarketOption; under?: MarketOption }>();
+        
+        atOverOptions.forEach(opt => {
+          const match = opt.label.match(/[\d.]+/);
+          if (match) {
+            const line = match[0];
+            if (!atLineMap.has(line)) atLineMap.set(line, {});
+            atLineMap.get(line)!.over = opt;
+          }
+        });
+        
+        atUnderOptions.forEach(opt => {
+          const match = opt.label.match(/[\d.]+/);
+          if (match) {
+            const line = match[0];
+            if (!atLineMap.has(line)) atLineMap.set(line, {});
+            atLineMap.get(line)!.under = opt;
+          }
+        });
+        
+        // Sort by line value, limit to max 4, and only show complete pairs
+        const AT_MAX_LINE = 4;
+        const atSortedLines = Array.from(atLineMap.entries())
+          .filter(([line, pair]) => parseFloat(line) <= AT_MAX_LINE && pair.over && pair.under)
+          .sort((a, b) => parseFloat(a[0]) - parseFloat(b[0]));
+        
+        // Build flat list for "All" view
+        const atAllOptions: MarketOption[] = [];
+        atSortedLines.forEach(([_, pair]) => {
+          if (pair.over) atAllOptions.push(pair.over);
+          if (pair.under) atAllOptions.push(pair.under);
+        });
+        
+        if (overUnderView === 'all') {
+          return (
+            <div className="grid grid-cols-3 gap-2">
+              {atAllOptions.map((opt, idx) => (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className="justify-between h-auto py-3 px-3"
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                  data-testid={`button-goals-asian-total-all-${idx}`}
+                >
+                  <span className="font-medium text-sm">{opt.label}</span>
+                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
+                </Button>
+              ))}
+            </div>
+          );
+        }
+        
+        // Table view (default) - two-column Over/Under layout
+        return (
+          <div className="space-y-0">
+            <div className="grid grid-cols-2 gap-2 mb-2">
+              <div className="text-sm text-muted-foreground text-center font-medium py-2">Over</div>
+              <div className="text-sm text-muted-foreground text-center font-medium py-2">Under</div>
+            </div>
+            {atSortedLines.map(([line, pair], idx) => (
+              <div key={idx} className="grid grid-cols-2 gap-2 mb-1">
+                <Button
+                  variant="outline"
+                  className="justify-between h-auto py-3 px-4"
+                  onClick={() => pair.over && onSelect(fixture, pair.over.selection, pair.over.odds, pair.over.label)}
+                  disabled={!pair.over}
+                  data-testid={`button-goals-asian-total-over-${line}`}
+                >
+                  <span className="font-medium">{line}</span>
+                  <span className="text-primary font-semibold">{pair.over?.odds.toFixed(2) || '-'}</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  className="justify-between h-auto py-3 px-4"
+                  onClick={() => pair.under && onSelect(fixture, pair.under.selection, pair.under.odds, pair.under.label)}
+                  disabled={!pair.under}
+                  data-testid={`button-goals-asian-total-under-${line}`}
+                >
+                  <span className="font-medium">{line}</span>
+                  <span className="text-primary font-semibold">{pair.under?.odds.toFixed(2) || '-'}</span>
+                </Button>
+              </div>
+            ))}
+          </div>
+        );
         
       case 'btts':
       case 'btts-over':
@@ -715,7 +810,7 @@ function GoalsMarketRenderer({
     }
   };
   
-  const isOverUnderType = ['total-goals', 'first-half-goals', 'second-half-goals'].includes(marketType);
+  const isOverUnderType = ['asian-total', 'total-goals', 'first-half-goals', 'second-half-goals'].includes(marketType);
   
   return (
     <Accordion type="multiple" defaultValue={options.length <= 12 ? [`goals-${market.name}`] : []}>
@@ -1700,6 +1795,12 @@ export default function CreateSlip() {
       };
 
       result[category].push(formattedMarket);
+      
+      // Duplicate Asian Total to goals tab (first market in Goals)
+      // Only duplicate if not already in goals category, and clone to avoid shared references
+      if (category !== 'goals' && /asian\s*total|asian\s*(over|under)|total\s*goals?\s*asian/i.test(market.name)) {
+        result.goals.push({ ...formattedMarket, options: [...formattedMarket.options] });
+      }
     });
 
     return result;
@@ -2102,6 +2203,7 @@ export default function CreateSlip() {
                                 [...categorizedMarkets.goals]
                                   .sort((a, b) => {
                                     const GOALS_MARKET_ORDER = [
+                                      'asian-total',
                                       'total-goals',
                                       'btts',
                                       'exact-goals',
