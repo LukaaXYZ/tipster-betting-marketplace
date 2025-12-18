@@ -1,0 +1,76 @@
+Based on the DOM structure, the buttons are pushed right because the parent has justify-between. Here's how to center them:
+
+Change the parent div structure:
+Current (line ~1569):
+
+tsx
+<div className="flex items-center justify-between py-4">
+  <AccordionTrigger>Market Title</AccordionTrigger>
+  <div className="flex items-center gap-1 mr-2">
+    {/* Table/All buttons */}
+  </div>
+  <ChevronDown className="h-4 w-4" />
+</div>
+Fix - Use absolute positioning for centered buttons:
+
+tsx
+<div className="flex items-center justify-between py-4 relative">
+  <AccordionTrigger>Market Title</AccordionTrigger>
+  
+  {/* Center the buttons with absolute positioning */}
+  <div className="flex items-center gap-1 absolute left-1/2 transform -translate-x-1/2">
+    {/* Table/All buttons */}
+  </div>
+  
+  <ChevronDown className="h-4 w-4" />
+</div>
+Alternative - Use grid layout:
+tsx
+<div className="grid grid-cols-3 items-center py-4">
+  <AccordionTrigger className="justify-self-start">Market Title</AccordionTrigger>
+  
+  <div className="flex items-center gap-1 justify-self-center">
+    {/* Table/All buttons */}
+  </div>
+  
+  <ChevronDown className="h-4 w-4 justify-self-end" />
+</div>
+Simplest fix - Add flex-1 to title and empty spacer:
+tsx
+<div className="flex items-center justify-between py-4">
+  <AccordionTrigger className="flex-1">Market Title</AccordionTrigger>
+  
+  <div className="flex items-center gap-1">
+    {/* Table/All buttons - remove mr-2 */}
+  </div>
+  
+  <div className="flex-1 flex justify-end">
+    <ChevronDown className="h-4 w-4" />
+  </div>
+</div>
+The key is modifying the parent div's layout, not just the button container's classes.
+
+Based on your exact DOM structure, here's the specific fix:
+
+Change these two lines:
+Line ~1569 (parent div):
+
+tsx
+// FROM:
+<div className="flex items-center justify-between py-4">
+// TO:
+<div className="flex items-center py-4 relative">
+Line 1571 (button container):
+
+tsx
+// FROM:
+<div className="flex items-center gap-1 mr-2">
+// TO:
+<div className="flex items-center gap-1 absolute left-1/2 transform -translate-x-1/2">
+This will:
+
+Remove justify-between that pushes buttons right
+Add relative to parent for positioning context
+Use absolute positioning to perfectly center the buttons
+Remove the mr-2 margin
+The buttons will now be centered between the market title and chevron icon.

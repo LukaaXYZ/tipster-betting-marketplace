@@ -360,15 +360,16 @@ function TeamTotalCard({
   options,
   fixture,
   onSelect,
-  testIdPrefix
+  testIdPrefix,
+  viewMode = 'table'
 }: {
   teamName: string;
   options: MarketOption[];
   fixture: ApiFixture;
   onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
   testIdPrefix: string;
+  viewMode?: 'table' | 'all';
 }) {
-  const [viewMode, setViewMode] = useState<'table' | 'all'>('table');
   
   // Parse Over/Under options with line values
   const overOptions = options.filter(o => /over|o\s*\d/i.test(o.label));
@@ -409,26 +410,7 @@ function TeamTotalCard({
   });
   
   return (
-    <div className="space-y-2">
-      {/* Table/All toggle - matches standard styling from GoalsMarketRenderer */}
-      <div className="flex items-center justify-end gap-1 mr-2">
-        <button
-          className={`text-sm px-2 py-1 rounded ${viewMode === 'table' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
-          onClick={() => setViewMode('table')}
-          data-testid="button-team-total-table-view"
-        >
-          Table
-        </button>
-        <button
-          className={`text-sm px-2 py-1 rounded ${viewMode === 'all' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
-          onClick={() => setViewMode('all')}
-          data-testid="button-team-total-all-view"
-        >
-          All
-        </button>
-      </div>
-      
-      <div>
+    <div>
         {viewMode === 'table' ? (
           <div className="space-y-2">
             {/* Column headers */}
@@ -480,7 +462,6 @@ function TeamTotalCard({
             ))}
           </div>
         )}
-      </div>
     </div>
   );
 }
@@ -1216,6 +1197,7 @@ function GoalsMarketRenderer({
                             isAwayTeamTotal ? 'team-total-away' : 'team-total';
         
         // Render single TeamTotalCard (each market is already for one team)
+        // viewMode is controlled by GoalsMarketRenderer's overUnderView state
         return (
           <TeamTotalCard
             teamName={ttTeamName}
@@ -1223,6 +1205,7 @@ function GoalsMarketRenderer({
             fixture={fixture}
             onSelect={onSelect}
             testIdPrefix={ttTestPrefix}
+            viewMode={overUnderView}
           />
         );
         
@@ -1553,7 +1536,7 @@ function GoalsMarketRenderer({
     }
   };
   
-  const isOverUnderType = ['asian-total', 'first-half-asian-total', 'total-goals', 'first-half-goals', 'second-half-goals'].includes(marketType);
+  const isOverUnderType = ['asian-total', 'first-half-asian-total', 'total-goals', 'first-half-goals', 'second-half-goals', 'team-total'].includes(marketType);
   
   return (
     <Accordion type="multiple" defaultValue={options.length <= 12 ? [`goals-${market.name}`] : []}>
