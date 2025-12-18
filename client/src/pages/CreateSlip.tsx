@@ -1597,8 +1597,8 @@ const MARKET_DISPLAY_NAMES: { pattern: RegExp; displayName: string }[] = [
   { pattern: /double\s*chance/i, displayName: 'Double Chance' },
   { pattern: /asian\s*total|asian\s*(over|under)|total\s*goals?\s*asian/i, displayName: 'Asian Total' },
   { pattern: /asian\s*handicap|ah\s*[+-]?\d/i, displayName: 'Asian Handicap' },
-  { pattern: /both\s*teams?\s*to\s*score|btts/i, displayName: 'Both Teams to Score' },
-  { pattern: /(1x2|result).*(both|btts)|(both|btts).*(1x2|result)|match\s*result.*both|both.*match\s*result/i, displayName: '1X2 & Both Teams to Score' },
+  { pattern: /results?\/both|1x2.*(both|btts)|(both|btts).*1x2|result.*(both|btts)|(both|btts).*result/i, displayName: '1X2 & Both Teams to Score' },
+  { pattern: /^both\s*teams?\s*to\s*score$|^btts$/i, displayName: 'Both Teams to Score' },
   { pattern: /half\s*time.*full\s*time|ht.*ft|halftime.*fulltime/i, displayName: 'Halftime/Fulltime' },
   { pattern: /anytime\s*goal\s*scorer|anytime\s*scorer/i, displayName: 'Anytime Goal Scorer' },
 ];
@@ -1653,6 +1653,11 @@ function getDisplayLabel(label: string, fixture: ApiFixture): string {
 function getMarketLayoutType(marketName: string): 'row-3' | 'row-2' | 'grid-3' | 'table-2-col' | 'grid' {
   const name = marketName.toLowerCase();
   
+  // 1X2 & BTTS: 3x2 grid (6 options) - MUST CHECK BEFORE simple 1x2
+  if (/results?\/both|1x2.*(both|btts)|(both|btts).*1x2|result.*(both|btts)|(both|btts).*result/i.test(marketName)) {
+    return 'grid-3';
+  }
+  
   // 1x2, Double Chance: 3 buttons in a row
   if (/^1x2$|match\s*(result|winner)|double\s*chance/i.test(marketName)) {
     return 'row-3';
@@ -1661,11 +1666,6 @@ function getMarketLayoutType(marketName: string): 'row-3' | 'row-2' | 'grid-3' |
   // Draw No Bet, Both Teams to Score: 2 buttons in a row
   if (/draw\s*no\s*bet|dnb|^both\s*teams?\s*to\s*score$|^btts$/i.test(marketName)) {
     return 'row-2';
-  }
-  
-  // 1X2 & BTTS: 3x2 grid (6 options)
-  if (/(1x2|result).*(both|btts)|(both|btts).*(1x2|result)/i.test(marketName)) {
-    return 'grid-3';
   }
   
   // Asian Total, Asian Handicap: Two-column table layout
