@@ -3266,6 +3266,7 @@ export default function CreateSlip() {
                                   fixture={fixture} 
                                   onOddsClick={handleOddsClick}
                                   onViewMore={() => handleFixtureClick(fixture)}
+                                  selectedLegs={legs}
                                 />
                               ))}
                             </div>
@@ -3437,11 +3438,13 @@ export default function CreateSlip() {
 function FixtureRow({ 
   fixture, 
   onOddsClick, 
-  onViewMore 
+  onViewMore,
+  selectedLegs = []
 }: { 
   fixture: ApiFixture; 
   onOddsClick: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
   onViewMore: () => void;
+  selectedLegs?: BetLeg[];
 }) {
   // Fetch 1x2 odds for this fixture
   const { data: oddsData } = useQuery<{ odds: { matchId: string; markets: { name: string; outcomes: { label: string; odds: number }[] }[] } }>({
@@ -3473,6 +3476,20 @@ function FixtureRow({
   );
 
   const totalMarkets = oddsData?.odds?.markets?.length || 0;
+
+  // Check if each bet is selected
+  const isHomeSelected = isOptionSelected(selectedLegs, fixture, fixture.homeTeam.abbr);
+  const isDrawSelected = isOptionSelected(selectedLegs, fixture, 'Draw');
+  const isAwaySelected = isOptionSelected(selectedLegs, fixture, fixture.awayTeam.abbr);
+
+  // Helper to get button classes for fixture row
+  const getFixtureButtonClasses = (isSelected: boolean) => {
+    const base = "w-[58px] md:w-[150px] flex flex-col items-center justify-center gap-0.5 md:gap-1 h-auto md:h-[58px] py-1.5 md:py-2 px-0.5 md:px-2 shrink-0 whitespace-nowrap font-medium";
+    if (isSelected) {
+      return `${base} bg-primary hover:bg-primary/90 border-primary`;
+    }
+    return base;
+  };
 
   return (
     <div 
@@ -3526,13 +3543,13 @@ function FixtureRow({
             <Button
               variant="outline"
               size="sm"
-              className="w-[58px] md:w-[150px] flex flex-col items-center justify-center gap-0.5 md:gap-1 h-auto md:h-[58px] py-1.5 md:py-2 px-0.5 md:px-2 shrink-0 whitespace-nowrap font-medium"
+              className={getFixtureButtonClasses(isHomeSelected)}
               onClick={() => homeOdds && onOddsClick(fixture, `${fixture.homeTeam.name} to win`, homeOdds.odds, fixture.homeTeam.abbr)}
               disabled={!homeOdds}
               data-testid={`button-odds-home-${fixture.id}`}
             >
-              <span className="text-[9px] md:text-[12px] text-muted-foreground truncate w-full text-center">{fixture.homeTeam.abbr}</span>
-              <span className="text-sm md:text-base font-semibold text-foreground">{homeOdds?.odds?.toFixed(2) || '-'}</span>
+              <span className={`text-[9px] md:text-[12px] truncate w-full text-center ${isHomeSelected ? 'text-primary-foreground' : 'text-muted-foreground'}`}>{fixture.homeTeam.abbr}</span>
+              <span className={`text-sm md:text-base font-semibold ${isHomeSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{homeOdds?.odds?.toFixed(2) || '-'}</span>
             </Button>
           </div>
 
@@ -3542,13 +3559,13 @@ function FixtureRow({
             <Button
               variant="outline"
               size="sm"
-              className="w-[58px] md:w-[150px] flex flex-col items-center justify-center gap-0.5 md:gap-1 h-auto md:h-[58px] py-1.5 md:py-2 px-0.5 md:px-2 shrink-0 whitespace-nowrap font-medium"
+              className={getFixtureButtonClasses(isDrawSelected)}
               onClick={() => drawOdds && onOddsClick(fixture, 'Draw', drawOdds.odds, 'Draw')}
               disabled={!drawOdds}
               data-testid={`button-odds-draw-${fixture.id}`}
             >
-              <span className="text-[9px] md:text-[12px] text-muted-foreground">Draw</span>
-              <span className="text-sm md:text-base font-semibold text-foreground">{drawOdds?.odds?.toFixed(2) || '-'}</span>
+              <span className={`text-[9px] md:text-[12px] ${isDrawSelected ? 'text-primary-foreground' : 'text-muted-foreground'}`}>Draw</span>
+              <span className={`text-sm md:text-base font-semibold ${isDrawSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{drawOdds?.odds?.toFixed(2) || '-'}</span>
             </Button>
           </div>
 
@@ -3558,13 +3575,13 @@ function FixtureRow({
             <Button
               variant="outline"
               size="sm"
-              className="w-[58px] md:w-[150px] flex flex-col items-center justify-center gap-0.5 md:gap-1 h-auto md:h-[58px] py-1.5 md:py-2 px-0.5 md:px-2 shrink-0 whitespace-nowrap font-medium"
+              className={getFixtureButtonClasses(isAwaySelected)}
               onClick={() => awayOdds && onOddsClick(fixture, `${fixture.awayTeam.name} to win`, awayOdds.odds, fixture.awayTeam.abbr)}
               disabled={!awayOdds}
               data-testid={`button-odds-away-${fixture.id}`}
             >
-              <span className="text-[9px] md:text-[12px] text-muted-foreground truncate w-full text-center">{fixture.awayTeam.abbr}</span>
-              <span className="text-sm md:text-base font-semibold text-foreground">{awayOdds?.odds?.toFixed(2) || '-'}</span>
+              <span className={`text-[9px] md:text-[12px] truncate w-full text-center ${isAwaySelected ? 'text-primary-foreground' : 'text-muted-foreground'}`}>{fixture.awayTeam.abbr}</span>
+              <span className={`text-sm md:text-base font-semibold ${isAwaySelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{awayOdds?.odds?.toFixed(2) || '-'}</span>
             </Button>
           </div>
 
