@@ -1,0 +1,93 @@
+Stake's Goalscorer Filtering Criteria:
+Odds threshold: Players with odds > 25.00 are usually hidden
+Position-based: Prioritizes attackers and midfielders
+Playing likelihood: Only likely starters + key subs
+Recent form: Players who've scored recently
+Fix: Add smart filtering to limit displayed players
+In server/sportsApi.ts, add goalscorer filtering:
+
+ts
+// Add this function after consolidateMarkets
+export function filterGoalscorerMarkets(markets: TransformedMarket[]): TransformedMarket[] {
+  return markets.map(market => {
+    const lowerName = market.name.toLowerCase();
+    
+    // Only filter goalscorer markets
+    if (!lowerName.includes('goal scorer') && !lowerName.includes('goalscorer')) {
+      return market;
+    }
+    
+    // Filter and limit goalscorer outcomes
+    const filtered = market.outcomes
+      .filter(outcome => {
+        const odds = typeof outcome.odds === 'number' ? outcome.odds : parseFloat(outcome.odds);
+        
+        // Remove players with very high odds (unlikely scorers)
+        if (odds > 25.00) return false;
+        
+        // For "Anytime Goal Scorer", be more selective
+        if (lowerName.includes('anytime')) {
+          return odds <= 20.00; // Only realistic scorers
+        }
+        
+        // For "First Goal Scorer", allow slightly higher odds
+        if (lowerName.includes('first')) {
+          return odds <= 25.00;
+        }
+        
+        return true;
+      })
+      .sort((a, b) => {
+        // Sort by odds (favorites first)
+        const oddsA = typeof a.odds === 'number' ? a.odds : parseFloat(a.odds);
+        const oddsB = typeof b.odds === 'number' ? b.odds : parseFloat(b.odds);
+        return oddsA - oddsB;
+      })
+      .slice(0, 30); // Max 30 players like Stake
+    
+    return {
+      ...market,
+      outcomes: filtered,
+      metadata: {
+        ...market.metadata,
+        totalAvailable: market.outcomes.length,
+        filtered: true
+      }
+    };
+  });
+}
+// Update getMatchFullOdds to use filtering
+export async function getMatchFullOdds(
+  matchId: string, 
+  options?: { 
+    allMarkets?: boolean;
+    matchContext?: { homeOdds?: number; awayOdds?: number; }
+  }
+): Promise<TransformedOdds> {
+  try {
+    const raw = await getFullOdds(matchId);
+    let transformed = transformFullOdds(matchId, raw);
+    
+    if (!options?.allMarkets) {
+      // Apply smart Asian line filtering
+      transformed = {
+        ...transformed,
+        markets: getRelevantAsianLines(transformed.markets, options?.matchContext)
+      };
+      
+      // Filter goalscorer markets to match Stake
+      transformed = {
+        ...transformed,
+        markets: filterGoalscorerMarkets(transformed.markets)
+      };
+      
+      // Then apply popular market filter
+      transformed = filterPopularMarkets(transformed);
+    }
+    
+    return transformed;
+  } catch (error) {
+    console.error('Error fetching full odds for match', matchId, error);
+    return { matchId, markets: [] };
+  }
+}

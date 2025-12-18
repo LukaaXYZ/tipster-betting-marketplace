@@ -1022,6 +1022,51 @@ function getRelevantAsianLines(
   });
 }
 
+// Filter goalscorer markets like Stake.com (odds threshold, max players)
+function filterGoalscorerMarkets(markets: TransformedMarket[]): TransformedMarket[] {
+  return markets.map(market => {
+    const lowerName = market.name.toLowerCase();
+    
+    // Only filter goalscorer markets
+    if (!lowerName.includes('goal scorer') && !lowerName.includes('goalscorer')) {
+      return market;
+    }
+    
+    // Filter and limit goalscorer outcomes
+    const filtered = market.outcomes
+      .filter(outcome => {
+        const odds = typeof outcome.odds === 'number' ? outcome.odds : parseFloat(String(outcome.odds));
+        
+        // Remove players with very high odds (unlikely scorers)
+        if (odds > 25.00) return false;
+        
+        // For "Anytime Goal Scorer", be more selective
+        if (lowerName.includes('anytime')) {
+          return odds <= 20.00; // Only realistic scorers
+        }
+        
+        // For "First Goal Scorer", allow slightly higher odds
+        if (lowerName.includes('first')) {
+          return odds <= 25.00;
+        }
+        
+        return true;
+      })
+      .sort((a, b) => {
+        // Sort by odds (favorites first)
+        const oddsA = typeof a.odds === 'number' ? a.odds : parseFloat(String(a.odds));
+        const oddsB = typeof b.odds === 'number' ? b.odds : parseFloat(String(b.odds));
+        return oddsA - oddsB;
+      })
+      .slice(0, 30); // Max 30 players like Stake
+    
+    return {
+      ...market,
+      outcomes: filtered
+    };
+  });
+}
+
 // Get full odds with market filtering option
 export async function getMatchFullOdds(
   matchId: string, 
@@ -1050,6 +1095,9 @@ export async function getMatchFullOdds(
     if (!allMarkets) {
       transformed = { ...transformed, markets: getRelevantAsianLines(transformed.markets, matchContext) };
     }
+    
+    // Filter goalscorer markets to match Stake (odds threshold, max 30 players)
+    transformed = { ...transformed, markets: filterGoalscorerMarkets(transformed.markets) };
     
     // Sort outcomes within markets
     transformed = { ...transformed, markets: sortMarketOutcomes(transformed.markets) };
