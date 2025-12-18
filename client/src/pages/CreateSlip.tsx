@@ -475,7 +475,7 @@ function isOptionSelected(legs: BetLeg[], fixture: ApiFixture, selection: string
 // Get button classes based on selection state
 function getOddsButtonClasses(isSelected: boolean): string {
   if (isSelected) {
-    return "justify-between h-auto py-3 px-3 bg-green-600 hover:bg-green-700 border-green-600 text-white";
+    return "justify-between h-auto py-3 px-3 bg-primary hover:bg-primary/90 border-primary text-primary-foreground";
   }
   return "justify-between h-auto py-3 px-3 bg-muted hover:bg-muted/80 border-border";
 }
