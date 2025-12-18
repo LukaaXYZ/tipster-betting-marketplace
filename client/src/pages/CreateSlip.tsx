@@ -987,7 +987,7 @@ function GoalsMarketRenderer({
             )}
           </AccordionTrigger>
           {isOverUnderType && (
-            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-1 -mr-3" onClick={(e) => e.stopPropagation()}>
               <button
                 onClick={() => setOverUnderView('table')}
                 className={`text-sm px-2 py-1 rounded ${overUnderView === 'table' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
@@ -1614,7 +1614,7 @@ function MainMarketRenderer({
             {displayName}
           </AccordionTrigger>
           {isAsianTotal && (
-            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-1 -mr-3" onClick={(e) => e.stopPropagation()}>
               <button
                 onClick={() => setAsianTotalView('table')}
                 className={`text-sm px-2 py-1 rounded ${asianTotalView === 'table' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
@@ -1632,7 +1632,7 @@ function MainMarketRenderer({
             </div>
           )}
           {isAsianHandicap && (
-            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-1 -mr-3" onClick={(e) => e.stopPropagation()}>
               <button
                 onClick={() => setAsianHandicapView('table')}
                 className={`text-sm px-2 py-1 rounded ${asianHandicapView === 'table' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
@@ -1650,7 +1650,7 @@ function MainMarketRenderer({
             </div>
           )}
           {isHtft && (
-            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-1 -mr-3" onClick={(e) => e.stopPropagation()}>
               <button
                 onClick={() => setHtftView('select')}
                 className={`text-sm px-2 py-1 rounded ${htftView === 'select' ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
