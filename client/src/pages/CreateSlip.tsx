@@ -688,30 +688,44 @@ function GoalsMarketRenderer({
         );
         
       case 'first-half-exact-goals':
-        // 1st Half Exact Goals - 3-column grid (0, 1, 2, 3+)
+        // 1st Half Exact Goals - Stake.com style: 0, 1, 2, 3+ (4 options max)
+        // Filter to show: exactly 0, exactly 1, exactly 2, and 3+ (or "more 3" or highest "more X")
+        const exactGoalsFiltered: { label: string; option: MarketOption }[] = [];
+        
+        // Find exact 0, 1, 2
+        for (let i = 0; i <= 2; i++) {
+          const exactOpt = options.find(o => 
+            o.label === String(i) || 
+            o.label.toLowerCase() === `exactly ${i}` ||
+            o.label.match(new RegExp(`^${i}$`))
+          );
+          if (exactOpt) {
+            exactGoalsFiltered.push({ label: String(i), option: exactOpt });
+          }
+        }
+        
+        // Find the "3+" option (could be "more 3", "3+", "3 or more", etc.)
+        const threePlusOpt = options.find(o => 
+          /more\s*3|3\s*\+|3\s*or\s*more/i.test(o.label)
+        );
+        if (threePlusOpt) {
+          exactGoalsFiltered.push({ label: '3+', option: threePlusOpt });
+        }
+        
         return (
           <div className="grid grid-cols-3 gap-2">
-            {options.map((opt, idx) => {
-              // Transform labels like "more 4" to "4+"
-              let exactLabel = opt.label;
-              const moreMatch = exactLabel.match(/more\s*(\d+)/i);
-              if (moreMatch) {
-                exactLabel = `${moreMatch[1]}+`;
-              }
-              
-              return (
-                <Button
-                  key={idx}
-                  variant="outline"
-                  className="justify-between h-auto py-3 px-3"
-                  onClick={() => onSelect(fixture, opt.selection, opt.odds, exactLabel)}
-                  data-testid={`button-goals-1h-exact-${idx}`}
-                >
-                  <span className="font-medium text-sm">{exactLabel}</span>
-                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-                </Button>
-              );
-            })}
+            {exactGoalsFiltered.map((item, idx) => (
+              <Button
+                key={idx}
+                variant="outline"
+                className="justify-between h-auto py-3 px-3"
+                onClick={() => onSelect(fixture, item.option.selection, item.option.odds, item.label)}
+                data-testid={`button-goals-1h-exact-${idx}`}
+              >
+                <span className="font-medium text-sm">{item.label}</span>
+                <span className="text-primary font-semibold">{item.option.odds.toFixed(2)}</span>
+              </Button>
+            ))}
           </div>
         );
         
