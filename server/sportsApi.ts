@@ -603,6 +603,7 @@ const POPULAR_MARKETS = new Set([
   'Both Teams To Score',
   'Both Teams to Score',
   'BTTS',
+  'Asian Total',
   
   // Goals markets
   'Over/Under 1.5',
@@ -752,6 +753,67 @@ function deduplicateMarkets(markets: TransformedMarket[]): TransformedMarket[] {
   return Array.from(marketMap.values());
 }
 
+// Consolidate Goals Over/Under markets into Asian Total
+function consolidateAsianTotal(markets: TransformedMarket[]): TransformedMarket[] {
+  const asianTotalOutcomes: TransformedOutcome[] = [];
+  const otherMarkets: TransformedMarket[] = [];
+  
+  for (const market of markets) {
+    const lowerName = market.name.toLowerCase();
+    
+    // Match full-time Goals Over/Under markets (not half-specific)
+    const isGoalsOverUnder = lowerName.includes('goals over/under') || 
+      lowerName.includes('over/under') && lowerName.includes('goal');
+    const isFullTime = !lowerName.includes('half') && 
+      !lowerName.includes('1st') && 
+      !lowerName.includes('2nd');
+    
+    if (isGoalsOverUnder && isFullTime) {
+      // Extract line from market name (e.g., "Goals Over/Under 2.5" -> 2.5)
+      const lineMatch = market.name.match(/([\d.]+)$/);
+      const line = lineMatch ? parseFloat(lineMatch[1]) : null;
+      
+      // Add outcomes with line info
+      for (const outcome of market.outcomes) {
+        // Normalize label to include line
+        let normalizedLabel = outcome.label;
+        if (line !== null && !outcome.label.match(/[\d.]+/)) {
+          normalizedLabel = `${outcome.label} ${line}`;
+        }
+        
+        asianTotalOutcomes.push({
+          ...outcome,
+          label: normalizedLabel,
+          line: line ?? outcome.line,
+        });
+      }
+    } else {
+      otherMarkets.push(market);
+    }
+  }
+  
+  // If we found Asian Total outcomes, create the consolidated market
+  if (asianTotalOutcomes.length > 0) {
+    // Sort by line, then Over before Under
+    asianTotalOutcomes.sort((a, b) => {
+      const aLine = a.line ?? 999;
+      const bLine = b.line ?? 999;
+      if (aLine !== bLine) return aLine - bLine;
+      const aIsOver = a.label.toLowerCase().includes('over');
+      const bIsOver = b.label.toLowerCase().includes('over');
+      return aIsOver === bIsOver ? 0 : aIsOver ? -1 : 1;
+    });
+    
+    otherMarkets.push({
+      name: 'Asian Total',
+      marketKey: 'totals_goals',
+      outcomes: asianTotalOutcomes,
+    });
+  }
+  
+  return otherMarkets;
+}
+
 // Get full odds with market filtering option
 export async function getMatchFullOdds(matchId: string, allMarkets = false): Promise<TransformedOdds> {
   try {
@@ -760,6 +822,9 @@ export async function getMatchFullOdds(matchId: string, allMarkets = false): Pro
     
     // Deduplicate markets (e.g., multiple "Draw No Bet" from different sources)
     transformed = { ...transformed, markets: deduplicateMarkets(transformed.markets) };
+    
+    // Consolidate Goals Over/Under markets into Asian Total
+    transformed = { ...transformed, markets: consolidateAsianTotal(transformed.markets) };
     
     // Sort outcomes within markets
     transformed = { ...transformed, markets: sortMarketOutcomes(transformed.markets) };
