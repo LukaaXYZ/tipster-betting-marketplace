@@ -120,9 +120,6 @@
   /* Fallback for older browsers */
   --destructive-border: hsl(var(--destructive));
   --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
-
-  /* Odds display color - darker neon green for light mode visibility */
-  --odds: 66 100% 32%;
 }
 
 .dark {
@@ -233,14 +230,6 @@
   /* Fallback for older browsers */
   --destructive-border: hsl(var(--destructive));
   --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
-
-  /* Odds display color - bright neon green for dark mode */
-  --odds: 66 88% 60%;
-}
-
-/* Utility class for odds display */
-.text-odds {
-  color: hsl(var(--odds));
 }
 
 @layer base {
