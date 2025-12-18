@@ -1,0 +1,172 @@
+Implement a Stake.com-style Halftime/Fulltime display with these specifications:
+ 
+BACKEND (server/sportsApi.ts):
+ 
+1. Identify HT/FT markets in transformFullOdds():
+   - Market names: "Half Time/Full Time", "HT/FT", "Halftime/Fulltime"
+   - Add marketType: 'ht_ft' flag
+ 
+2. Parse HT/FT outcomes into structured format:
+   - Each outcome label like "Newcastle United FC/Newcastle United FC" means HT:Home/FT:Home
+   - Parse the slash-separated values to determine halftime and fulltime results
+ 
+FRONTEND COMPONENT (CreateSlip.tsx):
+ 
+Create HTFTDisplay component:
+ 
+```tsx
+function HTFTDisplay({ 
+  market, 
+  fixture,
+  onSelect 
+}: { 
+  market: any;
+  fixture: ApiFixture;
+  onSelect: (fixture: any, selection: string, odds: number, label: string) => void;
+}) {
+  // Parse outcomes into 3x3 grid structure
+  const grid = {
+    'home/home': null, 'home/draw': null, 'home/away': null,
+    'draw/home': null, 'draw/draw': null, 'draw/away': null,
+    'away/home': null, 'away/draw': null, 'away/away': null
+  };
+  
+  // Map each outcome to its grid position
+  market.outcomes.forEach(outcome => {
+    const label = outcome.label;
+    
+    // Parse the label to determine HT/FT result
+    if (label.includes(fixture.homeTeam.name) && label.split('/')[1].includes(fixture.homeTeam.name)) {
+      grid['home/home'] = outcome;
+    } else if (label.includes(fixture.homeTeam.name) && label.includes('Draw')) {
+      grid['home/draw'] = outcome;
+    } else if (label.includes(fixture.homeTeam.name) && label.includes(fixture.awayTeam.name)) {
+      if (label.indexOf(fixture.homeTeam.name) < label.indexOf(fixture.awayTeam.name)) {
+        grid['home/away'] = outcome;
+      } else {
+        grid['away/home'] = outcome;
+      }
+    } else if (label.startsWith('Draw') && label.endsWith('Draw')) {
+      grid['draw/draw'] = outcome;
+    } else if (label.startsWith('Draw') && label.includes(fixture.homeTeam.name)) {
+      grid['draw/home'] = outcome;
+    } else if (label.startsWith('Draw') && label.includes(fixture.awayTeam.name)) {
+      grid['draw/away'] = outcome;
+    } else if (label.includes(fixture.awayTeam.name) && label.split('/')[1].includes(fixture.awayTeam.name)) {
+      grid['away/away'] = outcome;
+    } else if (label.includes(fixture.awayTeam.name) && label.includes('Draw')) {
+      grid['away/draw'] = outcome;
+    }
+  });
+  
+  return (
+    <div className="space-y-3">
+      {/* Headers */}
+      <div className="text-sm text-muted-foreground mb-2">
+        <div className="grid grid-cols-4 gap-2">
+          <div></div>
+          <div className="text-center font-medium">FT: {fixture.homeTeam.name}</div>
+          <div className="text-center font-medium">FT: Draw</div>
+          <div className="text-center font-medium">FT: {fixture.awayTeam.name}</div>
+        </div>
+      </div>
+      
+      {/* Grid rows */}
+      <div className="space-y-2">
+        {/* HT: Home row */}
+        <div className="grid grid-cols-4 gap-2">
+          <div className="text-sm font-medium py-3">HT: {fixture.homeTeam.name}</div>
+          {['home/home', 'home/draw', 'home/away'].map(key => {
+            const outcome = grid[key];
+            return (
+              <Button
+                key={key}
+                variant="outline"
+                className="h-12 px-2 hover:bg-accent"
+                onClick={() => outcome && onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
+                disabled={!outcome}
+              >
+                <span className="text-sm font-bold">
+                  {outcome ? outcome.odds.toFixed(2) : '-'}
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+        
+        {/* HT: Draw row */}
+        <div className="grid grid-cols-4 gap-2">
+          <div className="text-sm font-medium py-3">HT: Draw</div>
+          {['draw/home', 'draw/draw', 'draw/away'].map(key => {
+            const outcome = grid[key];
+            return (
+              <Button
+                key={key}
+                variant="outline"
+                className="h-12 px-2 hover:bg-accent"
+                onClick={() => outcome && onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
+                disabled={!outcome}
+              >
+                <span className="text-sm font-bold">
+                  {outcome ? outcome.odds.toFixed(2) : '-'}
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+        
+        {/* HT: Away row */}
+        <div className="grid grid-cols-4 gap-2">
+          <div className="text-sm font-medium py-3">HT: {fixture.awayTeam.name}</div>
+          {['away/home', 'away/draw', 'away/away'].map(key => {
+            const outcome = grid[key];
+            return (
+              <Button
+                key={key}
+                variant="outline"
+                className="h-12 px-2 hover:bg-accent"
+                onClick={() => outcome && onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
+                disabled={!outcome}
+              >
+                <span className="text-sm font-bold">
+                  {outcome ? outcome.odds.toFixed(2) : '-'}
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+Use HTFTDisplay for HT/FT markets in the Main tab:
+tsx
+// In Main tab rendering
+const isHTFTMarket = market.name.toLowerCase().includes('half') && 
+                     market.name.toLowerCase().includes('full');
+if (isHTFTMarket) {
+  return (
+    <Accordion key={idx} type="multiple">
+      <AccordionItem value={`item-${market.name}`}>
+        <AccordionTrigger className="text-base font-medium">
+          {market.name}
+        </AccordionTrigger>
+        <AccordionContent>
+          <HTFTDisplay 
+            market={market} 
+            fixture={selectedFixture}
+            onSelect={handleOddsClick}
+          />
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+KEY POINTS:
+
+3x3 grid with 4 columns (label + 3 outcomes)
+Row headers: "HT: [Team]" or "HT: Draw"
+Column headers: "FT: [Team]" or "FT: Draw"
+Odds displayed as buttons in grid cells
+Parse outcome labels to map to correct grid position
+Example: "Newcastle/Newcastle" = HT:Home/FT:Home = grid['home/home']
