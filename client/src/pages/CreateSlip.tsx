@@ -689,7 +689,7 @@ function GoalsMarketRenderer({
         
       case 'first-half-exact-goals':
         // 1st Half Exact Goals - Stake.com style: 0, 1, 2, 3+ (4 options max)
-        // Filter to show: exactly 0, exactly 1, exactly 2, and 3+ (or "more 3" or highest "more X")
+        // Filter to show exact numbers and the highest "more X" as X+
         const exactGoalsFiltered: { label: string; option: MarketOption }[] = [];
         
         // Find exact 0, 1, 2
@@ -697,19 +697,27 @@ function GoalsMarketRenderer({
           const exactOpt = options.find(o => 
             o.label === String(i) || 
             o.label.toLowerCase() === `exactly ${i}` ||
-            o.label.match(new RegExp(`^${i}$`))
+            new RegExp(`^${i}$`).test(o.label)
           );
           if (exactOpt) {
             exactGoalsFiltered.push({ label: String(i), option: exactOpt });
           }
         }
         
-        // Find the "3+" option (could be "more 3", "3+", "3 or more", etc.)
-        const threePlusOpt = options.find(o => 
-          /more\s*3|3\s*\+|3\s*or\s*more/i.test(o.label)
-        );
-        if (threePlusOpt) {
-          exactGoalsFiltered.push({ label: '3+', option: threePlusOpt });
+        // Find any "more X" option (could be "more 2", "more 3", "more 4", etc.)
+        // Take the lowest "more" number to act as the catch-all
+        const moreOptions = options.filter(o => /more\s*\d+|\d+\s*\+|\d+\s*or\s*more/i.test(o.label));
+        if (moreOptions.length > 0) {
+          // Sort by number to get the lowest "more" value
+          moreOptions.sort((a, b) => {
+            const aMatch = a.label.match(/(\d+)/);
+            const bMatch = b.label.match(/(\d+)/);
+            return (aMatch ? parseInt(aMatch[1]) : 99) - (bMatch ? parseInt(bMatch[1]) : 99);
+          });
+          const lowestMore = moreOptions[0];
+          const numMatch = lowestMore.label.match(/(\d+)/);
+          const num = numMatch ? numMatch[1] : '3';
+          exactGoalsFiltered.push({ label: `${num}+`, option: lowestMore });
         }
         
         return (
