@@ -145,11 +145,13 @@ type FormattedMarketType = { name: string; options: MarketOption[]; totalCount?:
 function GoalscorerDisplay({ 
   market, 
   fixture,
-  onSelect 
+  onSelect,
+  selectedLegs = []
 }: { 
   market: FormattedMarketType;
   fixture: ApiFixture;
   onSelect: (fixture: any, selection: string, odds: number, label: string) => void;
+  selectedLegs?: BetLeg[];
 }) {
   const sortedOutcomes = useMemo(() => {
     const copy = [...market.options];
@@ -175,18 +177,21 @@ function GoalscorerDisplay({
     <div className="space-y-2">
       {rows.map((row, rowIdx) => (
         <div key={rowIdx} className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {row.map((outcome, idx) => (
-            <Button
-              key={`${rowIdx}-${idx}-${outcome.label}`}
-              variant="outline"
-              className="w-full justify-between h-12 px-4"
-              onClick={() => onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
-              data-testid={`button-goalscorer-${rowIdx}-${idx}`}
-            >
-              <span className="text-sm font-medium truncate mr-2">{outcome.label}</span>
-              <span className="text-sm font-bold text-primary">{parseFloat(String(outcome.odds)).toFixed(2)}</span>
-            </Button>
-          ))}
+          {row.map((outcome, idx) => {
+            const isSelected = isOptionSelected(selectedLegs, fixture, outcome.label);
+            return (
+              <Button
+                key={`${rowIdx}-${idx}-${outcome.label}`}
+                variant="outline"
+                className={`w-full ${getOddsButtonClasses(isSelected)}`}
+                onClick={() => onSelect(fixture, outcome.selection || outcome.label, outcome.odds, outcome.label)}
+                data-testid={`button-goalscorer-${rowIdx}-${idx}`}
+              >
+                <span className={`text-sm font-medium truncate mr-2 ${isSelected ? 'text-primary-foreground' : ''}`}>{outcome.label}</span>
+                <span className={`text-sm font-bold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{parseFloat(String(outcome.odds)).toFixed(2)}</span>
+              </Button>
+            );
+          })}
           {row.length < 3 && Array(3 - row.length).fill(0).map((_, i) => (
             <div key={`empty-${i}`} className="hidden md:block" />
           ))}
@@ -361,7 +366,8 @@ function TeamTotalCard({
   fixture,
   onSelect,
   testIdPrefix,
-  viewMode = 'table'
+  viewMode = 'table',
+  selectedLegs = []
 }: {
   teamName: string;
   options: MarketOption[];
@@ -369,6 +375,7 @@ function TeamTotalCard({
   onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
   testIdPrefix: string;
   viewMode?: 'table' | 'all';
+  selectedLegs?: BetLeg[];
 }) {
   
   // Parse Over/Under options with line values
@@ -419,47 +426,54 @@ function TeamTotalCard({
               <div className="text-center text-xs text-muted-foreground font-medium py-1">Under</div>
             </div>
             {/* Line rows */}
-            {sortedLines.map(([line, pair], idx) => (
-              <div key={line} className="grid grid-cols-2 gap-3">
-                {pair.over ? (
-                  <Button
-                    variant="outline"
-                    className="justify-between h-auto py-3 px-4"
-                    onClick={() => onSelect(fixture, pair.over!.selection, pair.over!.odds, pair.over!.label)}
-                    data-testid={`button-${testIdPrefix}-over-${idx}`}
-                  >
-                    <span className="font-medium">{line}</span>
-                    <span className="text-primary font-semibold">{pair.over.odds.toFixed(2)}</span>
-                  </Button>
-                ) : <div />}
-                {pair.under ? (
-                  <Button
-                    variant="outline"
-                    className="justify-between h-auto py-3 px-4"
-                    onClick={() => onSelect(fixture, pair.under!.selection, pair.under!.odds, pair.under!.label)}
-                    data-testid={`button-${testIdPrefix}-under-${idx}`}
-                  >
-                    <span className="font-medium">{line}</span>
-                    <span className="text-primary font-semibold">{pair.under.odds.toFixed(2)}</span>
-                  </Button>
-                ) : <div />}
-              </div>
-            ))}
+            {sortedLines.map(([line, pair], idx) => {
+              const isOverSelected = pair.over ? isOptionSelected(selectedLegs, fixture, pair.over.label) : false;
+              const isUnderSelected = pair.under ? isOptionSelected(selectedLegs, fixture, pair.under.label) : false;
+              return (
+                <div key={line} className="grid grid-cols-2 gap-3">
+                  {pair.over ? (
+                    <Button
+                      variant="outline"
+                      className={getOddsButtonClasses(isOverSelected)}
+                      onClick={() => onSelect(fixture, pair.over!.selection, pair.over!.odds, pair.over!.label)}
+                      data-testid={`button-${testIdPrefix}-over-${idx}`}
+                    >
+                      <span className={`font-medium ${isOverSelected ? 'text-primary-foreground' : ''}`}>{line}</span>
+                      <span className={`font-semibold ${isOverSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.over.odds.toFixed(2)}</span>
+                    </Button>
+                  ) : <div />}
+                  {pair.under ? (
+                    <Button
+                      variant="outline"
+                      className={getOddsButtonClasses(isUnderSelected)}
+                      onClick={() => onSelect(fixture, pair.under!.selection, pair.under!.odds, pair.under!.label)}
+                      data-testid={`button-${testIdPrefix}-under-${idx}`}
+                    >
+                      <span className={`font-medium ${isUnderSelected ? 'text-primary-foreground' : ''}`}>{line}</span>
+                      <span className={`font-semibold ${isUnderSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.under.odds.toFixed(2)}</span>
+                    </Button>
+                  ) : <div />}
+                </div>
+              );
+            })}
           </div>
         ) : (
           <div className="grid grid-cols-3 gap-2">
-            {allOptions.map((opt, idx) => (
-              <Button
-                key={idx}
-                variant="outline"
-                className="justify-between h-auto py-3 px-3"
-                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                data-testid={`button-${testIdPrefix}-all-${idx}`}
-              >
-                <span className="font-medium text-sm truncate">{opt.label}</span>
-                <span className="text-primary font-semibold ml-1">{opt.odds.toFixed(2)}</span>
-              </Button>
-            ))}
+            {allOptions.map((opt, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className={getOddsButtonClasses(isSelected)}
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                  data-testid={`button-${testIdPrefix}-all-${idx}`}
+                >
+                  <span className={`font-medium text-sm truncate ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                  <span className={`font-semibold ml-1 ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         )}
     </div>
@@ -553,18 +567,21 @@ function GoalsMarketRenderer({
         if (overUnderView === 'all') {
           return (
             <div className="grid grid-cols-3 gap-2">
-              {atAllOptions.map((opt, idx) => (
-                <Button
-                  key={idx}
-                  variant="outline"
-                  className="justify-between h-auto py-3 px-3"
-                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                  data-testid={`button-goals-asian-total-all-${idx}`}
-                >
-                  <span className="font-medium text-sm">{opt.label}</span>
-                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-                </Button>
-              ))}
+              {atAllOptions.map((opt, idx) => {
+                const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+                return (
+                  <Button
+                    key={idx}
+                    variant="outline"
+                    className={getOddsButtonClasses(isSelected)}
+                    onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                    data-testid={`button-goals-asian-total-all-${idx}`}
+                  >
+                    <span className={`font-medium text-sm ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                    <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                  </Button>
+                );
+              })}
             </div>
           );
         }
@@ -576,30 +593,34 @@ function GoalsMarketRenderer({
               <div className="text-sm text-muted-foreground text-center font-medium py-2">Over</div>
               <div className="text-sm text-muted-foreground text-center font-medium py-2">Under</div>
             </div>
-            {atSortedLines.map(([line, pair], idx) => (
-              <div key={idx} className="grid grid-cols-2 gap-2 mb-1">
-                <Button
-                  variant="outline"
-                  className="justify-between h-auto py-3 px-4"
-                  onClick={() => pair.over && onSelect(fixture, pair.over.selection, pair.over.odds, pair.over.label)}
-                  disabled={!pair.over}
-                  data-testid={`button-goals-asian-total-over-${line}`}
-                >
-                  <span className="font-medium">{line}</span>
-                  <span className="text-primary font-semibold">{pair.over?.odds.toFixed(2) || '-'}</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  className="justify-between h-auto py-3 px-4"
-                  onClick={() => pair.under && onSelect(fixture, pair.under.selection, pair.under.odds, pair.under.label)}
-                  disabled={!pair.under}
-                  data-testid={`button-goals-asian-total-under-${line}`}
-                >
-                  <span className="font-medium">{line}</span>
-                  <span className="text-primary font-semibold">{pair.under?.odds.toFixed(2) || '-'}</span>
-                </Button>
-              </div>
-            ))}
+            {atSortedLines.map(([line, pair], idx) => {
+              const isOverSelected = pair.over ? isOptionSelected(selectedLegs, fixture, pair.over.label) : false;
+              const isUnderSelected = pair.under ? isOptionSelected(selectedLegs, fixture, pair.under.label) : false;
+              return (
+                <div key={idx} className="grid grid-cols-2 gap-2 mb-1">
+                  <Button
+                    variant="outline"
+                    className={getOddsButtonClasses(isOverSelected)}
+                    onClick={() => pair.over && onSelect(fixture, pair.over.selection, pair.over.odds, pair.over.label)}
+                    disabled={!pair.over}
+                    data-testid={`button-goals-asian-total-over-${line}`}
+                  >
+                    <span className={`font-medium ${isOverSelected ? 'text-primary-foreground' : ''}`}>{line}</span>
+                    <span className={`font-semibold ${isOverSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.over?.odds.toFixed(2) || '-'}</span>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className={getOddsButtonClasses(isUnderSelected)}
+                    onClick={() => pair.under && onSelect(fixture, pair.under.selection, pair.under.odds, pair.under.label)}
+                    disabled={!pair.under}
+                    data-testid={`button-goals-asian-total-under-${line}`}
+                  >
+                    <span className={`font-medium ${isUnderSelected ? 'text-primary-foreground' : ''}`}>{line}</span>
+                    <span className={`font-semibold ${isUnderSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.under?.odds.toFixed(2) || '-'}</span>
+                  </Button>
+                </div>
+              );
+            })}
           </div>
         );
         
@@ -643,18 +664,21 @@ function GoalsMarketRenderer({
         if (overUnderView === 'all') {
           return (
             <div className="grid grid-cols-3 gap-2">
-              {fhAllOptions.map((opt, idx) => (
-                <Button
-                  key={idx}
-                  variant="outline"
-                  className="justify-between h-auto py-3 px-3"
-                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                  data-testid={`button-goals-fh-asian-total-all-${idx}`}
-                >
-                  <span className="font-medium text-sm">{opt.label}</span>
-                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-                </Button>
-              ))}
+              {fhAllOptions.map((opt, idx) => {
+                const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+                return (
+                  <Button
+                    key={idx}
+                    variant="outline"
+                    className={getOddsButtonClasses(isSelected)}
+                    onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                    data-testid={`button-goals-fh-asian-total-all-${idx}`}
+                  >
+                    <span className={`font-medium text-sm ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                    <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                  </Button>
+                );
+              })}
             </div>
           );
         }
@@ -666,30 +690,34 @@ function GoalsMarketRenderer({
               <div className="text-sm text-muted-foreground text-center font-medium py-2">Over</div>
               <div className="text-sm text-muted-foreground text-center font-medium py-2">Under</div>
             </div>
-            {fhSortedLines.map(([line, pair], idx) => (
-              <div key={idx} className="grid grid-cols-2 gap-2 mb-1">
-                <Button
-                  variant="outline"
-                  className="justify-between h-auto py-3 px-4"
-                  onClick={() => pair.over && onSelect(fixture, pair.over.selection, pair.over.odds, pair.over.label)}
-                  disabled={!pair.over}
-                  data-testid={`button-goals-fh-asian-total-over-${line}`}
-                >
-                  <span className="font-medium">{line}</span>
-                  <span className="text-primary font-semibold">{pair.over?.odds.toFixed(2) || '-'}</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  className="justify-between h-auto py-3 px-4"
-                  onClick={() => pair.under && onSelect(fixture, pair.under.selection, pair.under.odds, pair.under.label)}
-                  disabled={!pair.under}
-                  data-testid={`button-goals-fh-asian-total-under-${line}`}
-                >
-                  <span className="font-medium">{line}</span>
-                  <span className="text-primary font-semibold">{pair.under?.odds.toFixed(2) || '-'}</span>
-                </Button>
-              </div>
-            ))}
+            {fhSortedLines.map(([line, pair], idx) => {
+              const isOverSelected = pair.over ? isOptionSelected(selectedLegs, fixture, pair.over.label) : false;
+              const isUnderSelected = pair.under ? isOptionSelected(selectedLegs, fixture, pair.under.label) : false;
+              return (
+                <div key={idx} className="grid grid-cols-2 gap-2 mb-1">
+                  <Button
+                    variant="outline"
+                    className={getOddsButtonClasses(isOverSelected)}
+                    onClick={() => pair.over && onSelect(fixture, pair.over.selection, pair.over.odds, pair.over.label)}
+                    disabled={!pair.over}
+                    data-testid={`button-goals-fh-asian-total-over-${line}`}
+                  >
+                    <span className={`font-medium ${isOverSelected ? 'text-primary-foreground' : ''}`}>{line}</span>
+                    <span className={`font-semibold ${isOverSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.over?.odds.toFixed(2) || '-'}</span>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className={getOddsButtonClasses(isUnderSelected)}
+                    onClick={() => pair.under && onSelect(fixture, pair.under.selection, pair.under.odds, pair.under.label)}
+                    disabled={!pair.under}
+                    data-testid={`button-goals-fh-asian-total-under-${line}`}
+                  >
+                    <span className={`font-medium ${isUnderSelected ? 'text-primary-foreground' : ''}`}>{line}</span>
+                    <span className={`font-semibold ${isUnderSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.under?.odds.toFixed(2) || '-'}</span>
+                  </Button>
+                </div>
+              );
+            })}
           </div>
         );
         
@@ -701,18 +729,21 @@ function GoalsMarketRenderer({
         // Yes/No buttons - 2 columns
         return (
           <div className="grid grid-cols-2 gap-2">
-            {options.map((opt, idx) => (
-              <Button
-                key={idx}
-                variant="outline"
-                className="justify-between h-auto py-3 px-4"
-                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                data-testid={`button-goals-btts-${idx}`}
-              >
-                <span className="font-medium">{opt.label}</span>
-                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-              </Button>
-            ))}
+            {options.map((opt, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className={getOddsButtonClasses(isSelected)}
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                  data-testid={`button-goals-btts-${idx}`}
+                >
+                  <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
         
@@ -720,18 +751,21 @@ function GoalsMarketRenderer({
         // 1st/2nd Half Both Teams to Score - 3-column grid (or 2x2 if 4 options)
         return (
           <div className="grid grid-cols-3 gap-2">
-            {options.map((opt, idx) => (
-              <Button
-                key={idx}
-                variant="outline"
-                className="justify-between h-auto py-3 px-3"
-                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                data-testid={`button-goals-btts-halves-${idx}`}
-              >
-                <span className="font-medium text-sm">{opt.label}</span>
-                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-              </Button>
-            ))}
+            {options.map((opt, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className={getOddsButtonClasses(isSelected)}
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                  data-testid={`button-goals-btts-halves-${idx}`}
+                >
+                  <span className={`font-medium text-sm ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
         
@@ -769,18 +803,21 @@ function GoalsMarketRenderer({
         
         return (
           <div className="grid grid-cols-3 gap-2">
-            {exactGoalsFiltered.map((item, idx) => (
-              <Button
-                key={idx}
-                variant="outline"
-                className="justify-between h-auto py-3 px-3"
-                onClick={() => onSelect(fixture, item.option.selection, item.option.odds, item.label)}
-                data-testid={`button-goals-1h-exact-${idx}`}
-              >
-                <span className="font-medium text-sm">{item.label}</span>
-                <span className="text-primary font-semibold">{item.option.odds.toFixed(2)}</span>
-              </Button>
-            ))}
+            {exactGoalsFiltered.map((item, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, item.label);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className={getOddsButtonClasses(isSelected)}
+                  onClick={() => onSelect(fixture, item.option.selection, item.option.odds, item.label)}
+                  data-testid={`button-goals-1h-exact-${idx}`}
+                >
+                  <span className={`font-medium text-sm ${isSelected ? 'text-primary-foreground' : ''}`}>{item.label}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{item.option.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
         
@@ -817,18 +854,21 @@ function GoalsMarketRenderer({
         
         return (
           <div className="grid grid-cols-3 gap-2">
-            {secondHalfExactFiltered.map((item, idx) => (
-              <Button
-                key={idx}
-                variant="outline"
-                className="justify-between h-auto py-3 px-3"
-                onClick={() => onSelect(fixture, item.option.selection, item.option.odds, item.label)}
-                data-testid={`button-goals-2h-exact-${idx}`}
-              >
-                <span className="font-medium text-sm">{item.label}</span>
-                <span className="text-primary font-semibold">{item.option.odds.toFixed(2)}</span>
-              </Button>
-            ))}
+            {secondHalfExactFiltered.map((item, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, item.label);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className={getOddsButtonClasses(isSelected)}
+                  onClick={() => onSelect(fixture, item.option.selection, item.option.odds, item.label)}
+                  data-testid={`button-goals-2h-exact-${idx}`}
+                >
+                  <span className={`font-medium text-sm ${isSelected ? 'text-primary-foreground' : ''}`}>{item.label}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{item.option.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
         
@@ -840,17 +880,18 @@ function GoalsMarketRenderer({
               // Normalize labels: Draw -> Equal
               let displayLabel = opt.label;
               if (/^draw$/i.test(opt.label)) displayLabel = 'Equal';
+              const isSelected = isOptionSelected(selectedLegs, fixture, displayLabel);
               
               return (
                 <Button
                   key={idx}
                   variant="outline"
-                  className="justify-between h-auto py-3 px-3"
+                  className={getOddsButtonClasses(isSelected)}
                   onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
                   data-testid={`button-goals-hsh-${idx}`}
                 >
-                  <span className="font-medium text-sm">{displayLabel}</span>
-                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
+                  <span className={`font-medium text-sm ${isSelected ? 'text-primary-foreground' : ''}`}>{displayLabel}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
                 </Button>
               );
             })}
@@ -862,18 +903,21 @@ function GoalsMarketRenderer({
         // Clean Sheet - 2-column grid (Yes/No)
         return (
           <div className="grid grid-cols-2 gap-2">
-            {options.map((opt, idx) => (
-              <Button
-                key={idx}
-                variant="outline"
-                className="justify-between h-auto py-3 px-3"
-                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                data-testid={`button-goals-cleansheet-${idx}`}
-              >
-                <span className="font-medium text-sm">{opt.label}</span>
-                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-              </Button>
-            ))}
+            {options.map((opt, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className={getOddsButtonClasses(isSelected)}
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                  data-testid={`button-goals-cleansheet-${idx}`}
+                >
+                  <span className={`font-medium text-sm ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
         
@@ -911,18 +955,21 @@ function GoalsMarketRenderer({
         
         return (
           <div className="grid grid-cols-3 gap-2">
-            {teamExactFiltered.map((item, idx) => (
-              <Button
-                key={idx}
-                variant="outline"
-                className="justify-between h-auto py-3 px-3"
-                onClick={() => onSelect(fixture, item.option.selection, item.option.odds, item.label)}
-                data-testid={`button-goals-team-exact-${idx}`}
-              >
-                <span className="font-medium text-sm">{item.label}</span>
-                <span className="text-primary font-semibold">{item.option.odds.toFixed(2)}</span>
-              </Button>
-            ))}
+            {teamExactFiltered.map((item, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, item.label);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className={getOddsButtonClasses(isSelected)}
+                  onClick={() => onSelect(fixture, item.option.selection, item.option.odds, item.label)}
+                  data-testid={`button-goals-team-exact-${idx}`}
+                >
+                  <span className={`font-medium text-sm ${isSelected ? 'text-primary-foreground' : ''}`}>{item.label}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{item.option.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
         
@@ -933,18 +980,21 @@ function GoalsMarketRenderer({
         // Team Odd/Even and Score in Both Halves - 2-column grid (Yes/No or Odd/Even)
         return (
           <div className="grid grid-cols-2 gap-2">
-            {options.map((opt, idx) => (
-              <Button
-                key={idx}
-                variant="outline"
-                className="justify-between h-auto py-3 px-3"
-                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                data-testid={`button-goals-team-market-${idx}`}
-              >
-                <span className="font-medium text-sm">{opt.label}</span>
-                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-              </Button>
-            ))}
+            {options.map((opt, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className={getOddsButtonClasses(isSelected)}
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                  data-testid={`button-goals-team-market-${idx}`}
+                >
+                  <span className={`font-medium text-sm ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
         
@@ -990,40 +1040,45 @@ function GoalsMarketRenderer({
               const homeOpt = sortedHomeMargins[idx];
               const awayOpt = sortedAwayMargins[idx];
               const drawOpt = idx === 0 ? drawOptions[0] : undefined;
+              const homeLabel = homeOpt ? `${fixture.homeTeam.name} ${formatMarginLabel(homeOpt.label)}` : '';
+              const awayLabel = awayOpt ? `${fixture.awayTeam.name} ${formatMarginLabel(awayOpt.label)}` : '';
+              const isHomeSelected = homeOpt ? isOptionSelected(selectedLegs, fixture, homeLabel) : false;
+              const isAwaySelected = awayOpt ? isOptionSelected(selectedLegs, fixture, awayLabel) : false;
+              const isDrawSelected = drawOpt ? isOptionSelected(selectedLegs, fixture, 'Draw') : false;
               
               return (
                 <div key={idx} className="grid grid-cols-3 gap-2 mb-1">
                   {homeOpt ? (
                     <Button
                       variant="outline"
-                      className="justify-between h-auto py-3 px-3"
-                      onClick={() => onSelect(fixture, homeOpt.selection, homeOpt.odds, `${fixture.homeTeam.name} ${formatMarginLabel(homeOpt.label)}`)}
+                      className={getOddsButtonClasses(isHomeSelected)}
+                      onClick={() => onSelect(fixture, homeOpt.selection, homeOpt.odds, homeLabel)}
                       data-testid={`button-wm-home-${idx}`}
                     >
-                      <span className="font-medium text-sm">{formatMarginLabel(homeOpt.label)}</span>
-                      <span className="text-primary font-semibold">{homeOpt.odds.toFixed(2)}</span>
+                      <span className={`font-medium text-sm ${isHomeSelected ? 'text-primary-foreground' : ''}`}>{formatMarginLabel(homeOpt.label)}</span>
+                      <span className={`font-semibold ${isHomeSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{homeOpt.odds.toFixed(2)}</span>
                     </Button>
                   ) : <div />}
                   {awayOpt ? (
                     <Button
                       variant="outline"
-                      className="justify-between h-auto py-3 px-3"
-                      onClick={() => onSelect(fixture, awayOpt.selection, awayOpt.odds, `${fixture.awayTeam.name} ${formatMarginLabel(awayOpt.label)}`)}
+                      className={getOddsButtonClasses(isAwaySelected)}
+                      onClick={() => onSelect(fixture, awayOpt.selection, awayOpt.odds, awayLabel)}
                       data-testid={`button-wm-away-${idx}`}
                     >
-                      <span className="font-medium text-sm">{formatMarginLabel(awayOpt.label)}</span>
-                      <span className="text-primary font-semibold">{awayOpt.odds.toFixed(2)}</span>
+                      <span className={`font-medium text-sm ${isAwaySelected ? 'text-primary-foreground' : ''}`}>{formatMarginLabel(awayOpt.label)}</span>
+                      <span className={`font-semibold ${isAwaySelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{awayOpt.odds.toFixed(2)}</span>
                     </Button>
                   ) : <div />}
                   {drawOpt ? (
                     <Button
                       variant="outline"
-                      className="justify-between h-auto py-3 px-3"
+                      className={getOddsButtonClasses(isDrawSelected)}
                       onClick={() => onSelect(fixture, drawOpt.selection, drawOpt.odds, 'Draw')}
                       data-testid={`button-wm-draw-${idx}`}
                     >
-                      <span className="font-medium text-sm">Draw</span>
-                      <span className="text-primary font-semibold">{drawOpt.odds.toFixed(2)}</span>
+                      <span className={`font-medium text-sm ${isDrawSelected ? 'text-primary-foreground' : ''}`}>Draw</span>
+                      <span className={`font-semibold ${isDrawSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{drawOpt.odds.toFixed(2)}</span>
                     </Button>
                   ) : <div />}
                 </div>
@@ -1043,17 +1098,18 @@ function GoalsMarketRenderer({
               if (/^home$/i.test(opt.label)) displayLabel = fixture.homeTeam.name;
               else if (/^away$/i.test(opt.label)) displayLabel = fixture.awayTeam.name;
               else if (/^(no goal|none|draw|no one)$/i.test(opt.label)) displayLabel = 'None';
+              const isSelected = isOptionSelected(selectedLegs, fixture, displayLabel);
               
               return (
                 <Button
                   key={idx}
                   variant="outline"
-                  className="justify-between h-auto py-3 px-3"
+                  className={getOddsButtonClasses(isSelected)}
                   onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
                   data-testid={`button-goals-${marketType}-${idx}`}
                 >
-                  <span className="font-medium text-sm truncate flex-1 text-left">{displayLabel}</span>
-                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
+                  <span className={`font-medium text-sm truncate flex-1 text-left ${isSelected ? 'text-primary-foreground' : ''}`}>{displayLabel}</span>
+                  <span className={`font-semibold ml-2 ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
                 </Button>
               );
             })}
@@ -1064,18 +1120,21 @@ function GoalsMarketRenderer({
         // Odd/Even - 2 columns
         return (
           <div className="grid grid-cols-2 gap-2">
-            {options.map((opt, idx) => (
-              <Button
-                key={idx}
-                variant="outline"
-                className="justify-between h-auto py-3 px-4"
-                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                data-testid={`button-goals-oddeven-${idx}`}
-              >
-                <span className="font-medium">{opt.label}</span>
-                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-              </Button>
-            ))}
+            {options.map((opt, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className={getOddsButtonClasses(isSelected)}
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                  data-testid={`button-goals-oddeven-${idx}`}
+                >
+                  <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
         
@@ -1090,17 +1149,18 @@ function GoalsMarketRenderer({
               if (egMatch) {
                 egLabel = `${egMatch[1]}+`;
               }
+              const isSelected = isOptionSelected(selectedLegs, fixture, egLabel);
               
               return (
                 <Button
                   key={idx}
                   variant="outline"
-                  className="justify-between h-auto py-3 px-3"
+                  className={getOddsButtonClasses(isSelected)}
                   onClick={() => onSelect(fixture, opt.selection, opt.odds, egLabel)}
                   data-testid={`button-goals-exact-${idx}`}
                 >
-                  <span className="font-medium text-sm">{egLabel}</span>
-                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
+                  <span className={`font-medium text-sm ${isSelected ? 'text-primary-foreground' : ''}`}>{egLabel}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
                 </Button>
               );
             })}
@@ -1149,18 +1209,21 @@ function GoalsMarketRenderer({
           
           return (
             <div className="grid grid-cols-3 gap-2">
-              {allOpts.map((opt, idx) => (
-                <Button
-                  key={idx}
-                  variant="outline"
-                  className="justify-between h-auto py-3 px-3"
-                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                  data-testid={`button-goals-ou-all-${idx}`}
-                >
-                  <span className="font-medium text-sm">{opt.label}</span>
-                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-                </Button>
-              ))}
+              {allOpts.map((opt, idx) => {
+                const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+                return (
+                  <Button
+                    key={idx}
+                    variant="outline"
+                    className={getOddsButtonClasses(isSelected)}
+                    onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                    data-testid={`button-goals-ou-all-${idx}`}
+                  >
+                    <span className={`font-medium text-sm ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                    <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                  </Button>
+                );
+              })}
             </div>
           );
         }
@@ -1172,32 +1235,36 @@ function GoalsMarketRenderer({
               <div className="text-sm text-muted-foreground text-center font-medium py-2">Over</div>
               <div className="text-sm text-muted-foreground text-center font-medium py-2">Under</div>
             </div>
-            {sortedLines.map(([line, pair], idx) => (
-              <div key={line} className="grid grid-cols-2 gap-2 mb-2">
-                {pair.over && (
-                  <Button
-                    variant="outline"
-                    className="justify-between h-auto py-3 px-4"
-                    onClick={() => onSelect(fixture, pair.over!.selection, pair.over!.odds, pair.over!.label)}
-                    data-testid={`button-goals-over-${idx}`}
-                  >
-                    <span className="font-medium">{line}</span>
-                    <span className="text-primary font-semibold">{pair.over.odds.toFixed(2)}</span>
-                  </Button>
-                )}
-                {pair.under && (
-                  <Button
-                    variant="outline"
-                    className="justify-between h-auto py-3 px-4"
-                    onClick={() => onSelect(fixture, pair.under!.selection, pair.under!.odds, pair.under!.label)}
-                    data-testid={`button-goals-under-${idx}`}
-                  >
-                    <span className="font-medium">{line}</span>
-                    <span className="text-primary font-semibold">{pair.under.odds.toFixed(2)}</span>
-                  </Button>
-                )}
-              </div>
-            ))}
+            {sortedLines.map(([line, pair], idx) => {
+              const isOverSelected = pair.over ? isOptionSelected(selectedLegs, fixture, pair.over.label) : false;
+              const isUnderSelected = pair.under ? isOptionSelected(selectedLegs, fixture, pair.under.label) : false;
+              return (
+                <div key={line} className="grid grid-cols-2 gap-2 mb-2">
+                  {pair.over && (
+                    <Button
+                      variant="outline"
+                      className={getOddsButtonClasses(isOverSelected)}
+                      onClick={() => onSelect(fixture, pair.over!.selection, pair.over!.odds, pair.over!.label)}
+                      data-testid={`button-goals-over-${idx}`}
+                    >
+                      <span className={`font-medium ${isOverSelected ? 'text-primary-foreground' : ''}`}>{line}</span>
+                      <span className={`font-semibold ${isOverSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.over.odds.toFixed(2)}</span>
+                    </Button>
+                  )}
+                  {pair.under && (
+                    <Button
+                      variant="outline"
+                      className={getOddsButtonClasses(isUnderSelected)}
+                      onClick={() => onSelect(fixture, pair.under!.selection, pair.under!.odds, pair.under!.label)}
+                      data-testid={`button-goals-under-${idx}`}
+                    >
+                      <span className={`font-medium ${isUnderSelected ? 'text-primary-foreground' : ''}`}>{line}</span>
+                      <span className={`font-semibold ${isUnderSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.under.odds.toFixed(2)}</span>
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         );
         
@@ -1237,17 +1304,18 @@ function GoalsMarketRenderer({
               resultTotalLabel = resultTotalLabel.replace(/\baway\b/gi, fixture.awayTeam.name);
               resultTotalLabel = resultTotalLabel.replace(/\b1\b/g, fixture.homeTeam.name);
               resultTotalLabel = resultTotalLabel.replace(/\b2\b/g, fixture.awayTeam.name);
+              const isSelected = isOptionSelected(selectedLegs, fixture, resultTotalLabel);
               
               return (
                 <Button
                   key={idx}
                   variant="outline"
-                  className="justify-between h-auto py-3 px-3"
+                  className={getOddsButtonClasses(isSelected)}
                   onClick={() => onSelect(fixture, opt.selection, opt.odds, resultTotalLabel)}
                   data-testid={`button-result-total-${idx}`}
                 >
-                  <span className="font-medium text-sm truncate flex-1 text-left">{resultTotalLabel}</span>
-                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
+                  <span className={`font-medium text-sm truncate flex-1 text-left ${isSelected ? 'text-primary-foreground' : ''}`}>{resultTotalLabel}</span>
+                  <span className={`font-semibold ml-2 ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
                 </Button>
               );
             })}
@@ -1259,18 +1327,21 @@ function GoalsMarketRenderer({
         // Labels format: "Over 2.5 & Yes", "Under 2.5 & No", etc.
         return (
           <div className="grid grid-cols-3 gap-2">
-            {options.map((opt, idx) => (
-              <Button
-                key={idx}
-                variant="outline"
-                className="justify-between h-auto py-3 px-3"
-                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                data-testid={`button-total-btts-${idx}`}
-              >
-                <span className="font-medium text-sm truncate flex-1 text-left">{opt.label}</span>
-                <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
-              </Button>
-            ))}
+            {options.map((opt, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className={getOddsButtonClasses(isSelected)}
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                  data-testid={`button-total-btts-${idx}`}
+                >
+                  <span className={`font-medium text-sm truncate flex-1 text-left ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                  <span className={`font-semibold ml-2 ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
         
@@ -1292,17 +1363,20 @@ function GoalsMarketRenderer({
         if (etgHomeOptions.length === 0 && etgAwayOptions.length === 0) {
           return (
             <div className="grid grid-cols-3 gap-2">
-              {options.map((opt, idx) => (
-                <Button
-                  key={idx}
-                  variant="outline"
-                  className="justify-between h-auto py-3 px-3"
-                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                >
-                  <span className="font-medium text-sm truncate">{opt.label}</span>
-                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
-                </Button>
-              ))}
+              {options.map((opt, idx) => {
+                const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+                return (
+                  <Button
+                    key={idx}
+                    variant="outline"
+                    className={getOddsButtonClasses(isSelected)}
+                    onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                  >
+                    <span className={`font-medium text-sm truncate ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                    <span className={`font-semibold ml-2 ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                  </Button>
+                );
+              })}
             </div>
           );
         }
@@ -1313,18 +1387,21 @@ function GoalsMarketRenderer({
               <div>
                 <div className="text-sm font-semibold mb-2 text-muted-foreground">{fixture.homeTeam.name}</div>
                 <div className="grid grid-cols-3 gap-2">
-                  {etgHomeOptions.map((opt, idx) => (
-                    <Button
-                      key={idx}
-                      variant="outline"
-                      className="justify-between h-auto py-3 px-3"
-                      onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                      data-testid={`button-exact-team-goals-home-${idx}`}
-                    >
-                      <span className="font-medium text-sm">{opt.label.replace(fixture.homeTeam.name, '').replace(/home/i, '').trim() || opt.label}</span>
-                      <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-                    </Button>
-                  ))}
+                  {etgHomeOptions.map((opt, idx) => {
+                    const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+                    return (
+                      <Button
+                        key={idx}
+                        variant="outline"
+                        className={getOddsButtonClasses(isSelected)}
+                        onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                        data-testid={`button-exact-team-goals-home-${idx}`}
+                      >
+                        <span className={`font-medium text-sm ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label.replace(fixture.homeTeam.name, '').replace(/home/i, '').trim() || opt.label}</span>
+                        <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                      </Button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -1332,34 +1409,40 @@ function GoalsMarketRenderer({
               <div>
                 <div className="text-sm font-semibold mb-2 text-muted-foreground">{fixture.awayTeam.name}</div>
                 <div className="grid grid-cols-3 gap-2">
-                  {etgAwayOptions.map((opt, idx) => (
-                    <Button
-                      key={idx}
-                      variant="outline"
-                      className="justify-between h-auto py-3 px-3"
-                      onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                      data-testid={`button-exact-team-goals-away-${idx}`}
-                    >
-                      <span className="font-medium text-sm">{opt.label.replace(fixture.awayTeam.name, '').replace(/away/i, '').trim() || opt.label}</span>
-                      <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-                    </Button>
-                  ))}
+                  {etgAwayOptions.map((opt, idx) => {
+                    const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+                    return (
+                      <Button
+                        key={idx}
+                        variant="outline"
+                        className={getOddsButtonClasses(isSelected)}
+                        onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                        data-testid={`button-exact-team-goals-away-${idx}`}
+                      >
+                        <span className={`font-medium text-sm ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label.replace(fixture.awayTeam.name, '').replace(/away/i, '').trim() || opt.label}</span>
+                        <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                      </Button>
+                    );
+                  })}
                 </div>
               </div>
             )}
             {etgOtherOptions.length > 0 && (
               <div className="grid grid-cols-3 gap-2">
-                {etgOtherOptions.map((opt, idx) => (
-                  <Button
-                    key={idx}
-                    variant="outline"
-                    className="justify-between h-auto py-3 px-3"
-                    onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                  >
-                    <span className="font-medium text-sm">{opt.label}</span>
-                    <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-                  </Button>
-                ))}
+                {etgOtherOptions.map((opt, idx) => {
+                  const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+                  return (
+                    <Button
+                      key={idx}
+                      variant="outline"
+                      className={getOddsButtonClasses(isSelected)}
+                      onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                    >
+                      <span className={`font-medium text-sm ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                      <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                    </Button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1385,18 +1468,21 @@ function GoalsMarketRenderer({
               />
             )}
             <div className="grid grid-cols-3 gap-2">
-              {displayScores.map((opt, idx) => (
-                <Button
-                  key={idx}
-                  variant="outline"
-                  className="justify-between h-auto py-3 px-3"
-                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                  data-testid={`button-goals-score-${idx}`}
-                >
-                  <span className="font-medium text-sm">{opt.label}</span>
-                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-                </Button>
-              ))}
+              {displayScores.map((opt, idx) => {
+                const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+                return (
+                  <Button
+                    key={idx}
+                    variant="outline"
+                    className={getOddsButtonClasses(isSelected)}
+                    onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                    data-testid={`button-goals-score-${idx}`}
+                  >
+                    <span className={`font-medium text-sm ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                    <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                  </Button>
+                );
+              })}
             </div>
             {showScoreSearch && !scoreSearch && options.length > 15 && (
               <p className="text-sm text-muted-foreground text-center">
@@ -1414,16 +1500,17 @@ function GoalsMarketRenderer({
               let displayLabel = opt.label;
               displayLabel = displayLabel.replace(/home/gi, fixture.homeTeam.name);
               displayLabel = displayLabel.replace(/away/gi, fixture.awayTeam.name);
+              const isSelected = isOptionSelected(selectedLegs, fixture, displayLabel);
               return (
                 <Button
                   key={idx}
                   variant="outline"
-                  className="justify-between h-auto py-3 px-3"
+                  className={getOddsButtonClasses(isSelected)}
                   onClick={() => onSelect(fixture, opt.selection, opt.odds, displayLabel)}
                   data-testid={`button-goals-race-${idx}`}
                 >
-                  <span className="font-medium text-sm truncate">{displayLabel}</span>
-                  <span className="text-primary font-semibold ml-2">{opt.odds.toFixed(2)}</span>
+                  <span className={`font-medium text-sm truncate ${isSelected ? 'text-primary-foreground' : ''}`}>{displayLabel}</span>
+                  <span className={`font-semibold ml-2 ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
                 </Button>
               );
             })}
@@ -1434,18 +1521,21 @@ function GoalsMarketRenderer({
         // Multiple range buttons
         return (
           <div className="grid grid-cols-2 gap-2">
-            {options.map((opt, idx) => (
-              <Button
-                key={idx}
-                variant="outline"
-                className="justify-between h-auto py-3 px-4"
-                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                data-testid={`button-goals-band-${idx}`}
-              >
-                <span className="font-medium">{opt.label}</span>
-                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-              </Button>
-            ))}
+            {options.map((opt, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className={getOddsButtonClasses(isSelected)}
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                  data-testid={`button-goals-band-${idx}`}
+                >
+                  <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
         
@@ -1459,17 +1549,20 @@ function GoalsMarketRenderer({
           // Generic display
           return (
             <div className="grid grid-cols-2 gap-2">
-              {options.map((opt, idx) => (
-                <Button
-                  key={idx}
-                  variant="outline"
-                  className="justify-between h-auto py-3 px-4"
-                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                >
-                  <span className="font-medium">{opt.label}</span>
-                  <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-                </Button>
-              ))}
+              {options.map((opt, idx) => {
+                const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+                return (
+                  <Button
+                    key={idx}
+                    variant="outline"
+                    className={getOddsButtonClasses(isSelected)}
+                    onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                  >
+                    <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                    <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                  </Button>
+                );
+              })}
             </div>
           );
         }
@@ -1480,18 +1573,21 @@ function GoalsMarketRenderer({
               <div>
                 <div className="text-sm font-semibold mb-2 text-muted-foreground">{fixture.homeTeam.name} Clean Sheet</div>
                 <div className="grid grid-cols-2 gap-2">
-                  {cleanSheetHome.map((opt, idx) => (
-                    <Button
-                      key={idx}
-                      variant="outline"
-                      className="justify-between h-auto py-3 px-4"
-                      onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                      data-testid={`button-goals-cleansheet-home-${idx}`}
-                    >
-                      <span className="font-medium">{/yes/i.test(opt.label) ? 'Yes' : /no/i.test(opt.label) ? 'No' : opt.label}</span>
-                      <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-                    </Button>
-                  ))}
+                  {cleanSheetHome.map((opt, idx) => {
+                    const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+                    return (
+                      <Button
+                        key={idx}
+                        variant="outline"
+                        className={getOddsButtonClasses(isSelected)}
+                        onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                        data-testid={`button-goals-cleansheet-home-${idx}`}
+                      >
+                        <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{/yes/i.test(opt.label) ? 'Yes' : /no/i.test(opt.label) ? 'No' : opt.label}</span>
+                        <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                      </Button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -1499,34 +1595,40 @@ function GoalsMarketRenderer({
               <div>
                 <div className="text-sm font-semibold mb-2 text-muted-foreground">{fixture.awayTeam.name} Clean Sheet</div>
                 <div className="grid grid-cols-2 gap-2">
-                  {cleanSheetAway.map((opt, idx) => (
-                    <Button
-                      key={idx}
-                      variant="outline"
-                      className="justify-between h-auto py-3 px-4"
-                      onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                      data-testid={`button-goals-cleansheet-away-${idx}`}
-                    >
-                      <span className="font-medium">{/yes/i.test(opt.label) ? 'Yes' : /no/i.test(opt.label) ? 'No' : opt.label}</span>
-                      <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-                    </Button>
-                  ))}
+                  {cleanSheetAway.map((opt, idx) => {
+                    const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+                    return (
+                      <Button
+                        key={idx}
+                        variant="outline"
+                        className={getOddsButtonClasses(isSelected)}
+                        onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                        data-testid={`button-goals-cleansheet-away-${idx}`}
+                      >
+                        <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{/yes/i.test(opt.label) ? 'Yes' : /no/i.test(opt.label) ? 'No' : opt.label}</span>
+                        <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                      </Button>
+                    );
+                  })}
                 </div>
               </div>
             )}
             {cleanSheetOther.length > 0 && (
               <div className="grid grid-cols-2 gap-2">
-                {cleanSheetOther.map((opt, idx) => (
-                  <Button
-                    key={idx}
-                    variant="outline"
-                    className="justify-between h-auto py-3 px-4"
-                    onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-                  >
-                    <span className="font-medium">{opt.label}</span>
-                    <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-                  </Button>
-                ))}
+                {cleanSheetOther.map((opt, idx) => {
+                  const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+                  return (
+                    <Button
+                      key={idx}
+                      variant="outline"
+                      className={getOddsButtonClasses(isSelected)}
+                      onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                    >
+                      <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                      <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                    </Button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1536,17 +1638,20 @@ function GoalsMarketRenderer({
         // Generic grid layout
         return (
           <div className="grid gap-2">
-            {options.map((opt, idx) => (
-              <Button
-                key={idx}
-                variant="outline"
-                className="w-full justify-between h-auto py-3"
-                onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
-              >
-                <span className="font-medium">{opt.label}</span>
-                <span className="text-primary font-semibold">{opt.odds.toFixed(2)}</span>
-              </Button>
-            ))}
+            {options.map((opt, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className={`w-full ${getOddsButtonClasses(isSelected)}`}
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                >
+                  <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
           </div>
         );
     }
@@ -2108,32 +2213,35 @@ function MainMarketRenderer({
                 </SelectContent>
               </Select>
               
-              <Button
-                variant="outline"
-                className="justify-between h-auto py-3 px-3"
-                disabled={!selectedOutcome}
-                onClick={() => {
-                  if (selectedOutcome) {
-                    const htLabel = teamLabels[htSelection as keyof typeof teamLabels];
-                    const ftLabel = teamLabels[ftSelection as keyof typeof teamLabels];
-                    const displayLabel = `${htLabel}/${ftLabel}`;
-                    onSelect(fixture, selectedOutcome.selection, selectedOutcome.odds, displayLabel);
-                  }
-                }}
-                data-testid="button-htft-add"
-              >
-                {selectedOutcome ? (
-                  <>
-                    <span className="font-medium text-sm truncate flex-1 text-left">
-                      {teamLabels[htSelection as keyof typeof teamLabels]?.substring(0, 3).toUpperCase()}/
-                      {teamLabels[ftSelection as keyof typeof teamLabels]?.substring(0, 3).toUpperCase()}
-                    </span>
-                    <span className="text-primary font-semibold ml-2">{selectedOutcome.odds.toFixed(2)}</span>
-                  </>
-                ) : (
-                  <span className="text-muted-foreground text-sm">Select HT & FT</span>
-                )}
-              </Button>
+              {(() => {
+                const displayLabel = selectedOutcome ? `${teamLabels[htSelection as keyof typeof teamLabels]}/${teamLabels[ftSelection as keyof typeof teamLabels]}` : '';
+                const isSelected = selectedOutcome ? isOptionSelected(selectedLegs, fixture, displayLabel) : false;
+                return (
+                  <Button
+                    variant="outline"
+                    className={getOddsButtonClasses(isSelected)}
+                    disabled={!selectedOutcome}
+                    onClick={() => {
+                      if (selectedOutcome) {
+                        onSelect(fixture, selectedOutcome.selection, selectedOutcome.odds, displayLabel);
+                      }
+                    }}
+                    data-testid="button-htft-add"
+                  >
+                    {selectedOutcome ? (
+                      <>
+                        <span className={`font-medium text-sm truncate flex-1 text-left ${isSelected ? 'text-primary-foreground' : ''}`}>
+                          {teamLabels[htSelection as keyof typeof teamLabels]?.substring(0, 3).toUpperCase()}/
+                          {teamLabels[ftSelection as keyof typeof teamLabels]?.substring(0, 3).toUpperCase()}
+                        </span>
+                        <span className={`font-semibold ml-2 ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{selectedOutcome.odds.toFixed(2)}</span>
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground text-sm">Select HT & FT</span>
+                    )}
+                  </Button>
+                );
+              })()}
             </div>
           );
         }
