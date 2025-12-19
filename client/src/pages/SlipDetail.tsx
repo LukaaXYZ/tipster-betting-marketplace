@@ -10,50 +10,56 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import SportIcon, { SportType } from "@/components/SportIcon";
-import { Clock, TrendingUp, Shield, Lock, Unlock, Flame, Trophy, User, Wallet, Trash2, ArrowLeft, AlertCircle } from "lucide-react";
+import { Clock, TrendingUp, Shield, Lock, Unlock, Flame, Trophy, User, Wallet, Trash2, ArrowLeft, AlertCircle, Loader2 } from "lucide-react";
 import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import type { BetLeg } from "@shared/schema";
 
-const mockSlipDetails = {
-  id: "1",
-  title: "Lakers & Chiefs Parlay Win",
-  sports: ["basketball" as SportType, "football" as SportType],
-  odds: 5.2,
-  price: 10,
-  potentialPayout: 52,
-  status: "active", // active or settled
-  creator: {
-    username: "ProTipster",
-    winRate: 68,
-    rating: 4.8,
-    totalSlips: 156,
-    avgOdds: 5.4,
-    profit: 8940,
-    rank: 8,
-  },
-  legsCount: 2,
-  startsIn: "2h 15m",
-  isTrending: true,
-  salesCount: 28,
-  legs: [
-    {
-      event: "Los Angeles Lakers vs Golden State Warriors",
-      selection: "Lakers to win",
-      odds: 2.4,
-      sport: "basketball" as SportType,
-      league: "NBA",
-      startTime: "7:30 PM EST",
+interface DbBetSlip {
+  id: number;
+  title: string | null;
+  legs: BetLeg[];
+  combinedOdds: number;
+  price: number;
+  status: string;
+  createdAt: Date;
+  userId: string | null;
+}
+
+function transformDbBetSlipToDetails(dbSlip: DbBetSlip) {
+  const odds = dbSlip.combinedOdds / 100;
+  return {
+    id: String(dbSlip.id),
+    title: dbSlip.title || `${dbSlip.legs.length} Leg Parlay`,
+    sports: ["soccer" as SportType],
+    odds: odds,
+    price: dbSlip.price,
+    potentialPayout: Math.round(dbSlip.price * odds),
+    status: dbSlip.status,
+    creator: {
+      username: "Tipster",
+      winRate: 0,
+      rating: 0,
+      totalSlips: 0,
+      avgOdds: 0,
+      profit: 0,
+      rank: 0,
     },
-    {
-      event: "Kansas City Chiefs vs Denver Broncos",
-      selection: "Chiefs -7.5 spread",
-      odds: 2.17,
-      sport: "football" as SportType,
-      league: "NFL",
-      startTime: "8:20 PM EST",
-    },
-  ],
-  insight: "Lakers have dominated at home this season with a 12-3 record. Warriors are on a 3-game road losing streak. Chiefs have covered the spread in 8 of their last 10 games, and Broncos defense has struggled against top-tier offenses.",
-};
+    legsCount: dbSlip.legs.length,
+    startsIn: "",
+    isTrending: false,
+    salesCount: 0,
+    legs: dbSlip.legs.map(leg => ({
+      event: leg.event,
+      selection: leg.selection,
+      odds: leg.odds,
+      sport: "soccer" as SportType,
+      league: "Football",
+      startTime: "",
+    })),
+    insight: "",
+  };
+}
 
 export default function SlipDetail() {
   const [, params] = useRoute("/slip/:id");
@@ -62,15 +68,60 @@ export default function SlipDetail() {
   const [isPurchased, setIsPurchased] = useState(false);
   const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false);
   
+  const slipId = params?.id;
+  
+  const { data: slipData, isLoading, error } = useQuery<{ betSlip: DbBetSlip }>({
+    queryKey: ['/api/betslips', slipId],
+    enabled: !!slipId,
+  });
+  
+  const slipDetails = slipData?.betSlip ? transformDbBetSlipToDetails(slipData.betSlip) : null;
+  
   // Mock wallet balance - in real app this would come from user data
   const walletBalance = 25.50;
   
-  // Check if this is the user's own slip (IDs starting with 'c' are created by user)
-  const isOwnSlip = params?.id?.startsWith('c');
+  // Check if user owns this slip (compare with auth user ID)
+  const isOwnSlip = false;
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
+  
+  if (isLoading) {
+    return (
+      <div className="flex flex-col min-h-screen">
+        <Header />
+        <main className="flex-1 container mx-auto px-4 py-8 flex items-center justify-center">
+          <div className="flex flex-col items-center gap-4">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-muted-foreground">Loading bet slip...</p>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+  
+  if (error || !slipDetails) {
+    return (
+      <div className="flex flex-col min-h-screen">
+        <Header />
+        <main className="flex-1 container mx-auto px-4 py-8 flex items-center justify-center">
+          <Card className="max-w-md">
+            <CardContent className="p-8 text-center">
+              <AlertCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <h2 className="text-xl font-bold mb-2">Bet Slip Not Found</h2>
+              <p className="text-muted-foreground mb-4">This bet slip doesn't exist or has been removed.</p>
+              <Button onClick={() => setLocation('/explore')} data-testid="button-back-to-explore">
+                Browse Available Slips
+              </Button>
+            </CardContent>
+          </Card>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   const handlePurchase = () => {
     setIsPurchased(true);
@@ -122,21 +173,21 @@ export default function SlipDetail() {
                     <div className="flex items-center gap-4">
                       <Avatar className="h-16 w-16">
                         <AvatarFallback className="bg-primary text-[rgba(24,24,27,0.8)] text-xl">
-                          {mockSlipDetails.creator.username.slice(0, 2).toUpperCase()}
+                          {slipDetails.creator.username.slice(0, 2).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
                       <div className="flex-1">
                         <p className="font-semibold text-lg mb-1" data-testid="text-creator-name">
-                          {mockSlipDetails.creator.username}
+                          {slipDetails.creator.username}
                         </p>
                         <div className="flex items-center gap-4 text-sm">
                           <div>
                             <span className="text-muted-foreground">Win Rate: </span>
-                            <span className="font-semibold">{mockSlipDetails.creator.winRate}%</span>
+                            <span className="font-semibold">{slipDetails.creator.winRate}%</span>
                           </div>
                           <div>
                             <span className="text-muted-foreground">Total Slips: </span>
-                            <span className="font-semibold">{mockSlipDetails.creator.totalSlips}</span>
+                            <span className="font-semibold">{slipDetails.creator.totalSlips}</span>
                           </div>
                         </div>
                       </div>
@@ -154,14 +205,14 @@ export default function SlipDetail() {
               )}
 
               <div className="flex items-center gap-2 mb-3 flex-wrap">
-                {mockSlipDetails.isTrending && (
+                {slipDetails.isTrending && (
                   <Badge variant="default" className="bg-orange-500 hover:bg-orange-600 text-white gap-1">
                     <Flame className="h-3 w-3" />
                     Trending
                   </Badge>
                 )}
                 <Badge variant="secondary">
-                  {mockSlipDetails.legsCount}-leg parlay
+                  {slipDetails.legsCount}-leg parlay
                 </Badge>
               </div>
             </div>
@@ -187,16 +238,16 @@ export default function SlipDetail() {
                 <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
                   <div className="flex items-center gap-1">
                     <Clock className="h-4 w-4" />
-                    <span>First game: {mockSlipDetails.legs[0].startTime}</span>
+                    <span>First game: {slipDetails.legs[0].startTime}</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <Clock className="h-4 w-4" />
-                    <span>Last game: {mockSlipDetails.legs[mockSlipDetails.legs.length - 1].startTime}</span>
+                    <span>Last game: {slipDetails.legs[slipDetails.legs.length - 1].startTime}</span>
                   </div>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
-                {mockSlipDetails.legs.map((leg, idx) => (
+                {slipDetails.legs.map((leg, idx) => (
                   <div key={idx} className="border rounded-md p-4 space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1">
@@ -240,7 +291,7 @@ export default function SlipDetail() {
                 <div className="border-t pt-4 flex justify-between items-center">
                   <span className="font-semibold">Combined Odds:</span>
                   <span className="text-2xl font-bold text-foreground" data-testid="text-combined-odds">
-                    {mockSlipDetails.odds}x
+                    {slipDetails.odds}x
                   </span>
                 </div>
               </CardContent>
@@ -258,12 +309,12 @@ export default function SlipDetail() {
                 <div className="space-y-4">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Price:</span>
-                    <span className="text-2xl font-bold" data-testid="text-price">${mockSlipDetails.price}</span>
+                    <span className="text-2xl font-bold" data-testid="text-price">${slipDetails.price}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground">Combined Odds:</span>
                     <span className="text-xl font-bold text-foreground">
-                      {mockSlipDetails.odds}x
+                      {slipDetails.odds}x
                     </span>
                   </div>
                 </div>
@@ -293,7 +344,7 @@ export default function SlipDetail() {
                       <span className="font-semibold" data-testid="text-wallet-balance">${walletBalance.toFixed(2)}</span>
                     </div>
                     
-                    {walletBalance >= mockSlipDetails.price ? (
+                    {walletBalance >= slipDetails.price ? (
                       <>
                         {/* Sufficient Balance - Show Purchase Button */}
                         <Button 
@@ -303,10 +354,10 @@ export default function SlipDetail() {
                           data-testid="button-pay-wallet"
                         >
                           <Wallet className="h-5 w-5 mr-2" />
-                          Pay ${mockSlipDetails.price} from Wallet
+                          Pay ${slipDetails.price} from Wallet
                         </Button>
                         <p className="text-xs text-center text-muted-foreground">
-                          Remaining balance after purchase: ${(walletBalance - mockSlipDetails.price).toFixed(2)}
+                          Remaining balance after purchase: ${(walletBalance - slipDetails.price).toFixed(2)}
                         </p>
                       </>
                     ) : (
@@ -318,7 +369,7 @@ export default function SlipDetail() {
                             <div className="space-y-1">
                               <p className="font-medium text-sm text-amber-800 dark:text-amber-200">Insufficient Balance</p>
                               <p className="text-xs text-amber-700 dark:text-amber-300">
-                                You need ${(mockSlipDetails.price - walletBalance).toFixed(2)} more to purchase this slip.
+                                You need ${(slipDetails.price - walletBalance).toFixed(2)} more to purchase this slip.
                               </p>
                             </div>
                           </div>
@@ -356,7 +407,7 @@ export default function SlipDetail() {
                   </div>
                 )}
 
-                {isOwnSlip && mockSlipDetails.status === "active" && (
+                {isOwnSlip && slipDetails.status === "active" && (
                   <Button 
                     variant="destructive" 
                     className="w-full" 
@@ -374,7 +425,7 @@ export default function SlipDetail() {
                     <div className="text-blue-700 dark:text-blue-300">
                       <p className="font-semibold text-sm mb-1">Your Bet Slip</p>
                       <p className="text-xs text-blue-600 dark:text-blue-400">
-                        This is your own created bet slip. {mockSlipDetails.status === "active" ? "You can delete it from sale while bets are ongoing." : "Bets are finished - this is for viewing only."}
+                        This is your own created bet slip. {slipDetails.status === "active" ? "You can delete it from sale while bets are ongoing." : "Bets are finished - this is for viewing only."}
                       </p>
                     </div>
                   </div>
@@ -395,18 +446,18 @@ export default function SlipDetail() {
               <div className="flex items-start gap-4">
                 <Avatar className="h-20 w-20">
                   <AvatarFallback className="text-2xl bg-primary text-[rgba(24,24,27,0.8)]">
-                    {mockSlipDetails.creator.username.slice(0, 2).toUpperCase()}
+                    {slipDetails.creator.username.slice(0, 2).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
                 <div className="flex-1">
-                  <DialogTitle className="text-3xl mb-2">{mockSlipDetails.creator.username}</DialogTitle>
+                  <DialogTitle className="text-3xl mb-2">{slipDetails.creator.username}</DialogTitle>
                   <div className="flex items-center gap-2 flex-wrap">
                     <Badge variant="secondary" className="gap-1">
                       <Trophy className="h-3 w-3" />
-                      Rank #{mockSlipDetails.creator.rank}
+                      Rank #{slipDetails.creator.rank}
                     </Badge>
                     <Badge variant="default">
-                      {mockSlipDetails.creator.totalSlips} Total Slips
+                      {slipDetails.creator.totalSlips} Total Slips
                     </Badge>
                   </div>
                 </div>
@@ -422,25 +473,25 @@ export default function SlipDetail() {
                     <Card>
                       <CardContent className="p-4 text-center">
                         <p className="text-sm text-muted-foreground mb-1">Win Rate</p>
-                        <p className="text-2xl font-bold text-green-600">{mockSlipDetails.creator.winRate}%</p>
+                        <p className="text-2xl font-bold text-green-600">{slipDetails.creator.winRate}%</p>
                       </CardContent>
                     </Card>
                     <Card>
                       <CardContent className="p-4 text-center">
                         <p className="text-sm text-muted-foreground mb-1">Avg Odds</p>
-                        <p className="text-2xl font-bold text-foreground">{mockSlipDetails.creator.avgOdds}x</p>
+                        <p className="text-2xl font-bold text-foreground">{slipDetails.creator.avgOdds}x</p>
                       </CardContent>
                     </Card>
                     <Card>
                       <CardContent className="p-4 text-center">
                         <p className="text-sm text-muted-foreground mb-1">Total Slips</p>
-                        <p className="text-2xl font-bold">{mockSlipDetails.creator.totalSlips}</p>
+                        <p className="text-2xl font-bold">{slipDetails.creator.totalSlips}</p>
                       </CardContent>
                     </Card>
                     <Card>
                       <CardContent className="p-4 text-center">
                         <p className="text-sm text-muted-foreground mb-1">Total Sales</p>
-                        <p className="text-2xl font-bold text-green-600">${mockSlipDetails.creator.profit.toLocaleString()}</p>
+                        <p className="text-2xl font-bold text-green-600">${slipDetails.creator.profit.toLocaleString()}</p>
                       </CardContent>
                     </Card>
                   </div>
