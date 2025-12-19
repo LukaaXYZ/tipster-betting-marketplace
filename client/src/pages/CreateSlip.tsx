@@ -2686,6 +2686,200 @@ function FirstCornerRenderer({
   );
 }
 
+// Corner 1x2 Renderer - who gets more corners (Home/Draw/Away)
+function Corner1x2Renderer({ 
+  market, 
+  fixture, 
+  onSelect,
+  selectedLegs
+}: { 
+  market: FormattedMarketType;
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  const homeTeamName = fixture.homeTeam.name;
+  const awayTeamName = fixture.awayTeam.name;
+  
+  // Order: Home, Draw, Away
+  const orderedOptions = useMemo(() => {
+    const home = market.options.find(o => o.label.toLowerCase() === 'home' || o.label.toLowerCase().includes(homeTeamName.toLowerCase()));
+    const draw = market.options.find(o => o.label.toLowerCase() === 'draw');
+    const away = market.options.find(o => o.label.toLowerCase() === 'away' || o.label.toLowerCase().includes(awayTeamName.toLowerCase()));
+    
+    return [
+      home ? { ...home, displayLabel: homeTeamName } : null,
+      draw ? { ...draw, displayLabel: 'Draw' } : null,
+      away ? { ...away, displayLabel: awayTeamName } : null
+    ].filter(Boolean) as (typeof market.options[0] & { displayLabel: string })[];
+  }, [market.options, homeTeamName, awayTeamName]);
+
+  if (orderedOptions.length === 0) return null;
+
+  return (
+    <Accordion type="multiple" defaultValue={["item-corner-1x2"]}>
+      <AccordionItem value="item-corner-1x2" className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          Corner 1x2
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+            {orderedOptions.map((opt, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className={getOddsButtonClasses(isSelected)}
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                  data-testid={`button-corner-1x2-${idx}`}
+                >
+                  <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.displayLabel}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
+// Corner Handicap Renderer - handicap betting on corners
+function CornerHandicapRenderer({ 
+  markets, 
+  fixture, 
+  onSelect,
+  selectedLegs
+}: { 
+  markets: FormattedMarketType[];
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  const homeTeamName = fixture.homeTeam.name;
+  const awayTeamName = fixture.awayTeam.name;
+  
+  // Parse handicap lines and organize options
+  const handicapOptions = useMemo(() => {
+    const options: { label: string; displayLabel: string; odds: number; selection: string }[] = [];
+    
+    markets.forEach(m => {
+      // Extract handicap value from market name (e.g., "Corners Asian Handicap -2.5" -> "-2.5")
+      const handicapMatch = m.name.match(/[-+]?\d+\.?\d*/);
+      const handicap = handicapMatch ? handicapMatch[0] : '';
+      
+      m.options.forEach(opt => {
+        const isHome = opt.label.toLowerCase() === 'home';
+        const isAway = opt.label.toLowerCase() === 'away';
+        
+        if (isHome) {
+          options.push({
+            label: opt.label,
+            displayLabel: `${homeTeamName} (${handicap})`,
+            odds: opt.odds,
+            selection: opt.selection
+          });
+        } else if (isAway) {
+          // Away gets opposite handicap sign
+          const awayHandicap = handicap.startsWith('-') ? handicap.replace('-', '+') : handicap.replace('+', '-');
+          options.push({
+            label: opt.label,
+            displayLabel: `${awayTeamName} (${awayHandicap})`,
+            odds: opt.odds,
+            selection: opt.selection
+          });
+        }
+      });
+    });
+    
+    return options;
+  }, [markets, homeTeamName, awayTeamName]);
+
+  if (handicapOptions.length === 0) return null;
+
+  return (
+    <Accordion type="multiple" defaultValue={["item-corner-handicap"]}>
+      <AccordionItem value="item-corner-handicap" className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          Corner Handicap
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+            {handicapOptions.map((opt, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className={getOddsButtonClasses(isSelected)}
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                  data-testid={`button-corner-handicap-${idx}`}
+                >
+                  <span className={`font-medium text-xs ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.displayLabel}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
+// Odd/Even Corners Renderer
+function OddEvenCornersRenderer({ 
+  market, 
+  fixture, 
+  onSelect,
+  selectedLegs
+}: { 
+  market: FormattedMarketType;
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  // Order: Odd first, Even second
+  const orderedOptions = useMemo(() => {
+    const odd = market.options.find(o => o.label.toLowerCase() === 'odd');
+    const even = market.options.find(o => o.label.toLowerCase() === 'even');
+    return [odd, even].filter(Boolean) as typeof market.options;
+  }, [market.options]);
+
+  if (orderedOptions.length === 0) return null;
+
+  return (
+    <Accordion type="multiple" defaultValue={["item-odd-even-corners"]}>
+      <AccordionItem value="item-odd-even-corners" className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          Odd/Even Corners
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          <div className="grid grid-cols-2 gap-2">
+            {orderedOptions.map((opt, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className={getOddsButtonClasses(isSelected)}
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                  data-testid={`button-odd-even-corners-${idx}`}
+                >
+                  <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
 export default function CreateSlip() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -3523,7 +3717,28 @@ export default function CreateSlip() {
                                     !/over|under|total/i.test(m.name)
                                   );
                                   
-                                  const hasContent = totalCornersMarkets.length > 0 || cornerRangeMarket || firstCornerMarket;
+                                  // Find Corner 1x2 market (who gets more corners - Home/Draw/Away)
+                                  const corner1x2Market = categorizedMarkets.corners.find(m => 
+                                    /corner.*1x2|corner.*match.*bet|corner.*winner/i.test(m.name) ||
+                                    (m.name.toLowerCase().includes('corner') && 
+                                     m.options.some(o => o.label.toLowerCase() === 'draw'))
+                                  );
+                                  
+                                  // Find Corner Handicap markets
+                                  const cornerHandicapMarkets = categorizedMarkets.corners.filter(m => 
+                                    /corner.*handicap|corner.*asian/i.test(m.name)
+                                  );
+                                  
+                                  // Find Odd/Even Corners market
+                                  const oddEvenCornersMarket = categorizedMarkets.corners.find(m => 
+                                    /corner.*odd.*even|odd.*even.*corner/i.test(m.name) ||
+                                    (m.name.toLowerCase().includes('corner') && 
+                                     m.options.some(o => o.label.toLowerCase() === 'odd') &&
+                                     m.options.some(o => o.label.toLowerCase() === 'even'))
+                                  );
+                                  
+                                  const hasContent = totalCornersMarkets.length > 0 || cornerRangeMarket || 
+                                    firstCornerMarket || corner1x2Market || cornerHandicapMarkets.length > 0 || oddEvenCornersMarket;
                                   
                                   if (!hasContent) {
                                     return (
@@ -3535,6 +3750,30 @@ export default function CreateSlip() {
                                   
                                   return (
                                     <>
+                                      {corner1x2Market && (
+                                        <Corner1x2Renderer
+                                          market={corner1x2Market}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
+                                      {cornerHandicapMarkets.length > 0 && (
+                                        <CornerHandicapRenderer
+                                          markets={cornerHandicapMarkets}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
+                                      {oddEvenCornersMarket && (
+                                        <OddEvenCornersRenderer
+                                          market={oddEvenCornersMarket}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
                                       {firstCornerMarket && (
                                         <FirstCornerRenderer
                                           market={firstCornerMarket}
