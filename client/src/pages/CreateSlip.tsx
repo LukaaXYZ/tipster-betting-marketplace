@@ -3758,6 +3758,14 @@ export default function CreateSlip() {
                                           selectedLegs={legs}
                                         />
                                       )}
+                                      {totalCornersMarkets.length > 0 && (
+                                        <TotalCornersRenderer
+                                          markets={totalCornersMarkets}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
                                       {cornerHandicapMarkets.length > 0 && (
                                         <CornerHandicapRenderer
                                           markets={cornerHandicapMarkets}
@@ -3777,14 +3785,6 @@ export default function CreateSlip() {
                                       {firstCornerMarket && (
                                         <FirstCornerRenderer
                                           market={firstCornerMarket}
-                                          fixture={selectedFixture}
-                                          onSelect={handleOddsClick}
-                                          selectedLegs={legs}
-                                        />
-                                      )}
-                                      {totalCornersMarkets.length > 0 && (
-                                        <TotalCornersRenderer
-                                          markets={totalCornersMarkets}
                                           fixture={selectedFixture}
                                           onSelect={handleOddsClick}
                                           selectedLegs={legs}
