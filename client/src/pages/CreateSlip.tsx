@@ -4415,11 +4415,11 @@ function FixtureRow({
   onViewMore: () => void;
   selectedLegs?: BetLeg[];
 }) {
-  // Fetch 1x2 odds for this fixture
-  const { data: oddsData } = useQuery<{ odds: { matchId: string; markets: { name: string; outcomes: { label: string; odds: number }[] }[] } }>({
-    queryKey: ['basicOdds', fixture.id],
+  // Fetch full odds for this fixture to get all markets count
+  const { data: oddsData } = useQuery<{ odds: ApiOdds }>({
+    queryKey: ['fullOddsPreview', fixture.id],
     queryFn: async () => {
-      const res = await fetch(`/api/sports/odds/${fixture.id}`);
+      const res = await fetch(`/api/sports/full-odds/${fixture.id}`);
       if (!res.ok) return { odds: { matchId: fixture.id, markets: [] } };
       return res.json();
     },
@@ -4444,6 +4444,7 @@ function FixtureRow({
     o.label.toLowerCase().includes('away') || o.label === '2'
   );
 
+  // Count total unique market names available for selection
   const totalMarkets = oddsData?.odds?.markets?.length || 0;
 
   // Check if each bet is selected
@@ -4555,14 +4556,14 @@ function FixtureRow({
           </div>
 
           {/* Additional Bets Indicator - Clickable */}
-          {totalMarkets > 1 && (
+          {totalMarkets > 0 && (
             <Badge 
               variant="secondary" 
               className="cursor-pointer hover-elevate active-elevate-2 text-xs md:text-sm py-1 shrink-0 ml-1 mt-3 md:mt-4 w-[40px] md:w-[45px] flex items-center justify-center"
               onClick={onViewMore}
               data-testid={`badge-additional-bets-${fixture.id}`}
             >
-              +{totalMarkets - 1}
+              +{totalMarkets}
             </Badge>
           )}
         </div>
