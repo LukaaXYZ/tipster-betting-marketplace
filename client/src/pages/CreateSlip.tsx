@@ -2469,8 +2469,6 @@ function TotalCornersRenderer({
     const pairs: { line: string; over?: MarketOption; under?: MarketOption }[] = [];
     const lineMap = new Map<string, { over?: MarketOption; under?: MarketOption }>();
     
-    if (!markets || !Array.isArray(markets)) return pairs;
-    
     markets.forEach(market => {
       // Extract line from market name (e.g., "Corners Over Under 9.5" -> "9.5")
       const lineMatch = market.name.match(/([\d.]+)\s*$/);
@@ -2555,73 +2553,54 @@ function TotalCornersRenderer({
   );
 }
 
-// Corner Range Renderer - displays corner range/exact bets from "Total Corners (3 way)" markets
-// Each 3-way market has Exactly/Over/Under for a specific number (12, 13, 14, etc.)
+// Corner Range Renderer - displays corner range bets in a grid like Stake (e.g., "0-8", "9-11", "12+")
 function CornerRangeRenderer({ 
-  markets, 
+  market, 
   fixture, 
   onSelect,
   selectedLegs
 }: { 
-  markets: FormattedMarketType[];
+  market: FormattedMarketType;
   fixture: ApiFixture;
   onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
   selectedLegs: BetLeg[];
 }) {
-  // Extract "Exactly" outcomes from each 3-way market and sort by corner number
-  const exactlyOptions = useMemo(() => {
-    if (!markets || !Array.isArray(markets)) return [];
-    
-    const options: { number: number; option: MarketOption }[] = [];
-    
-    markets.forEach(market => {
-      // Extract corner number from market name (e.g., "Total Corners (3 way) 12" -> 12)
-      const numMatch = market.name.match(/(\d+)\s*$/);
-      if (!numMatch) return;
-      
-      const cornerNum = parseInt(numMatch[1]);
-      
-      // Find the "Exactly" outcome
-      const exactlyOutcome = market.options.find(o => 
-        o.label.toLowerCase() === 'exactly'
-      );
-      
-      if (exactlyOutcome) {
-        options.push({
-          number: cornerNum,
-          option: { ...exactlyOutcome, label: `Exactly ${cornerNum}` }
-        });
-      }
+  // Sort options by range start value for consistent display
+  const sortedOptions = useMemo(() => {
+    return [...market.options].sort((a, b) => {
+      // Extract first number from range (e.g., "0-8" -> 0, "12+" -> 12)
+      const aMatch = a.label.match(/^(\d+)/);
+      const bMatch = b.label.match(/^(\d+)/);
+      const aNum = aMatch ? parseInt(aMatch[1]) : 999;
+      const bNum = bMatch ? parseInt(bMatch[1]) : 999;
+      return aNum - bNum;
     });
-    
-    // Sort by corner number
-    return options.sort((a, b) => a.number - b.number);
-  }, [markets]);
+  }, [market.options]);
 
-  if (exactlyOptions.length === 0) {
+  if (sortedOptions.length === 0) {
     return null;
   }
 
   return (
-    <Accordion type="multiple" defaultValue={["item-corner-exact"]}>
-      <AccordionItem value="item-corner-exact" className="border rounded-lg mb-3 px-4">
+    <Accordion type="multiple" defaultValue={["item-corner-range"]}>
+      <AccordionItem value="item-corner-range" className="border rounded-lg mb-3 px-4">
         <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
-          Exact Corners
+          Corner Range
         </AccordionTrigger>
         <AccordionContent className="pb-4">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-            {exactlyOptions.map(({ number, option }, idx) => {
-              const isSelected = isOptionSelected(selectedLegs, fixture, option.label);
+            {sortedOptions.map((opt, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
               return (
                 <Button
                   key={idx}
                   variant="outline"
                   className={getOddsButtonClasses(isSelected)}
-                  onClick={() => onSelect(fixture, option.selection, option.odds, option.label)}
-                  data-testid={`button-corner-exact-${number}`}
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                  data-testid={`button-corner-range-${idx}`}
                 >
-                  <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{number}</span>
-                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{option.odds.toFixed(2)}</span>
+                  <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
                 </Button>
               );
             })}
@@ -3451,25 +3430,19 @@ export default function CreateSlip() {
                             <TabsContent value="corners" className="mt-4 space-y-4">
                               {categorizedMarkets.corners.length > 0 ? (
                                 (() => {
-                                  // Find Total Corners Over/Under markets (e.g., "Corners Over Under 9.5")
+                                  // Find Total Corners markets (e.g., "Corners Over Under 9.5")
                                   const totalCornersMarkets = categorizedMarkets.corners.filter(m => 
                                     /corners\s*(over\s*under|o\s*u)\s*[\d.]+/i.test(m.name)
-                                  );
-                                  
-                                  // Find Total Corners (3 way) markets for exact corners (e.g., "Total Corners (3 way) 12")
-                                  const threeWayMarkets = categorizedMarkets.corners.filter(m => 
-                                    /total\s*corners\s*\(3\s*way\)/i.test(m.name)
                                   );
                                   
                                   // Find Corner Range market (options like "0-8", "9-11", "12+")
                                   const cornerRangeMarket = categorizedMarkets.corners.find(m => 
                                     /corner.*range/i.test(m.name) || 
-                                    /corners?\s*band/i.test(m.name) ||
                                     (m.name.toLowerCase().includes('corner') && 
                                      m.options.some(o => /^\d+-\d+$|^\d+\+$/.test(o.label.trim())))
                                   );
                                   
-                                  const hasContent = totalCornersMarkets.length > 0 || threeWayMarkets.length > 0 || cornerRangeMarket;
+                                  const hasContent = totalCornersMarkets.length > 0 || cornerRangeMarket;
                                   
                                   if (!hasContent) {
                                     return (
@@ -3489,9 +3462,9 @@ export default function CreateSlip() {
                                           selectedLegs={legs}
                                         />
                                       )}
-                                      {threeWayMarkets.length > 0 && (
+                                      {cornerRangeMarket && (
                                         <CornerRangeRenderer
-                                          markets={threeWayMarkets}
+                                          market={cornerRangeMarket}
                                           fixture={selectedFixture}
                                           onSelect={handleOddsClick}
                                           selectedLegs={legs}

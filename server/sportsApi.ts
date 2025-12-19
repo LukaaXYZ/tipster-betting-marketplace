@@ -483,16 +483,6 @@ export function transformFullOdds(matchId: string, raw: FullOddsRaw | null | und
     return { matchId, markets: [] };
   }
 
-  // Debug: Log corner-related markets from raw API
-  const cornerMarkets = Object.keys(matchNode).filter(name => 
-    name.toLowerCase().includes('corner') || 
-    name.toLowerCase().includes('band') ||
-    name.toLowerCase().includes('range')
-  );
-  if (cornerMarkets.length > 0) {
-    console.log('Corner markets from raw API:', cornerMarkets);
-  }
-
   const markets: TransformedMarket[] = [];
 
   for (const [marketName, outcomesObj] of Object.entries(matchNode)) {
@@ -697,11 +687,6 @@ const POPULAR_MARKETS = new Set([
   'Total Cards Over/Under',
   'Match Corners',
   'Match Cards',
-  'Corner Range',
-  'Corners Bands',
-  'Total Corners Bands',
-  'Corners Range',
-  'Total Corners Range',
   
   // Half markets
   '1st Half Winner',
@@ -744,16 +729,6 @@ export function filterPopularMarkets(odds: TransformedOdds): TransformedOdds {
         return lowerName.includes('9.5') || 
                lowerName.includes('10.5') ||
                lowerName.includes('8.5');
-      }
-      
-      // Keep corner range/bands markets
-      if (lowerName.includes('corner') && (lowerName.includes('range') || lowerName.includes('band'))) {
-        return true;
-      }
-      
-      // Keep Total Corners (3 way) markets - these are corner range-like markets
-      if (lowerName.includes('corner') && lowerName.includes('3 way')) {
-        return true;
       }
       
       // Keep cards O/U with common lines
