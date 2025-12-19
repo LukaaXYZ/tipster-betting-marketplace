@@ -2553,6 +2553,118 @@ function TotalCornersRenderer({
   );
 }
 
+// Team Corners Renderer - displays Home/Away team corner over/under in separate sections
+function TeamCornersRenderer({ 
+  homeMarkets,
+  awayMarkets,
+  fixture, 
+  onSelect,
+  selectedLegs
+}: { 
+  homeMarkets: FormattedMarketType[];
+  awayMarkets: FormattedMarketType[];
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  // Parse markets into line pairs
+  const parseMarkets = (markets: FormattedMarketType[], prefix: string) => {
+    const pairs: { line: string; over?: { odds: number; selection: string; label: string }; under?: { odds: number; selection: string; label: string } }[] = [];
+    
+    markets.forEach(m => {
+      const lineMatch = m.name.match(/[\d.]+$/);
+      const line = lineMatch ? lineMatch[0] : '';
+      
+      if (!line) return;
+      
+      let pair = pairs.find(p => p.line === line);
+      if (!pair) {
+        pair = { line };
+        pairs.push(pair);
+      }
+      
+      m.options.forEach(opt => {
+        if (opt.label.toLowerCase() === 'over') {
+          pair!.over = { odds: opt.odds, selection: opt.selection, label: `${prefix} Over ${line}` };
+        } else if (opt.label.toLowerCase() === 'under') {
+          pair!.under = { odds: opt.odds, selection: opt.selection, label: `${prefix} Under ${line}` };
+        }
+      });
+    });
+    
+    return pairs.sort((a, b) => parseFloat(a.line) - parseFloat(b.line));
+  };
+
+  const homeLinePairs = useMemo(() => parseMarkets(homeMarkets, 'Home'), [homeMarkets]);
+  const awayLinePairs = useMemo(() => parseMarkets(awayMarkets, 'Away'), [awayMarkets]);
+
+  const renderSection = (
+    title: string, 
+    linePairs: typeof homeLinePairs, 
+    testIdPrefix: string
+  ) => {
+    if (linePairs.length === 0) return null;
+    
+    return (
+      <Accordion type="multiple" defaultValue={[`item-${testIdPrefix}-corners`]}>
+        <AccordionItem value={`item-${testIdPrefix}-corners`} className="border rounded-lg mb-3 px-4">
+          <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+            {title}
+          </AccordionTrigger>
+          <AccordionContent className="pb-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+              {linePairs.map((pair) => {
+                const overSelected = pair.over ? isOptionSelected(selectedLegs, fixture, pair.over.label) : false;
+                const underSelected = pair.under ? isOptionSelected(selectedLegs, fixture, pair.under.label) : false;
+                
+                return (
+                  <div key={pair.line} className="contents">
+                    {pair.over && (
+                      <Button
+                        variant="outline"
+                        className={getOddsButtonClasses(overSelected)}
+                        onClick={() => onSelect(fixture, pair.over!.selection, pair.over!.odds, pair.over!.label)}
+                        data-testid={`button-${testIdPrefix}-corners-over-${pair.line}`}
+                      >
+                        <span className={`font-medium ${overSelected ? 'text-primary-foreground' : ''}`}>Over {pair.line}</span>
+                        <span className={`font-semibold ${overSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.over.odds.toFixed(2)}</span>
+                      </Button>
+                    )}
+                    {pair.under && (
+                      <Button
+                        variant="outline"
+                        className={getOddsButtonClasses(underSelected)}
+                        onClick={() => onSelect(fixture, pair.under!.selection, pair.under!.odds, pair.under!.label)}
+                        data-testid={`button-${testIdPrefix}-corners-under-${pair.line}`}
+                      >
+                        <span className={`font-medium ${underSelected ? 'text-primary-foreground' : ''}`}>Under {pair.line}</span>
+                        <span className={`font-semibold ${underSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.under.odds.toFixed(2)}</span>
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    );
+  };
+
+  if (homeLinePairs.length === 0 && awayLinePairs.length === 0) return null;
+
+  // Get team names from fixture
+  const homeTeam = fixture.homeTeam || 'Home Team';
+  const awayTeam = fixture.awayTeam || 'Away Team';
+
+  return (
+    <>
+      {renderSection(`${homeTeam} Total Corners`, homeLinePairs, 'home')}
+      {renderSection(`${awayTeam} Total Corners`, awayLinePairs, 'away')}
+    </>
+  );
+}
+
 // 1st Half Total Corners Renderer - displays first half corner over/under in grid
 function FirstHalfCornersRenderer({ 
   markets, 
@@ -3832,9 +3944,18 @@ export default function CreateSlip() {
                                     /total\s*corners.*1st\s*half|1st\s*half.*corners/i.test(m.name)
                                   );
                                   
+                                  // Find Home/Away Corners markets
+                                  const homeCornersMarkets = categorizedMarkets.corners.filter(m => 
+                                    /home\s*corners\s*over\s*under/i.test(m.name)
+                                  );
+                                  const awayCornersMarkets = categorizedMarkets.corners.filter(m => 
+                                    /away\s*corners\s*over\s*under/i.test(m.name)
+                                  );
+                                  
                                   const hasContent = totalCornersMarkets.length > 0 || cornerRangeMarket || 
                                     firstCornerMarket || corner1x2Market || cornerHandicapMarkets.length > 0 || 
-                                    oddEvenCornersMarket || firstHalfCornersMarkets.length > 0;
+                                    oddEvenCornersMarket || firstHalfCornersMarkets.length > 0 ||
+                                    homeCornersMarkets.length > 0 || awayCornersMarkets.length > 0;
                                   
                                   if (!hasContent) {
                                     return (
@@ -3881,6 +4002,15 @@ export default function CreateSlip() {
                                       {firstHalfCornersMarkets.length > 0 && (
                                         <FirstHalfCornersRenderer
                                           markets={firstHalfCornersMarkets}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
+                                      {(homeCornersMarkets.length > 0 || awayCornersMarkets.length > 0) && (
+                                        <TeamCornersRenderer
+                                          homeMarkets={homeCornersMarkets}
+                                          awayMarkets={awayCornersMarkets}
                                           fixture={selectedFixture}
                                           onSelect={handleOddsClick}
                                           selectedLegs={legs}
