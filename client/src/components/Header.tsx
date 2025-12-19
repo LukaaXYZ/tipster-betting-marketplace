@@ -81,65 +81,77 @@ export default function Header() {
                 </Link>
               );
             })}
-            <WalletConnectButton />
-            
             {/* Auth Section */}
             {isLoading ? (
               <div className="h-9 w-9 rounded-full bg-muted animate-pulse" />
             ) : isAuthenticated && user ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="rounded-full" data-testid="button-user-menu">
-                    <Avatar className="h-8 w-8">
-                      <AvatarImage src={user.profileImageUrl || undefined} alt={user.firstName || 'User'} />
-                      <AvatarFallback className="bg-primary text-primary-foreground text-sm">
-                        {getInitials(user.firstName, user.lastName)}
-                      </AvatarFallback>
-                    </Avatar>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <div className="px-2 py-1.5">
-                    <p className="text-sm font-medium" data-testid="text-user-name">
-                      {user.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : 'User'}
-                    </p>
-                    {user.email && (
-                      <p className="text-xs text-muted-foreground" data-testid="text-user-email">
-                        {user.email}
+              <>
+                <WalletConnectButton />
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="rounded-full" data-testid="button-user-menu">
+                      <Avatar className="h-8 w-8">
+                        <AvatarImage src={user.profileImageUrl || undefined} alt={user.firstName || 'User'} />
+                        <AvatarFallback className="bg-primary text-primary-foreground text-sm">
+                          {getInitials(user.firstName, user.lastName)}
+                        </AvatarFallback>
+                      </Avatar>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56">
+                    <div className="px-2 py-1.5">
+                      <p className="text-sm font-medium" data-testid="text-user-name">
+                        {user.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : 'User'}
                       </p>
-                    )}
-                  </div>
-                  <DropdownMenuSeparator />
-                  <Link href="/dashboard">
-                    <DropdownMenuItem className="cursor-pointer" data-testid="link-dashboard">
-                      <LayoutDashboard className="mr-2 h-4 w-4" />
-                      My Bet Slips
+                      {user.email && (
+                        <p className="text-xs text-muted-foreground" data-testid="text-user-email">
+                          {user.email}
+                        </p>
+                      )}
+                    </div>
+                    <DropdownMenuSeparator />
+                    <Link href="/dashboard">
+                      <DropdownMenuItem className="cursor-pointer" data-testid="link-dashboard">
+                        <LayoutDashboard className="mr-2 h-4 w-4" />
+                        My Bet Slips
+                      </DropdownMenuItem>
+                    </Link>
+                    <Link href="/profile">
+                      <DropdownMenuItem className="cursor-pointer" data-testid="link-profile">
+                        <User className="mr-2 h-4 w-4" />
+                        Profile
+                      </DropdownMenuItem>
+                    </Link>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-destructive" data-testid="button-logout">
+                      <LogOut className="mr-2 h-4 w-4" />
+                      Sign Out
                     </DropdownMenuItem>
-                  </Link>
-                  <Link href="/profile">
-                    <DropdownMenuItem className="cursor-pointer" data-testid="link-profile">
-                      <User className="mr-2 h-4 w-4" />
-                      Profile
-                    </DropdownMenuItem>
-                  </Link>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-destructive" data-testid="button-logout">
-                    <LogOut className="mr-2 h-4 w-4" />
-                    Sign Out
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
             ) : (
-              <Button 
-                variant="default" 
-                size="sm" 
-                onClick={handleLogin}
-                className="gap-1.5"
-                data-testid="button-login"
-              >
-                <LogIn className="h-4 w-4" />
-                <span className="hidden sm:inline">Sign In</span>
-              </Button>
+              <div className="flex items-center gap-1">
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={handleLogin}
+                  className="text-xs md:text-sm px-2.5 md:px-3 min-h-9"
+                  data-testid="button-login"
+                >
+                  <LogIn className="h-4 w-4 mr-1.5" />
+                  <span>Login</span>
+                </Button>
+                <Button 
+                  variant="default" 
+                  size="sm" 
+                  onClick={handleLogin}
+                  className="text-xs md:text-sm px-2.5 md:px-3 min-h-9"
+                  data-testid="button-register"
+                >
+                  <span>Register</span>
+                </Button>
+              </div>
             )}
             
             <ThemeToggle />
