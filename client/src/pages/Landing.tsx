@@ -4,10 +4,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Link } from "wouter";
-import { TrendingUp, Shield, DollarSign, Trophy, ArrowRight, CheckCircle2, Star, Plus, ShoppingCart, User, Lock, Clock } from "lucide-react";
-import heroImage from "@assets/generated_images/Sports_betting_hero_background_9a1207b7.png";
+import { TrendingUp, Shield, DollarSign, Trophy, ArrowRight, Plus, ShoppingCart, Lock, Clock } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { BetSlip } from "@/components/BetSlipCard";
@@ -34,22 +32,19 @@ function transformDbBetSlipToCard(dbSlip: DbBetSlip): BetSlip {
   return {
     id: String(dbSlip.id),
     title: dbSlip.title || `${dbSlip.legs.length} Leg Parlay`,
-    sports: ["soccer" as SportType],
+    sports: [], // Derived from leg data in future
     odds: odds,
     price: price,
     potentialPayout: Math.round(price * odds),
     creator: {
-      username: "Tipster",
-      winRate: 0,
-      rating: 0,
+      username: dbSlip.userId ? `User ${dbSlip.userId.slice(0, 8)}` : "Unknown", // Show user ID prefix or "Unknown" fallback
     },
     legsCount: dbSlip.legs.length,
     isTrending: false,
-    salesCount: 0,
+    // salesCount omitted - not tracked yet
     matchups: dbSlip.legs.map(leg => ({
       event: leg.event,
-      league: "Football",
-      startTime: "",
+      // league and startTime omitted - not in leg data
     })),
   };
 }
@@ -176,8 +171,7 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
 
 export default function Landing() {
   const [selectedSlip, setSelectedSlip] = useState<BetSlip | null>(null);
-  const [selectedTipster, setSelectedTipster] = useState<typeof topTipsters[0] | null>(null);
-  const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false);
+  // Removed selectedTipster state - leaderboard coming soon
   
   const { data: betSlipsData } = useQuery<{ betSlips: DbBetSlip[] }>({
     queryKey: ['/api/betslips/public'],
@@ -187,9 +181,6 @@ export default function Landing() {
     ? betSlipsData.betSlips.map(transformDbBetSlipToCard)
     : [];
 
-  const getUserBetSlips = (username: string): BetSlip[] => {
-    return betSlips.filter(slip => slip.creator.username === username);
-  };
   const features = [
     {
       icon: Shield,
@@ -213,25 +204,6 @@ export default function Landing() {
     },
   ];
 
-  const topTipsters = [
-    { rank: 1, username: "BetMaster", winRate: 72, avgOdds: 4.2, totalSlips: 234, profit: 12450 },
-    { rank: 2, username: "ProPredictor", winRate: 68, avgOdds: 5.1, totalSlips: 198, profit: 10230 },
-    { rank: 3, username: "OddsGuru", winRate: 65, avgOdds: 6.8, totalSlips: 276, profit: 8920 },
-  ];
-  
-  const getRankBadgeColor = (rank: number) => {
-    if (rank === 1) return "bg-gradient-to-br from-[#E1F33F] to-[#C5D935]";
-    if (rank === 2) return "bg-gradient-to-br from-[#E1F33F] to-[#C5D935]";
-    if (rank === 3) return "bg-gradient-to-br from-[#E1F33F] to-[#C5D935]";
-    return "bg-primary";
-  };
-
-  const getRankSuffix = (rank: number) => {
-    if (rank === 1) return "st";
-    if (rank === 2) return "nd";
-    if (rank === 3) return "rd";
-    return "th";
-  };
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -277,17 +249,17 @@ export default function Landing() {
           </div>
           
           <div className="flex flex-wrap gap-8 justify-center pt-8">
-            <div>
-              <p className="text-3xl font-bold text-foreground">10,000+</p>
-              <p className="text-sm text-muted-foreground">Successful Slips</p>
+            <div className="flex items-center gap-2">
+              <Shield className="h-5 w-5 text-primary" />
+              <span className="text-muted-foreground">Pay Only for Winners</span>
             </div>
-            <div>
-              <p className="text-3xl font-bold text-foreground">$250K+</p>
-              <p className="text-sm text-muted-foreground">Total Payouts</p>
+            <div className="flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-primary" />
+              <span className="text-muted-foreground">Real-time Odds</span>
             </div>
-            <div>
-              <p className="text-3xl font-bold text-foreground">500+</p>
-              <p className="text-sm text-muted-foreground">Active Tipsters</p>
+            <div className="flex items-center gap-2">
+              <Trophy className="h-5 w-5 text-primary" />
+              <span className="text-muted-foreground">Earn as a Tipster</span>
             </div>
           </div>
         </div>
@@ -325,78 +297,22 @@ export default function Landing() {
             </p>
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-5xl mx-auto">
-            {topTipsters.map((tipster) => (
-              <Card 
-                key={tipster.rank}
-                className="hover-elevate cursor-pointer relative"
-                onClick={() => {
-                  setSelectedTipster(tipster);
-                  setIsProfileDialogOpen(true);
-                }}
-                data-testid={`card-champion-${tipster.rank}`}
-              >
-                <CardContent className="p-6 text-center">
-                  {/* Rank Badge - Top Left */}
-                  <div className="absolute top-1 left-1 md:top-3 md:left-3">
-                    <div className={`${getRankBadgeColor(tipster.rank)} text-gray-900 rounded-full w-6 h-6 md:w-10 md:h-10 flex items-center justify-center font-bold shadow-lg text-[9px] md:text-sm`}>
-                      {tipster.rank}<sup className="text-[7px] md:text-[10px]">{getRankSuffix(tipster.rank)}</sup>
-                    </div>
-                  </div>
-
-                  {/* Avatar */}
-                  <div className="mt-2 mb-4 flex justify-center">
-                    <Avatar className="h-20 w-20">
-                      <AvatarFallback className="text-2xl bg-primary text-[rgba(24,24,27,0.8)]">
-                        {tipster.username.slice(0, 2).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                  </div>
-
-                  {/* Name */}
-                  <h3 className="text-xl font-bold mb-1" data-testid={`text-champion-${tipster.rank}`}>
-                    {tipster.username}
-                  </h3>
-                  <p className="text-sm text-muted-foreground mb-4">{tipster.totalSlips} slips</p>
-
-                  {/* Stats Grid */}
-                  <div className="grid grid-cols-3 gap-3 mb-4">
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-1">Slips</p>
-                      <p className="text-lg font-bold">{tipster.totalSlips}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-1">Win</p>
-                      <p className="text-lg font-bold text-green-600">{tipster.winRate}%</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-1">Avg</p>
-                      <p className="text-lg font-bold text-foreground">{tipster.avgOdds}x</p>
-                    </div>
-                  </div>
-
-                  {/* Profile Button */}
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="w-full" 
-                    data-testid={`button-profile-${tipster.rank}`}
-                  >
-                    View Profile
-                  </Button>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-          
-          <div className="text-center mt-8">
-            <Link href="/explore">
-              <Button variant="outline" size="lg" data-testid="button-view-full-leaderboard">
-                View Full Leaderboard
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </Link>
-          </div>
+          <Card className="max-w-2xl mx-auto">
+            <CardContent className="p-12 text-center">
+              <Trophy className="h-16 w-16 mx-auto mb-4 text-primary" />
+              <h3 className="text-xl font-semibold mb-2">Leaderboard Coming Soon</h3>
+              <p className="text-muted-foreground mb-6">
+                Track top-performing tipsters and their success rates. 
+                Be among the first to climb the ranks!
+              </p>
+              <Link href="/explore">
+                <Button variant="outline" size="lg" data-testid="button-explore-marketplace">
+                  Explore Marketplace
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
         </div>
       </section>
       <section className="py-20 bg-primary text-primary-foreground">
@@ -405,7 +321,7 @@ export default function Landing() {
             Ready to Start Winning?
           </h2>
           <p className="text-lg mb-8 text-primary-foreground/90 max-w-2xl mx-auto">
-            Join thousands of users who are making smarter bets with Tipster
+            Start making smarter bets with Tipster today
           </p>
           <Link href="/explore">
             <Button size="lg" variant="outline" className="text-lg px-8 bg-white text-gray-900 hover:bg-white/90 border-white" data-testid="button-explore-cta">
@@ -433,7 +349,9 @@ export default function Landing() {
                   <div className="flex-1 min-w-0">
                     <DialogTitle className="text-base sm:text-lg mb-1 text-left">{selectedSlip.creator.username}</DialogTitle>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm text-green-600 font-medium">{selectedSlip.creator.winRate}% win rate</span>
+                      {selectedSlip.creator.winRate !== undefined && (
+                        <span className="text-sm text-green-600 font-medium">{selectedSlip.creator.winRate}% win rate</span>
+                      )}
                       <Badge variant="default">
                         {selectedSlip.legsCount} Leg{selectedSlip.legsCount !== 1 ? 's' : ''}
                       </Badge>
@@ -508,90 +426,6 @@ export default function Landing() {
         </DialogContent>
       </Dialog>
 
-      {/* User Profile Dialog */}
-      <Dialog open={isProfileDialogOpen} onOpenChange={setIsProfileDialogOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh]" data-testid="dialog-user-profile">
-          {selectedTipster && (
-            <div className="flex flex-col h-full">
-              <DialogHeader className="pb-4">
-                <div className="flex items-start gap-4">
-                  <Avatar className="h-20 w-20">
-                    <AvatarFallback className="text-2xl bg-primary text-[rgba(24,24,27,0.8)]">
-                      {selectedTipster.username.slice(0, 2).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex-1">
-                    <DialogTitle className="text-3xl mb-2">{selectedTipster.username}</DialogTitle>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="secondary" className="gap-1">
-                        <Trophy className="h-3 w-3" />
-                        Rank #{selectedTipster.rank}
-                      </Badge>
-                      <Badge variant="default">
-                        {selectedTipster.totalSlips} Total Slips
-                      </Badge>
-                    </div>
-                  </div>
-                </div>
-              </DialogHeader>
-
-              <ScrollArea className="flex-1 -mx-6 px-6">
-                <div className="space-y-6 py-4">
-                  {/* Stats Grid */}
-                  <div>
-                    <h3 className="text-lg font-semibold mb-3">Performance Stats</h3>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                      <Card>
-                        <CardContent className="p-4 text-center">
-                          <p className="text-sm text-muted-foreground mb-1">Win Rate</p>
-                          <p className="text-2xl font-bold text-green-600">{selectedTipster.winRate}%</p>
-                        </CardContent>
-                      </Card>
-                      <Card>
-                        <CardContent className="p-4 text-center">
-                          <p className="text-sm text-muted-foreground mb-1">Avg Odds</p>
-                          <p className="text-2xl font-bold text-foreground">{selectedTipster.avgOdds}x</p>
-                        </CardContent>
-                      </Card>
-                      <Card>
-                        <CardContent className="p-4 text-center">
-                          <p className="text-sm text-muted-foreground mb-1">Total Slips</p>
-                          <p className="text-2xl font-bold">{selectedTipster.totalSlips}</p>
-                        </CardContent>
-                      </Card>
-                      <Card>
-                        <CardContent className="p-4 text-center">
-                          <p className="text-sm text-muted-foreground mb-1">Total Sales</p>
-                          <p className="text-2xl font-bold text-green-600">${selectedTipster.profit.toLocaleString()}</p>
-                        </CardContent>
-                      </Card>
-                    </div>
-                  </div>
-
-                  {/* Active Bet Slips */}
-                  <div>
-                    <h3 className="text-lg font-semibold mb-3">Active Bet Slips</h3>
-                    {getUserBetSlips(selectedTipster.username).length > 0 ? (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                        {getUserBetSlips(selectedTipster.username).map((slip) => (
-                          <CompactSlipCard key={slip.id} slip={slip} />
-                        ))}
-                      </div>
-                    ) : (
-                      <Card>
-                        <CardContent className="p-8 text-center text-muted-foreground">
-                          <User className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                          <p>No active bet slips available</p>
-                        </CardContent>
-                      </Card>
-                    )}
-                  </div>
-                </div>
-              </ScrollArea>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

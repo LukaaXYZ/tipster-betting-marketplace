@@ -22,8 +22,8 @@ export interface BetSlip {
   potentialPayout: number;
   creator: {
     username: string;
-    winRate: number;
-    rating: number;
+    winRate?: number;  // Optional - may not be available from API
+    rating?: number;   // Optional - may not be available from API
   };
   legsCount: number;
   startsIn?: string;
@@ -101,7 +101,9 @@ export default function BetSlipCard({ slip, variant = "default", onClick }: BetS
               <p className="text-xs font-medium truncate" data-testid={`text-creator-${slip.id}`}>
                 {slip.creator.username}
               </p>
-              <p className="text-xs text-muted-foreground">{slip.creator.winRate}% win</p>
+              {slip.creator.winRate !== undefined && (
+                <p className="text-xs text-muted-foreground">{slip.creator.winRate}% win</p>
+              )}
             </div>
           </div>
 
@@ -206,12 +208,20 @@ export default function BetSlipCard({ slip, variant = "default", onClick }: BetS
             <p className="text-sm font-medium truncate" data-testid={`text-creator-${slip.id}`}>
               {slip.creator.username}
             </p>
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Star className="h-3 w-3 fill-yellow-500 text-yellow-500" />
-              <span>{slip.creator.rating}</span>
-              <span>•</span>
-              <span>{slip.creator.winRate}% win rate</span>
-            </div>
+            {(slip.creator.rating !== undefined || slip.creator.winRate !== undefined) && (
+              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                {slip.creator.rating !== undefined && (
+                  <>
+                    <Star className="h-3 w-3 fill-yellow-500 text-yellow-500" />
+                    <span>{slip.creator.rating}</span>
+                  </>
+                )}
+                {slip.creator.rating !== undefined && slip.creator.winRate !== undefined && <span>•</span>}
+                {slip.creator.winRate !== undefined && (
+                  <span>{slip.creator.winRate}% win rate</span>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
