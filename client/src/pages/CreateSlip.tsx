@@ -3845,7 +3845,6 @@ export default function CreateSlip() {
                               <TabsTrigger value="main" data-testid="tab-main">Main</TabsTrigger>
                               <TabsTrigger value="goals" data-testid="tab-goals">Goals</TabsTrigger>
                               <TabsTrigger value="corners" data-testid="tab-corners">Corners</TabsTrigger>
-                              <TabsTrigger value="cards" data-testid="tab-cards">Cards</TabsTrigger>
                               {categorizedMarkets.other.length > 0 && (
                                 <TabsTrigger value="other" data-testid="tab-other">Other</TabsTrigger>
                               )}
@@ -4145,31 +4144,6 @@ export default function CreateSlip() {
                                 })()
                               ) : (
                                 <div className="text-center py-4 text-muted-foreground text-sm">No corner markets available.</div>
-                              )}
-                            </TabsContent>
-
-                            {/* Cards Tab */}
-                            <TabsContent value="cards" className="mt-4 space-y-4">
-                              {categorizedMarkets.cards.length > 0 ? (
-                                categorizedMarkets.cards.map((market, idx) => (
-                                  <Accordion key={idx} type="multiple" defaultValue={[`item-${market.name}`]}>
-                                    <AccordionItem value={`item-${market.name}`}>
-                                      <AccordionTrigger className="text-base font-medium">{market.name}</AccordionTrigger>
-                                      <AccordionContent>
-                                        <div className="grid gap-2">
-                                          {market.options.map((option, optIdx) => (
-                                            <Button key={optIdx} variant="outline" className="w-full justify-between h-auto py-3" onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}>
-                                              <span className="font-medium">{option.label}</span>
-                                              <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
-                                            </Button>
-                                          ))}
-                                        </div>
-                                      </AccordionContent>
-                                    </AccordionItem>
-                                  </Accordion>
-                                ))
-                              ) : (
-                                <div className="text-center py-4 text-muted-foreground text-sm">No card markets available.</div>
                               )}
                             </TabsContent>
 
