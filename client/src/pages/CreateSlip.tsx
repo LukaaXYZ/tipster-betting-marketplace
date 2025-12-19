@@ -2571,19 +2571,38 @@ function TotalCardsRenderer({
     const lineMap = new Map<string, { over?: MarketOption; under?: MarketOption }>();
     
     markets.forEach(market => {
-      // Extract line from market name (e.g., "Cards Over/Under 3.5" -> "3.5")
-      const lineMatch = market.name.match(/([\d.]+)\s*$/);
-      if (!lineMatch) return;
+      // Extract line from market name - try multiple patterns
+      // e.g., "Cards Over/Under 3.5", "Booking Points O/U 2.5", "Total Cards 1.5"
+      let line: string | null = null;
       
-      const line = lineMatch[1];
+      // Pattern 1: Number at the end (e.g., "Cards Over/Under 3.5")
+      const lineMatch = market.name.match(/([\d.]+)\s*$/);
+      if (lineMatch) {
+        line = lineMatch[1];
+      }
+      
+      // Pattern 2: Extract from option labels (e.g., "Over 3.5" or "Under 2.5")
+      if (!line) {
+        for (const opt of market.options) {
+          const optMatch = opt.label.match(/(?:over|under)\s*([\d.]+)/i);
+          if (optMatch) {
+            line = optMatch[1];
+            break;
+          }
+        }
+      }
+      
+      if (!line) return;
+      
       if (!lineMap.has(line)) lineMap.set(line, {});
       
       market.options.forEach((opt: MarketOption) => {
         const label = opt.label.toLowerCase().trim();
-        if (label === 'over') {
-          lineMap.get(line)!.over = { ...opt, label: `Over ${line} Cards` };
-        } else if (label === 'under') {
-          lineMap.get(line)!.under = { ...opt, label: `Under ${line} Cards` };
+        // Check for "over" with optional line number
+        if (label.startsWith('over') || label === 'over') {
+          lineMap.get(line!)!.over = { ...opt, label: `Over ${line} Cards` };
+        } else if (label.startsWith('under') || label === 'under') {
+          lineMap.get(line!)!.under = { ...opt, label: `Under ${line} Cards` };
         }
       });
     });
