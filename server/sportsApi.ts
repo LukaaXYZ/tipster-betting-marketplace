@@ -680,7 +680,6 @@ const POPULAR_MARKETS = new Set([
   'European Handicap',
   
   // Cards/Corners
-  'Corners 1x2',  // Who gets more corners
   'Total Corners',
   'Corners Over/Under 9.5',
   'Corners Over/Under 10.5',
@@ -730,11 +729,6 @@ export function filterPopularMarkets(odds: TransformedOdds): TransformedOdds {
         return lowerName.includes('9.5') || 
                lowerName.includes('10.5') ||
                lowerName.includes('8.5');
-      }
-      
-      // Keep Corners Asian Handicap with all lines
-      if (lowerName.includes('corners') && lowerName.includes('asian handicap')) {
-        return true;
       }
       
       // Keep cards O/U with common lines

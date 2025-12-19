@@ -2571,38 +2571,19 @@ function TotalCardsRenderer({
     const lineMap = new Map<string, { over?: MarketOption; under?: MarketOption }>();
     
     markets.forEach(market => {
-      // Extract line from market name - try multiple patterns
-      // e.g., "Cards Over/Under 3.5", "Booking Points O/U 2.5", "Total Cards 1.5"
-      let line: string | null = null;
-      
-      // Pattern 1: Number at the end (e.g., "Cards Over/Under 3.5")
+      // Extract line from market name (e.g., "Cards Over/Under 3.5" -> "3.5")
       const lineMatch = market.name.match(/([\d.]+)\s*$/);
-      if (lineMatch) {
-        line = lineMatch[1];
-      }
+      if (!lineMatch) return;
       
-      // Pattern 2: Extract from option labels (e.g., "Over 3.5" or "Under 2.5")
-      if (!line) {
-        for (const opt of market.options) {
-          const optMatch = opt.label.match(/(?:over|under)\s*([\d.]+)/i);
-          if (optMatch) {
-            line = optMatch[1];
-            break;
-          }
-        }
-      }
-      
-      if (!line) return;
-      
+      const line = lineMatch[1];
       if (!lineMap.has(line)) lineMap.set(line, {});
       
       market.options.forEach((opt: MarketOption) => {
         const label = opt.label.toLowerCase().trim();
-        // Check for "over" with optional line number
-        if (label.startsWith('over') || label === 'over') {
-          lineMap.get(line!)!.over = { ...opt, label: `Over ${line} Cards` };
-        } else if (label.startsWith('under') || label === 'under') {
-          lineMap.get(line!)!.under = { ...opt, label: `Under ${line} Cards` };
+        if (label === 'over') {
+          lineMap.get(line)!.over = { ...opt, label: `Over ${line} Cards` };
+        } else if (label === 'under') {
+          lineMap.get(line)!.under = { ...opt, label: `Under ${line} Cards` };
         }
       });
     });
@@ -3864,6 +3845,7 @@ export default function CreateSlip() {
                               <TabsTrigger value="main" data-testid="tab-main">Main</TabsTrigger>
                               <TabsTrigger value="goals" data-testid="tab-goals">Goals</TabsTrigger>
                               <TabsTrigger value="corners" data-testid="tab-corners">Corners</TabsTrigger>
+                              <TabsTrigger value="cards" data-testid="tab-cards">Cards</TabsTrigger>
                               {categorizedMarkets.other.length > 0 && (
                                 <TabsTrigger value="other" data-testid="tab-other">Other</TabsTrigger>
                               )}
@@ -4163,6 +4145,31 @@ export default function CreateSlip() {
                                 })()
                               ) : (
                                 <div className="text-center py-4 text-muted-foreground text-sm">No corner markets available.</div>
+                              )}
+                            </TabsContent>
+
+                            {/* Cards Tab */}
+                            <TabsContent value="cards" className="mt-4 space-y-4">
+                              {categorizedMarkets.cards.length > 0 ? (
+                                categorizedMarkets.cards.map((market, idx) => (
+                                  <Accordion key={idx} type="multiple" defaultValue={[`item-${market.name}`]}>
+                                    <AccordionItem value={`item-${market.name}`}>
+                                      <AccordionTrigger className="text-base font-medium">{market.name}</AccordionTrigger>
+                                      <AccordionContent>
+                                        <div className="grid gap-2">
+                                          {market.options.map((option, optIdx) => (
+                                            <Button key={optIdx} variant="outline" className="w-full justify-between h-auto py-3" onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}>
+                                              <span className="font-medium">{option.label}</span>
+                                              <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
+                                            </Button>
+                                          ))}
+                                        </div>
+                                      </AccordionContent>
+                                    </AccordionItem>
+                                  </Accordion>
+                                ))
+                              ) : (
+                                <div className="text-center py-4 text-muted-foreground text-sm">No card markets available.</div>
                               )}
                             </TabsContent>
 
