@@ -4445,32 +4445,62 @@ function FixtureRow({
   );
 
   // Count total unique market names that will actually be displayed
-  // Apply same categorization and filtering logic as main view
+  // Apply exact same categorization and filtering logic as main view
   const totalMarkets = useMemo(() => {
     const markets = oddsData?.odds?.markets;
     if (!markets || markets.length === 0) return 0;
+    
+    // Main market patterns (exact same as CreateSlip main view)
+    const MAIN_MARKET_PATTERNS = [
+      /^(1x2|match result|match winner|full\s*time\s*result)$/i,
+      /1x2/i,
+      /match\s*(result|winner)/i,
+      /^draw\s*no\s*bet$/i,
+      /double\s*chance/i,
+      /asian\s*total|asian\s*(over|under)|total\s*goals?\s*asian/i,
+      /^asian\s*handicap$/i,
+      /^both\s*teams?\s*to\s*score$|^btts$/i,
+      /results?\/both|1x2.*(both|btts)|(both|btts).*1x2|result.*(both|btts)|(both|btts).*result/i,
+      /half\s*time.*full\s*time|ht.*ft|halftime.*fulltime/i,
+      /anytime\s*goal\s*scorer|anytime\s*scorer/i,
+    ];
+    
+    const isMainMarket = (name: string): boolean => 
+      MAIN_MARKET_PATTERNS.some(pattern => pattern.test(name));
     
     // Helper to classify markets (same as main component)
     const classifyMarketType = (name: string): string => {
       const lowerName = name.toLowerCase().replace(/[^a-z0-9]/g, ' ').replace(/\s+/g, ' ');
       
-      // Main markets
-      const mainPatterns = ['1x2', 'match winner', 'match result', 'double chance', 'draw no bet',
-        'both teams to score', 'btts', 'asian total', 'asian handicap', 'halftime fulltime', 'ht ft',
-        '1x2 both teams', 'result both teams', 'anytime goal scorer'];
-      if (mainPatterns.some(p => lowerName.includes(p))) return 'main';
+      // Check main markets first (specific patterns only)
+      if (isMainMarket(name)) return 'main';
       
       // Corners
       if (lowerName.includes('corner')) return 'corners';
       
       // Cards
-      const cardPatterns = ['card', 'booking', 'red ', 'yellow'];
+      const cardPatterns = ['card', 'cards', 'book', 'booking', 'red ', 'yellow', 'sent off', 'dismissal'];
       if (cardPatterns.some(p => lowerName.includes(p))) return 'cards';
       
       // Goals
-      const goalPatterns = ['goal', 'over', 'under', 'total', 'score', 'exact', 'clean sheet',
-        'winning margin', 'odd even', 'first half', 'second half', '1st half', '2nd half', 'highest'];
+      const goalPatterns = [
+        'goal', 'goals', 'over', 'under', 'o u', 'total', 'score', 'scoring',
+        'ht ft', 'correct score', 'first half', 'second half', '1st half', '2nd half',
+        'halftime', 'half time', 'exact', 'clean sheet', 'to score', 'scorer',
+        'anytime', 'first goal', 'last goal', 'winning margin', 'goal line',
+        'highest', 'margin', 'odd', 'even'
+      ];
       if (goalPatterns.some(p => lowerName.includes(p))) return 'goals';
+      
+      // Fallback main patterns
+      const mainPatterns = [
+        '1x2', 'fulltime', 'full time', 'match winner', 'match result', 
+        'home draw away', 'home away', 'double chance', 'both team', 'btts',
+        'draw no bet', 'dnb', 'handicap', 'asian handicap', 'ah ', 'eh ',
+        'european handicap', 'win', 'result', 'moneyline', 'home or away',
+        'to qualify', 'to win'
+      ];
+      if (mainPatterns.some(p => lowerName.includes(p))) return 'main';
       
       return 'other';
     };
@@ -4480,16 +4510,34 @@ function FixtureRow({
       main: new Set(), goals: new Set(), corners: new Set(), cards: new Set(), other: new Set()
     };
     
+    // Track which main market types are present (for accurate count)
+    const mainMarketTypes = new Set<string>();
+    
     markets.forEach(m => {
       const category = classifyMarketType(m.name);
       const normalizedName = m.name.toLowerCase().trim();
+      
       if (!seenMarkets[category].has(normalizedName)) {
         seenMarkets[category].add(normalizedName);
+        
+        // For main tab, only count the specific market types that are displayed
+        if (category === 'main' && isMainMarket(m.name)) {
+          // Map to display name to avoid counting duplicates
+          if (/1x2|match\s*(result|winner)/i.test(m.name)) mainMarketTypes.add('1X2');
+          else if (/^draw\s*no\s*bet$/i.test(m.name)) mainMarketTypes.add('Draw No Bet');
+          else if (/double\s*chance/i.test(m.name)) mainMarketTypes.add('Double Chance');
+          else if (/asian\s*total/i.test(m.name)) mainMarketTypes.add('Asian Total');
+          else if (/^asian\s*handicap$/i.test(m.name)) mainMarketTypes.add('Asian Handicap');
+          else if (/^both\s*teams?\s*to\s*score$|^btts$/i.test(m.name)) mainMarketTypes.add('Both Teams to Score');
+          else if (/results?\/both|1x2.*(both|btts)/i.test(m.name)) mainMarketTypes.add('1X2 & Both Teams to Score');
+          else if (/half\s*time.*full\s*time|ht.*ft/i.test(m.name)) mainMarketTypes.add('Halftime/Fulltime');
+          else if (/anytime\s*goal\s*scorer/i.test(m.name)) mainMarketTypes.add('Anytime Goal Scorer');
+        }
       }
     });
     
-    // Total unique displayed markets
-    return seenMarkets.main.size + seenMarkets.goals.size + 
+    // Total: main market types (deduplicated) + goals + corners + cards
+    return mainMarketTypes.size + seenMarkets.goals.size + 
            seenMarkets.corners.size + seenMarkets.cards.size;
   }, [oddsData?.odds?.markets]);
 
