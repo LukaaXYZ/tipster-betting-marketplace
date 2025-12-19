@@ -2553,103 +2553,6 @@ function TotalCornersRenderer({
   );
 }
 
-// Total Cards Renderer - displays cards over/under in grid format
-function TotalCardsRenderer({ 
-  markets, 
-  fixture, 
-  onSelect,
-  selectedLegs
-}: { 
-  markets: FormattedMarketType[];
-  fixture: ApiFixture;
-  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
-  selectedLegs: BetLeg[];
-}) {
-  // Parse markets into Over/Under pairs grouped by line number
-  const parsedOptions = useMemo(() => {
-    const pairs: { line: string; over?: MarketOption; under?: MarketOption }[] = [];
-    const lineMap = new Map<string, { over?: MarketOption; under?: MarketOption }>();
-    
-    markets.forEach(market => {
-      // Extract line from market name (e.g., "Cards Over/Under 3.5" -> "3.5")
-      const lineMatch = market.name.match(/([\d.]+)\s*$/);
-      if (!lineMatch) return;
-      
-      const line = lineMatch[1];
-      if (!lineMap.has(line)) lineMap.set(line, {});
-      
-      market.options.forEach((opt: MarketOption) => {
-        const label = opt.label.toLowerCase().trim();
-        if (label === 'over') {
-          lineMap.get(line)!.over = { ...opt, label: `Over ${line} Cards` };
-        } else if (label === 'under') {
-          lineMap.get(line)!.under = { ...opt, label: `Under ${line} Cards` };
-        }
-      });
-    });
-    
-    // Sort by line number and convert to array
-    const sortedLines = Array.from(lineMap.keys()).sort((a, b) => parseFloat(a) - parseFloat(b));
-    sortedLines.forEach(line => {
-      const entry = lineMap.get(line)!;
-      if (entry.over || entry.under) {
-        pairs.push({ line, ...entry });
-      }
-    });
-    
-    return pairs;
-  }, [markets]);
-
-  if (parsedOptions.length === 0) {
-    return null;
-  }
-
-  return (
-    <Accordion type="multiple" defaultValue={["item-total-cards"]}>
-      <AccordionItem value="item-total-cards" className="border rounded-lg mb-3 px-4">
-        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
-          Total Cards
-        </AccordionTrigger>
-        <AccordionContent className="pb-4">
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-            {parsedOptions.map((pair, idx) => {
-              const overSelected = pair.over ? isOptionSelected(selectedLegs, fixture, pair.over.label) : false;
-              const underSelected = pair.under ? isOptionSelected(selectedLegs, fixture, pair.under.label) : false;
-              
-              return (
-                <div key={idx} className="contents">
-                  {pair.over && (
-                    <Button
-                      variant="outline"
-                      className={getOddsButtonClasses(overSelected)}
-                      onClick={() => onSelect(fixture, pair.over!.selection, pair.over!.odds, pair.over!.label)}
-                      data-testid={`button-cards-over-${pair.line}`}
-                    >
-                      <span className={`font-medium ${overSelected ? 'text-primary-foreground' : ''}`}>Over {pair.line}</span>
-                      <span className={`font-semibold ${overSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.over.odds.toFixed(2)}</span>
-                    </Button>
-                  )}
-                  {pair.under && (
-                    <Button
-                      variant="outline"
-                      className={getOddsButtonClasses(underSelected)}
-                      onClick={() => onSelect(fixture, pair.under!.selection, pair.under!.odds, pair.under!.label)}
-                      data-testid={`button-cards-under-${pair.line}`}
-                    >
-                      <span className={`font-medium ${underSelected ? 'text-primary-foreground' : ''}`}>Under {pair.line}</span>
-                      <span className={`font-semibold ${underSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.under.odds.toFixed(2)}</span>
-                    </Button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </AccordionContent>
-      </AccordionItem>
-    </Accordion>
-  );
-}
-
 // Team Corners Renderer - displays Home/Away team corner over/under in separate sections
 function TeamCornersRenderer({ 
   homeMarkets,
@@ -3868,26 +3771,15 @@ export default function CreateSlip() {
                                   </div>
                                 </div>
                               ) : mainMarketsToShow.length > 0 ? (
-                                <>
-                                  {mainMarketsToShow.map((market, idx) => (
-                                    <MainMarketRenderer
-                                      key={idx}
-                                      market={market}
-                                      fixture={selectedFixture}
-                                      onSelect={handleOddsClick}
-                                      selectedLegs={legs}
-                                    />
-                                  ))}
-                                  {/* Total Cards section at the end of main markets */}
-                                  {categorizedMarkets.cards.length > 0 && (
-                                    <TotalCardsRenderer
-                                      markets={categorizedMarkets.cards}
-                                      fixture={selectedFixture}
-                                      onSelect={handleOddsClick}
-                                      selectedLegs={legs}
-                                    />
-                                  )}
-                                </>
+                                mainMarketsToShow.map((market, idx) => (
+                                  <MainMarketRenderer
+                                    key={idx}
+                                    market={market}
+                                    fixture={selectedFixture}
+                                    onSelect={handleOddsClick}
+                                    selectedLegs={legs}
+                                  />
+                                ))
                               ) : (
                                 <div className="text-center py-4 text-muted-foreground text-sm">
                                   No main markets available.
@@ -4415,11 +4307,11 @@ function FixtureRow({
   onViewMore: () => void;
   selectedLegs?: BetLeg[];
 }) {
-  // Fetch full odds for this fixture to get all markets count
-  const { data: oddsData } = useQuery<{ odds: ApiOdds }>({
-    queryKey: ['fullOddsPreview', fixture.id],
+  // Fetch 1x2 odds for this fixture
+  const { data: oddsData } = useQuery<{ odds: { matchId: string; markets: { name: string; outcomes: { label: string; odds: number }[] }[] } }>({
+    queryKey: ['basicOdds', fixture.id],
     queryFn: async () => {
-      const res = await fetch(`/api/sports/full-odds/${fixture.id}`);
+      const res = await fetch(`/api/sports/odds/${fixture.id}`);
       if (!res.ok) return { odds: { matchId: fixture.id, markets: [] } };
       return res.json();
     },
@@ -4444,69 +4336,7 @@ function FixtureRow({
     o.label.toLowerCase().includes('away') || o.label === '2'
   );
 
-  // Count unique market names displayed across all tabs
-  // Uses same logic as getCategorizedMarkets + mainMarketsToShow filter
-  const totalMarkets = useMemo(() => {
-    const markets = oddsData?.odds?.markets;
-    if (!markets || markets.length === 0) return 0;
-    
-    // isMainMarket patterns (only these are shown in Main tab)
-    const MAIN_MARKET_PATTERNS = [
-      /^(1x2|match result|match winner|full\s*time\s*result)$/i,
-      /1x2/i,
-      /match\s*(result|winner)/i,
-      /^draw\s*no\s*bet$/i,
-      /double\s*chance/i,
-      /asian\s*total|asian\s*(over|under)|total\s*goals?\s*asian/i,
-      /^asian\s*handicap$/i,
-      /^both\s*teams?\s*to\s*score$|^btts$/i,
-      /results?\/both|1x2.*(both|btts)|(both|btts).*1x2|result.*(both|btts)|(both|btts).*result/i,
-      /half\s*time.*full\s*time|ht.*ft|halftime.*fulltime/i,
-      /anytime\s*goal\s*scorer|anytime\s*scorer/i,
-    ];
-    
-    const isMainMarket = (name: string) => MAIN_MARKET_PATTERNS.some(p => p.test(name));
-    
-    // Track unique market names per category
-    const seenMain = new Set<string>();
-    const seenGoals = new Set<string>();
-    const seenCorners = new Set<string>();
-    const seenCards = new Set<string>();
-    
-    markets.forEach(m => {
-      if (!m.outcomes || m.outcomes.length === 0) return;
-      const name = m.name;
-      const lowerName = name.toLowerCase().replace(/[^a-z0-9]/g, ' ').replace(/\s+/g, ' ');
-      const normalized = name.toLowerCase().trim();
-      
-      // Classify same as getCategorizedMarkets
-      if (isMainMarket(name)) {
-        // Main tab only shows isMainMarket matches
-        seenMain.add(normalized);
-      } else if (['corner', 'corners'].some(p => lowerName.includes(p))) {
-        seenCorners.add(normalized);
-      } else if (['card', 'cards', 'book', 'booking', 'red ', 'yellow', 'sent off', 'dismissal'].some(p => lowerName.includes(p))) {
-        seenCards.add(normalized);
-      } else if (['goal', 'goals', 'over', 'under', 'o u', 'total', 'score', 'scoring', 'ht ft', 
-                  'correct score', 'first half', 'second half', '1st half', '2nd half', 'halftime', 
-                  'half time', 'exact', 'clean sheet', 'to score', 'scorer', 'anytime', 'first goal', 
-                  'last goal', 'winning margin', 'goal line', 'highest', 'margin', 'odd', 'even'].some(p => lowerName.includes(p))) {
-        seenGoals.add(normalized);
-      }
-      // Note: 'other' category is excluded from count (not displayed)
-      
-      // Duplicate Asian Total and BTTS to goals tab (same as getCategorizedMarkets)
-      if (/asian\s*total|asian\s*(over|under)|total\s*goals?\s*asian/i.test(name)) {
-        seenGoals.add(normalized);
-      }
-      if (/both\s*teams?\s*to\s*score|^btts$/i.test(name)) {
-        seenGoals.add(normalized);
-      }
-    });
-    
-    // Total = main + goals + corners + cards (excluding "other")
-    return seenMain.size + seenGoals.size + seenCorners.size + seenCards.size;
-  }, [oddsData?.odds?.markets]);
+  const totalMarkets = oddsData?.odds?.markets?.length || 0;
 
   // Check if each bet is selected
   const isHomeSelected = isOptionSelected(selectedLegs, fixture, fixture.homeTeam.abbr);
@@ -4617,14 +4447,14 @@ function FixtureRow({
           </div>
 
           {/* Additional Bets Indicator - Clickable */}
-          {totalMarkets > 0 && (
+          {totalMarkets > 1 && (
             <Badge 
               variant="secondary" 
               className="cursor-pointer hover-elevate active-elevate-2 text-xs md:text-sm py-1 shrink-0 ml-1 mt-3 md:mt-4 w-[40px] md:w-[45px] flex items-center justify-center"
               onClick={onViewMore}
               data-testid={`badge-additional-bets-${fixture.id}`}
             >
-              +{totalMarkets}
+              +{totalMarkets - 1}
             </Badge>
           )}
         </div>
