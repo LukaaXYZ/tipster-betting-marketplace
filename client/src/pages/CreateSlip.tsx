@@ -2611,6 +2611,81 @@ function CornerRangeRenderer({
   );
 }
 
+// First Corner Renderer - displays which team will take the first corner (Home, None, Away)
+function FirstCornerRenderer({ 
+  market, 
+  fixture, 
+  onSelect,
+  selectedLegs
+}: { 
+  market: FormattedMarketType;
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  // Order options: Home first, None middle, Away last
+  const orderedOptions = useMemo(() => {
+    const homeTeamName = fixture.homeTeam.name;
+    const awayTeamName = fixture.awayTeam.name;
+    
+    const home = market.options.find(o => 
+      o.label.toLowerCase().includes('home') || 
+      o.label.toLowerCase() === homeTeamName.toLowerCase() ||
+      o.label.toLowerCase().includes(homeTeamName.split(' ')[0].toLowerCase())
+    );
+    const away = market.options.find(o => 
+      o.label.toLowerCase().includes('away') || 
+      o.label.toLowerCase() === awayTeamName.toLowerCase() ||
+      o.label.toLowerCase().includes(awayTeamName.split(' ')[0].toLowerCase())
+    );
+    const none = market.options.find(o => 
+      o.label.toLowerCase() === 'none' || 
+      o.label.toLowerCase() === 'no corner' ||
+      o.label.toLowerCase() === 'draw'
+    );
+    
+    // Return in order: home, none, away (filter out undefined)
+    return [
+      home ? { ...home, displayLabel: homeTeamName } : null,
+      none ? { ...none, displayLabel: 'None' } : null,
+      away ? { ...away, displayLabel: awayTeamName } : null
+    ].filter(Boolean) as (typeof market.options[0] & { displayLabel: string })[];
+  }, [market.options, fixture]);
+
+  if (orderedOptions.length === 0) {
+    return null;
+  }
+
+  return (
+    <Accordion type="multiple" defaultValue={["item-first-corner"]}>
+      <AccordionItem value="item-first-corner" className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          1st Corner
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+            {orderedOptions.map((opt, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className={getOddsButtonClasses(isSelected)}
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                  data-testid={`button-first-corner-${idx}`}
+                >
+                  <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.displayLabel}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
 export default function CreateSlip() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -3442,7 +3517,13 @@ export default function CreateSlip() {
                                      m.options.some(o => /^\d+-\d+$|^\d+\+$/.test(o.label.trim())))
                                   );
                                   
-                                  const hasContent = totalCornersMarkets.length > 0 || cornerRangeMarket;
+                                  // Find 1st Corner market (which team takes first corner)
+                                  const firstCornerMarket = categorizedMarkets.corners.find(m => 
+                                    /1st\s*corner|first\s*corner/i.test(m.name) &&
+                                    !/over|under|total/i.test(m.name)
+                                  );
+                                  
+                                  const hasContent = totalCornersMarkets.length > 0 || cornerRangeMarket || firstCornerMarket;
                                   
                                   if (!hasContent) {
                                     return (
@@ -3454,6 +3535,14 @@ export default function CreateSlip() {
                                   
                                   return (
                                     <>
+                                      {firstCornerMarket && (
+                                        <FirstCornerRenderer
+                                          market={firstCornerMarket}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
                                       {totalCornersMarkets.length > 0 && (
                                         <TotalCornersRenderer
                                           markets={totalCornersMarkets}
