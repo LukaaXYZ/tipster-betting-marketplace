@@ -1259,7 +1259,9 @@ export async function getMatchFullOdds(
     transformed = { ...transformed, markets: sortMarketOutcomes(transformed.markets) };
     
     // Return filtered popular markets by default, all if requested
-    return allMarkets ? transformed : filterPopularMarkets(transformed);
+    const result = allMarkets ? transformed : filterPopularMarkets(transformed);
+    console.log(`[MARKET COUNT] Match ${matchId}: ${result.markets.length} markets after filtering. Names:`, result.markets.map(m => m.name));
+    return result;
   } catch (error) {
     console.error('Error fetching full odds for match', matchId, error);
     return { matchId, markets: [] };
