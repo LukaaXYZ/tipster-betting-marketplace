@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, jsonb, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -86,3 +86,40 @@ export const insertOrderSchema = createInsertSchema(orders).omit({
 
 export type InsertOrder = z.infer<typeof insertOrderSchema>;
 export type Order = typeof orders.$inferSelect;
+
+// Bet leg schema for individual selections within a bet slip
+export const betLegSchema = z.object({
+  id: z.string(),
+  fixtureId: z.string(),
+  event: z.string(),
+  selection: z.string(),
+  odds: z.number(),
+  market: z.string().optional(),
+});
+
+export type BetLeg = z.infer<typeof betLegSchema>;
+
+// Bet slips table - stores user-created bet slips
+export const betSlips = pgTable("bet_slips", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  title: text("title"),
+  legs: jsonb("legs").notNull().$type<BetLeg[]>(),
+  combinedOdds: integer("combined_odds").notNull(),
+  price: integer("price").notNull(),
+  status: text("status").notNull().default("active"),
+  isPublic: boolean("is_public").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertBetSlipSchema = createInsertSchema(betSlips).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  legs: z.array(betLegSchema).min(1, "At least one selection is required"),
+});
+
+export type InsertBetSlip = z.infer<typeof insertBetSlipSchema>;
+export type BetSlip = typeof betSlips.$inferSelect;
