@@ -3845,6 +3845,7 @@ export default function CreateSlip() {
                               <TabsTrigger value="main" data-testid="tab-main">Main</TabsTrigger>
                               <TabsTrigger value="goals" data-testid="tab-goals">Goals</TabsTrigger>
                               <TabsTrigger value="corners" data-testid="tab-corners">Corners</TabsTrigger>
+                              <TabsTrigger value="cards" data-testid="tab-cards">Cards</TabsTrigger>
                               {categorizedMarkets.other.length > 0 && (
                                 <TabsTrigger value="other" data-testid="tab-other">Other</TabsTrigger>
                               )}
@@ -4147,6 +4148,31 @@ export default function CreateSlip() {
                               )}
                             </TabsContent>
 
+                            {/* Cards Tab */}
+                            <TabsContent value="cards" className="mt-4 space-y-4">
+                              {categorizedMarkets.cards.length > 0 ? (
+                                categorizedMarkets.cards.map((market, idx) => (
+                                  <Accordion key={idx} type="multiple" defaultValue={[`item-${market.name}`]}>
+                                    <AccordionItem value={`item-${market.name}`}>
+                                      <AccordionTrigger className="text-base font-medium">{market.name}</AccordionTrigger>
+                                      <AccordionContent>
+                                        <div className="grid gap-2">
+                                          {market.options.map((option, optIdx) => (
+                                            <Button key={optIdx} variant="outline" className="w-full justify-between h-auto py-3" onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}>
+                                              <span className="font-medium">{option.label}</span>
+                                              <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
+                                            </Button>
+                                          ))}
+                                        </div>
+                                      </AccordionContent>
+                                    </AccordionItem>
+                                  </Accordion>
+                                ))
+                              ) : (
+                                <div className="text-center py-4 text-muted-foreground text-sm">No card markets available.</div>
+                              )}
+                            </TabsContent>
+
                             {/* Other Tab */}
                             {categorizedMarkets.other.length > 0 && (
                               <TabsContent value="other" className="mt-4 space-y-4">
@@ -4418,91 +4444,7 @@ function FixtureRow({
     o.label.toLowerCase().includes('away') || o.label === '2'
   );
 
-  // Count unique displayed market names across all tabs
-  const displayedMarketCount = useMemo(() => {
-    if (!oddsData?.odds?.markets) return 0;
-    
-    const markets = oddsData.odds.markets;
-    const seenMarketNames = new Set<string>();
-    
-    // Main market patterns we display
-    const MAIN_PATTERNS = [
-      /^(match\s*result|1x2|fulltime\s*result)$/i,
-      /draw\s*no\s*bet|dnb/i,
-      /double\s*chance/i,
-      /asian\s*total/i,
-      /asian\s*handicap/i,
-      /both\s*teams?\s*to\s*score|^btts$/i,
-      /(1x2|match\s*result)\s*[&+]\s*(both\s*teams?|btts)/i,
-      /(half\s*time|ht)\s*[\/\s]?\s*(full\s*time|ft)/i,
-      /anytime\s*goal\s*scorer/i,
-    ];
-    
-    // Goals market patterns
-    const GOALS_PATTERNS = [
-      /asian\s*total/i,
-      /team\s*total|home\s*total|away\s*total/i,
-      /result.*total|1x2.*total/i,
-      /total.*btts|btts.*total/i,
-      /both\s*teams?\s*to\s*score|btts/i,
-      /(1st|first)\s*half.*btts|btts.*(1st|first)\s*half/i,
-      /(2nd|second)\s*half.*btts|btts.*(2nd|second)\s*half/i,
-      /(1st|first)\s*half\s*exact\s*goals/i,
-      /(2nd|second)\s*half\s*exact\s*goals/i,
-      /highest\s*scoring\s*half/i,
-      /clean\s*sheet/i,
-      /exact\s*goals/i,
-      /winning\s*margin/i,
-      /odd.*even|even.*odd/i,
-      /score.*both\s*halv/i,
-    ];
-    
-    // Corners patterns
-    const CORNERS_PATTERNS = [
-      /corner.*1x2|corner.*winner/i,
-      /corners?\s*(over|under)/i,
-      /corner.*handicap/i,
-      /corner.*odd.*even/i,
-      /(1st|first)\s*half.*corner/i,
-      /home\s*corners/i,
-      /away\s*corners/i,
-      /(1st|first)\s*corner/i,
-      /corner.*range/i,
-    ];
-    
-    // Cards patterns
-    const CARDS_PATTERNS = [
-      /cards?\s*(over|under)/i,
-      /total\s*cards/i,
-      /booking/i,
-    ];
-    
-    markets.forEach(market => {
-      const name = market.name.toLowerCase();
-      
-      // Check main markets
-      MAIN_PATTERNS.forEach((pattern, idx) => {
-        if (pattern.test(market.name)) seenMarketNames.add(`main-${idx}`);
-      });
-      
-      // Check goals markets
-      GOALS_PATTERNS.forEach((pattern, idx) => {
-        if (pattern.test(market.name)) seenMarketNames.add(`goals-${idx}`);
-      });
-      
-      // Check corners markets
-      CORNERS_PATTERNS.forEach((pattern, idx) => {
-        if (pattern.test(market.name)) seenMarketNames.add(`corners-${idx}`);
-      });
-      
-      // Check cards markets
-      CARDS_PATTERNS.forEach((pattern, idx) => {
-        if (pattern.test(market.name)) seenMarketNames.add(`cards-${idx}`);
-      });
-    });
-    
-    return seenMarketNames.size;
-  }, [oddsData?.odds?.markets]);
+  const totalMarkets = oddsData?.odds?.markets?.length || 0;
 
   // Check if each bet is selected
   const isHomeSelected = isOptionSelected(selectedLegs, fixture, fixture.homeTeam.abbr);
@@ -4612,15 +4554,15 @@ function FixtureRow({
             </Button>
           </div>
 
-          {/* Additional Bets Indicator - Shows count of unique market names */}
-          {displayedMarketCount > 1 && (
+          {/* Additional Bets Indicator - Clickable */}
+          {totalMarkets > 1 && (
             <Badge 
               variant="secondary" 
               className="cursor-pointer hover-elevate active-elevate-2 text-xs md:text-sm py-1 shrink-0 ml-1 mt-3 md:mt-4 w-[40px] md:w-[45px] flex items-center justify-center"
               onClick={onViewMore}
               data-testid={`badge-additional-bets-${fixture.id}`}
             >
-              +{displayedMarketCount - 1}
+              +{totalMarkets - 1}
             </Badge>
           )}
         </div>
