@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertWaitlistSchema } from "@shared/schema";
+import { insertWaitlistSchema, insertBetSlipSchema } from "@shared/schema";
 import { Resend } from "resend";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
@@ -994,6 +994,131 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Get sales error:", error);
       return res.status(500).json({ error: "Failed to get sales" });
+    }
+  });
+
+  // ============================================
+  // Bet Slip API Routes
+  // ============================================
+
+  // Create a new bet slip (requires authentication)
+  app.post("/api/betslips", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const result = insertBetSlipSchema.safeParse({
+        ...req.body,
+        userId,
+      });
+      
+      if (!result.success) {
+        return res.status(400).json({ 
+          error: "Invalid bet slip data",
+          details: result.error.issues 
+        });
+      }
+
+      const betSlip = await storage.createBetSlip(result.data);
+      
+      return res.status(201).json({ 
+        success: true,
+        betSlip,
+        message: "Bet slip created successfully!"
+      });
+    } catch (error) {
+      console.error("Create bet slip error:", error);
+      return res.status(500).json({ error: "Failed to create bet slip" });
+    }
+  });
+
+  // Get current user's bet slips
+  app.get("/api/user/betslips", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const betSlips = await storage.getBetSlipsByUserId(userId);
+      return res.json({ betSlips });
+    } catch (error) {
+      console.error("Get user bet slips error:", error);
+      return res.status(500).json({ error: "Failed to get bet slips" });
+    }
+  });
+
+  // Get public bet slips (marketplace)
+  app.get("/api/betslips/public", async (req, res) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
+      const betSlips = await storage.getPublicBetSlips(limit);
+      return res.json({ betSlips });
+    } catch (error) {
+      console.error("Get public bet slips error:", error);
+      return res.status(500).json({ error: "Failed to get public bet slips" });
+    }
+  });
+
+  // Get a specific bet slip by ID
+  app.get("/api/betslips/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const betSlip = await storage.getBetSlipById(id);
+      
+      if (!betSlip) {
+        return res.status(404).json({ error: "Bet slip not found" });
+      }
+      
+      return res.json({ betSlip });
+    } catch (error) {
+      console.error("Get bet slip error:", error);
+      return res.status(500).json({ error: "Failed to get bet slip" });
+    }
+  });
+
+  // Delete a bet slip (only owner can delete)
+  app.delete("/api/betslips/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { id } = req.params;
+      
+      const deleted = await storage.deleteBetSlip(id, userId);
+      
+      if (!deleted) {
+        return res.status(404).json({ error: "Bet slip not found or not authorized" });
+      }
+      
+      return res.json({ 
+        success: true,
+        message: "Bet slip deleted successfully"
+      });
+    } catch (error) {
+      console.error("Delete bet slip error:", error);
+      return res.status(500).json({ error: "Failed to delete bet slip" });
+    }
+  });
+
+  // Update bet slip status (archive, etc.)
+  app.patch("/api/betslips/:id/status", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { id } = req.params;
+      const { status } = req.body;
+      
+      if (!status || !['active', 'archived', 'expired'].includes(status)) {
+        return res.status(400).json({ error: "Invalid status" });
+      }
+      
+      const betSlip = await storage.getBetSlipById(id);
+      if (!betSlip || betSlip.userId !== userId) {
+        return res.status(404).json({ error: "Bet slip not found or not authorized" });
+      }
+      
+      const updated = await storage.updateBetSlipStatus(id, status);
+      
+      return res.json({ 
+        success: true,
+        betSlip: updated
+      });
+    } catch (error) {
+      console.error("Update bet slip status error:", error);
+      return res.status(500).json({ error: "Failed to update bet slip" });
     }
   });
 
