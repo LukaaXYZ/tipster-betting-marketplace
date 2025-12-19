@@ -4400,6 +4400,17 @@ function FixtureRow({
     staleTime: 60000,
   });
 
+  // Fetch full odds to get accurate total count
+  const { data: fullOddsData } = useQuery<{ odds: { matchId: string; markets: { name: string; outcomes: { label: string; odds: number }[] }[] } }>({
+    queryKey: ['fullOddsCount', fixture.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/sports/full-odds/${fixture.id}`, { method: 'POST' });
+      if (!res.ok) return { odds: { matchId: fixture.id, markets: [] } };
+      return res.json();
+    },
+    staleTime: 300000, // Cache for 5 minutes since this is expensive
+  });
+
   // Extract 1x2 odds
   const matchResultMarket = oddsData?.odds?.markets?.find(m => 
     m.name.toLowerCase().includes('match result') || 
@@ -4418,8 +4429,8 @@ function FixtureRow({
     o.label.toLowerCase().includes('away') || o.label === '2'
   );
 
-  // Calculate total individual odds (outcomes) across all markets
-  const totalOdds = oddsData?.odds?.markets?.reduce((sum: number, market: { outcomes?: { label: string; odds: number }[] }) => 
+  // Calculate total individual odds (outcomes) across all markets from full odds data
+  const totalOdds = fullOddsData?.odds?.markets?.reduce((sum: number, market: { outcomes?: { label: string; odds: number }[] }) => 
     sum + (market.outcomes?.length || 0), 0) || 0;
 
   // Check if each bet is selected
