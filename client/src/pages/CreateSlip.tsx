@@ -2654,8 +2654,8 @@ function TeamCornersRenderer({
   if (homeLinePairs.length === 0 && awayLinePairs.length === 0) return null;
 
   // Get team names from fixture
-  const homeTeam = fixture.homeTeam || 'Home Team';
-  const awayTeam = fixture.awayTeam || 'Away Team';
+  const homeTeam = fixture.homeTeam?.name || 'Home Team';
+  const awayTeam = fixture.awayTeam?.name || 'Away Team';
 
   return (
     <>
