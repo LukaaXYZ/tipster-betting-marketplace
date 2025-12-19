@@ -3309,11 +3309,14 @@ export default function CreateSlip() {
   const classifyMarket = (marketName: string): 'main' | 'goals' | 'corners' | 'cards' | 'other' => {
     const lowerName = marketName.toLowerCase().replace(/[^a-z0-9]/g, ' ').replace(/\s+/g, ' ');
     
+    // Check corners FIRST before isMainMarket
+    const cornerPatterns = ['corner', 'corners'];
+    if (cornerPatterns.some(p => lowerName.includes(p))) {
+      return 'corners';
+    }
+    
     // Check if it's one of the specific main markets (includes goalscorer)
     if (isMainMarket(marketName)) return 'main';
-    
-    const cornerPatterns = ['corner', 'corners'];
-    if (cornerPatterns.some(p => lowerName.includes(p))) return 'corners';
     
     const cardPatterns = ['card', 'cards', 'book', 'booking', 'red ', 'yellow', 'sent off', 'dismissal'];
     if (cardPatterns.some(p => lowerName.includes(p))) return 'cards';
