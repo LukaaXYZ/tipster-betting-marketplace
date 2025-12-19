@@ -2553,6 +2553,96 @@ function TotalCornersRenderer({
   );
 }
 
+// 1st Half Total Corners Renderer - displays first half corner over/under in grid
+function FirstHalfCornersRenderer({ 
+  markets, 
+  fixture, 
+  onSelect,
+  selectedLegs
+}: { 
+  markets: FormattedMarketType[];
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  // Parse markets and create Over/Under pairs grouped by line
+  const linePairs = useMemo(() => {
+    const pairs: { line: string; over?: { odds: number; selection: string; label: string }; under?: { odds: number; selection: string; label: string } }[] = [];
+    
+    markets.forEach(m => {
+      // Extract line from market name (e.g., "Total Corners (1st Half) 5" -> "5")
+      const lineMatch = m.name.match(/[\d.]+$/);
+      const line = lineMatch ? lineMatch[0] : '';
+      
+      if (!line) return;
+      
+      let pair = pairs.find(p => p.line === line);
+      if (!pair) {
+        pair = { line };
+        pairs.push(pair);
+      }
+      
+      m.options.forEach(opt => {
+        if (opt.label.toLowerCase() === 'over') {
+          pair!.over = { odds: opt.odds, selection: opt.selection, label: `Over ${line}` };
+        } else if (opt.label.toLowerCase() === 'under') {
+          pair!.under = { odds: opt.odds, selection: opt.selection, label: `Under ${line}` };
+        }
+      });
+    });
+    
+    // Sort by line number
+    return pairs.sort((a, b) => parseFloat(a.line) - parseFloat(b.line));
+  }, [markets]);
+
+  if (linePairs.length === 0) return null;
+
+  return (
+    <Accordion type="multiple" defaultValue={["item-1st-half-corners"]}>
+      <AccordionItem value="item-1st-half-corners" className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          1st Half - Total Corners
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+            {linePairs.map((pair) => {
+              const overSelected = pair.over ? isOptionSelected(selectedLegs, fixture, pair.over.label) : false;
+              const underSelected = pair.under ? isOptionSelected(selectedLegs, fixture, pair.under.label) : false;
+              
+              return (
+                <div key={pair.line} className="contents">
+                  {pair.over && (
+                    <Button
+                      variant="outline"
+                      className={getOddsButtonClasses(overSelected)}
+                      onClick={() => onSelect(fixture, pair.over!.selection, pair.over!.odds, pair.over!.label)}
+                      data-testid={`button-1st-half-corners-over-${pair.line}`}
+                    >
+                      <span className={`font-medium ${overSelected ? 'text-primary-foreground' : ''}`}>Over {pair.line}</span>
+                      <span className={`font-semibold ${overSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.over.odds.toFixed(2)}</span>
+                    </Button>
+                  )}
+                  {pair.under && (
+                    <Button
+                      variant="outline"
+                      className={getOddsButtonClasses(underSelected)}
+                      onClick={() => onSelect(fixture, pair.under!.selection, pair.under!.odds, pair.under!.label)}
+                      data-testid={`button-1st-half-corners-under-${pair.line}`}
+                    >
+                      <span className={`font-medium ${underSelected ? 'text-primary-foreground' : ''}`}>Under {pair.line}</span>
+                      <span className={`font-semibold ${underSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.under.odds.toFixed(2)}</span>
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
 // Corner Range Renderer - displays corner range bets in a grid like Stake (e.g., "0-8", "9-11", "12+")
 function CornerRangeRenderer({ 
   market, 
@@ -3737,8 +3827,14 @@ export default function CreateSlip() {
                                      m.options.some(o => o.label.toLowerCase() === 'even'))
                                   );
                                   
+                                  // Find 1st Half Total Corners markets
+                                  const firstHalfCornersMarkets = categorizedMarkets.corners.filter(m => 
+                                    /total\s*corners.*1st\s*half|1st\s*half.*corners/i.test(m.name)
+                                  );
+                                  
                                   const hasContent = totalCornersMarkets.length > 0 || cornerRangeMarket || 
-                                    firstCornerMarket || corner1x2Market || cornerHandicapMarkets.length > 0 || oddEvenCornersMarket;
+                                    firstCornerMarket || corner1x2Market || cornerHandicapMarkets.length > 0 || 
+                                    oddEvenCornersMarket || firstHalfCornersMarkets.length > 0;
                                   
                                   if (!hasContent) {
                                     return (
@@ -3777,6 +3873,14 @@ export default function CreateSlip() {
                                       {oddEvenCornersMarket && (
                                         <OddEvenCornersRenderer
                                           market={oddEvenCornersMarket}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
+                                      {firstHalfCornersMarkets.length > 0 && (
+                                        <FirstHalfCornersRenderer
+                                          markets={firstHalfCornersMarkets}
                                           fixture={selectedFixture}
                                           onSelect={handleOddsClick}
                                           selectedLegs={legs}
