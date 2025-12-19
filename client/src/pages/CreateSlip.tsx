@@ -2553,6 +2553,64 @@ function TotalCornersRenderer({
   );
 }
 
+// Corner Range Renderer - displays corner range bets in a grid like Stake (e.g., "0-8", "9-11", "12+")
+function CornerRangeRenderer({ 
+  market, 
+  fixture, 
+  onSelect,
+  selectedLegs
+}: { 
+  market: FormattedMarketType;
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  // Sort options by range start value for consistent display
+  const sortedOptions = useMemo(() => {
+    return [...market.options].sort((a, b) => {
+      // Extract first number from range (e.g., "0-8" -> 0, "12+" -> 12)
+      const aMatch = a.label.match(/^(\d+)/);
+      const bMatch = b.label.match(/^(\d+)/);
+      const aNum = aMatch ? parseInt(aMatch[1]) : 999;
+      const bNum = bMatch ? parseInt(bMatch[1]) : 999;
+      return aNum - bNum;
+    });
+  }, [market.options]);
+
+  if (sortedOptions.length === 0) {
+    return null;
+  }
+
+  return (
+    <Accordion type="multiple" defaultValue={["item-corner-range"]}>
+      <AccordionItem value="item-corner-range" className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          Corner Range
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+            {sortedOptions.map((opt, idx) => {
+              const isSelected = isOptionSelected(selectedLegs, fixture, opt.label);
+              return (
+                <Button
+                  key={idx}
+                  variant="outline"
+                  className={getOddsButtonClasses(isSelected)}
+                  onClick={() => onSelect(fixture, opt.selection, opt.odds, opt.label)}
+                  data-testid={`button-corner-range-${idx}`}
+                >
+                  <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{opt.label}</span>
+                  <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                </Button>
+              );
+            })}
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
 export default function CreateSlip() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -3377,21 +3435,42 @@ export default function CreateSlip() {
                                     /corners\s*(over\s*under|o\s*u)\s*[\d.]+/i.test(m.name)
                                   );
                                   
-                                  if (totalCornersMarkets.length > 0) {
+                                  // Find Corner Range market (options like "0-8", "9-11", "12+")
+                                  const cornerRangeMarket = categorizedMarkets.corners.find(m => 
+                                    /corner.*range/i.test(m.name) || 
+                                    (m.name.toLowerCase().includes('corner') && 
+                                     m.options.some(o => /^\d+-\d+$|^\d+\+$/.test(o.label.trim())))
+                                  );
+                                  
+                                  const hasContent = totalCornersMarkets.length > 0 || cornerRangeMarket;
+                                  
+                                  if (!hasContent) {
                                     return (
-                                      <TotalCornersRenderer
-                                        markets={totalCornersMarkets}
-                                        fixture={selectedFixture}
-                                        onSelect={handleOddsClick}
-                                        selectedLegs={legs}
-                                      />
+                                      <div className="text-center py-4 text-muted-foreground text-sm">
+                                        No corner markets available.
+                                      </div>
                                     );
                                   }
                                   
                                   return (
-                                    <div className="text-center py-4 text-muted-foreground text-sm">
-                                      No total corners markets available.
-                                    </div>
+                                    <>
+                                      {totalCornersMarkets.length > 0 && (
+                                        <TotalCornersRenderer
+                                          markets={totalCornersMarkets}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
+                                      {cornerRangeMarket && (
+                                        <CornerRangeRenderer
+                                          market={cornerRangeMarket}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
+                                    </>
                                   );
                                 })()
                               ) : (
