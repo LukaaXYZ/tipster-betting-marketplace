@@ -4418,7 +4418,9 @@ function FixtureRow({
     o.label.toLowerCase().includes('away') || o.label === '2'
   );
 
-  const totalMarkets = oddsData?.odds?.markets?.length || 0;
+  // Calculate total individual odds (outcomes) across all markets
+  const totalOdds = oddsData?.odds?.markets?.reduce((sum: number, market: { outcomes?: { label: string; odds: number }[] }) => 
+    sum + (market.outcomes?.length || 0), 0) || 0;
 
   // Check if each bet is selected
   const isHomeSelected = isOptionSelected(selectedLegs, fixture, fixture.homeTeam.abbr);
@@ -4529,14 +4531,14 @@ function FixtureRow({
           </div>
 
           {/* Additional Bets Indicator - Clickable */}
-          {totalMarkets > 1 && (
+          {totalOdds > 3 && (
             <Badge 
               variant="secondary" 
               className="cursor-pointer hover-elevate active-elevate-2 text-xs md:text-sm py-1 shrink-0 ml-1 mt-3 md:mt-4 w-[40px] md:w-[45px] flex items-center justify-center"
               onClick={onViewMore}
               data-testid={`badge-additional-bets-${fixture.id}`}
             >
-              +{totalMarkets - 1}
+              +{totalOdds - 3}
             </Badge>
           )}
         </div>
