@@ -2450,6 +2450,103 @@ function MainMarketRenderer({
   );
 }
 
+// Total Corners Renderer - displays Over/Under corners in a grid like Stake
+function TotalCornersRenderer({ 
+  market, 
+  fixture, 
+  onSelect,
+  selectedLegs
+}: { 
+  market: FormattedMarketType;
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  // Parse options into Over/Under pairs grouped by line number
+  const parsedOptions = useMemo(() => {
+    const pairs: { line: string; over?: MarketOption; under?: MarketOption }[] = [];
+    const lineMap = new Map<string, { over?: MarketOption; under?: MarketOption }>();
+    
+    market.options.forEach((opt: MarketOption) => {
+      const label = opt.label.toLowerCase();
+      // Match patterns like "Over 10.5", "Under 9.5", etc.
+      const overMatch = label.match(/over\s*([\d.]+)/i);
+      const underMatch = label.match(/under\s*([\d.]+)/i);
+      
+      if (overMatch) {
+        const line = overMatch[1];
+        if (!lineMap.has(line)) lineMap.set(line, {});
+        lineMap.get(line)!.over = opt;
+      } else if (underMatch) {
+        const line = underMatch[1];
+        if (!lineMap.has(line)) lineMap.set(line, {});
+        lineMap.get(line)!.under = opt;
+      }
+    });
+    
+    // Sort by line number and convert to array
+    const sortedLines = Array.from(lineMap.keys()).sort((a, b) => parseFloat(a) - parseFloat(b));
+    sortedLines.forEach(line => {
+      pairs.push({ line, ...lineMap.get(line)! });
+    });
+    
+    return pairs;
+  }, [market.options]);
+
+  if (parsedOptions.length === 0) {
+    return (
+      <div className="text-center py-4 text-muted-foreground text-sm">
+        No total corners options available.
+      </div>
+    );
+  }
+
+  return (
+    <Accordion type="multiple" defaultValue={[`item-${market.name}`]}>
+      <AccordionItem value={`item-${market.name}`} className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          Total Corners
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+            {parsedOptions.map((pair, idx) => {
+              const overSelected = pair.over ? isOptionSelected(selectedLegs, fixture, pair.over.label) : false;
+              const underSelected = pair.under ? isOptionSelected(selectedLegs, fixture, pair.under.label) : false;
+              
+              return (
+                <div key={idx} className="contents">
+                  {pair.over && (
+                    <Button
+                      variant="outline"
+                      className={getOddsButtonClasses(overSelected)}
+                      onClick={() => onSelect(fixture, pair.over!.selection, pair.over!.odds, pair.over!.label)}
+                      data-testid={`button-corners-over-${pair.line}`}
+                    >
+                      <span className={`font-medium ${overSelected ? 'text-primary-foreground' : ''}`}>Over {pair.line}</span>
+                      <span className={`font-semibold ${overSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.over.odds.toFixed(2)}</span>
+                    </Button>
+                  )}
+                  {pair.under && (
+                    <Button
+                      variant="outline"
+                      className={getOddsButtonClasses(underSelected)}
+                      onClick={() => onSelect(fixture, pair.under!.selection, pair.under!.odds, pair.under!.label)}
+                      data-testid={`button-corners-under-${pair.line}`}
+                    >
+                      <span className={`font-medium ${underSelected ? 'text-primary-foreground' : ''}`}>Under {pair.line}</span>
+                      <span className={`font-semibold ${underSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.under.odds.toFixed(2)}</span>
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
 export default function CreateSlip() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -3267,8 +3364,35 @@ export default function CreateSlip() {
 
                             {/* Corners Tab */}
                             <TabsContent value="corners" className="mt-4 space-y-4">
-                              {/* TODO: Rebuild corners section from scratch */}
-                              <div className="text-center py-4 text-muted-foreground text-sm">Corners section - ready to rebuild</div>
+                              {categorizedMarkets.corners.length > 0 ? (
+                                (() => {
+                                  // Find Total Corners market
+                                  const totalCornersMarket = categorizedMarkets.corners.find(m => 
+                                    /total\s*corners/i.test(m.name) || 
+                                    (m.name.toLowerCase().includes('corners') && 
+                                     m.options.some(o => /over|under/i.test(o.label)))
+                                  );
+                                  
+                                  if (totalCornersMarket) {
+                                    return (
+                                      <TotalCornersRenderer
+                                        market={totalCornersMarket}
+                                        fixture={selectedFixture}
+                                        onSelect={handleOddsClick}
+                                        selectedLegs={legs}
+                                      />
+                                    );
+                                  }
+                                  
+                                  return (
+                                    <div className="text-center py-4 text-muted-foreground text-sm">
+                                      No total corners markets available.
+                                    </div>
+                                  );
+                                })()
+                              ) : (
+                                <div className="text-center py-4 text-muted-foreground text-sm">No corner markets available.</div>
+                              )}
                             </TabsContent>
 
                             {/* Cards Tab */}
