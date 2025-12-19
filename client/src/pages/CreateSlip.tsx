@@ -1,6 +1,9 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link, useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/use-auth";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { BetLeg as SchemaBetLeg } from "@shared/schema";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -65,10 +68,11 @@ interface ApiOdds {
 
 interface BetLeg {
   id: string;
-  sport: SportType;
+  fixtureId: string;
   event: string;
   selection: string;
   odds: number;
+  market?: string;
 }
 
 // Component for markets with many outcomes (adds search functionality)
@@ -3182,6 +3186,7 @@ function OddEvenCornersRenderer({
 export default function CreateSlip() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const { user, isAuthenticated } = useAuth();
   const [title, setTitle] = useState("");
   const price = 10; // Fixed price in USDC
   const [insight, setInsight] = useState("");
@@ -3190,12 +3195,43 @@ export default function CreateSlip() {
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
   const [isMobileBetSlipOpen, setIsMobileBetSlipOpen] = useState(false);
   const [betslipPulse, setBetslipPulse] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   
-  const [isUserRegistered, setIsUserRegistered] = useState(true);
   const [selectedLeagueId, setSelectedLeagueId] = useState<string | null>(null);
   const [selectedFixture, setSelectedFixture] = useState<ApiFixture | null>(null);
   const [betCategory, setBetCategory] = useState("main");
   const [showAllMarkets, setShowAllMarkets] = useState(false);
+  
+  // Mutation to create bet slip
+  const createBetSlipMutation = useMutation({
+    mutationFn: async (data: { 
+      userId: string; 
+      title: string; 
+      legs: BetLeg[]; 
+      combinedOdds: number; 
+      price: number; 
+      isPublic: boolean 
+    }) => {
+      const response = await apiRequest('POST', '/api/betslips', data);
+      return response;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/user/betslips'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/betslips/public'] });
+      setShowConfirmDialog(false);
+      setShowSuccessDialog(true);
+      setLegs([]);
+      setTitle("");
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to save bet slip",
+        description: error.message,
+        variant: "destructive",
+      });
+      setIsSaving(false);
+    },
+  });
 
   // Fetch popular leagues from API
   const { data: leaguesData, isLoading: leaguesLoading } = useQuery<{ leagues: ApiLeague[] }>({
@@ -3320,10 +3356,11 @@ export default function CreateSlip() {
       // Add the bet (toggle on)
       const leg: BetLeg = {
         id: Date.now().toString(),
-        sport: "soccer" as SportType,
+        fixtureId: fixture.id,
         event: eventName,
         selection: selectionText,
         odds: odds,
+        market: selection,
       };
 
       setLegs([...legs, leg]);
@@ -3359,18 +3396,46 @@ export default function CreateSlip() {
   };
 
   const handleListSlip = () => {
+    if (!isAuthenticated) {
+      toast({
+        title: "Sign in required",
+        description: "Please sign in to save your bet slip",
+        variant: "destructive",
+      });
+      window.location.href = "/api/login";
+      return;
+    }
     setShowConfirmDialog(true);
   };
 
   const confirmListSlip = () => {
-    setShowConfirmDialog(false);
-    setShowSuccessDialog(true);
-    setLegs([]);
+    if (!user?.id) {
+      toast({
+        title: "Sign in required",
+        description: "Please sign in to save your bet slip",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    setIsSaving(true);
+    
+    // Convert combinedOdds to integer (multiply by 100 to preserve decimals)
+    const combinedOddsInt = Math.round(calculateCombinedOdds() * 100);
+    
+    createBetSlipMutation.mutate({
+      userId: user.id,
+      title: title || `${legs.length} Leg Parlay`,
+      legs: legs,
+      combinedOdds: combinedOddsInt,
+      price: price,
+      isPublic: true,
+    });
   };
 
   const goToMySlips = () => {
     setShowSuccessDialog(false);
-    setLocation('/profile?tab=created');
+    setLocation('/dashboard');
   };
 
   const hasRealOdds = matchOdds?.markets && matchOdds.markets.length > 0;
@@ -4350,8 +4415,17 @@ export default function CreateSlip() {
             </p>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowConfirmDialog(false)}>Cancel</Button>
-            <Button onClick={confirmListSlip}>Confirm</Button>
+            <Button variant="outline" onClick={() => setShowConfirmDialog(false)} disabled={createBetSlipMutation.isPending}>Cancel</Button>
+            <Button onClick={confirmListSlip} disabled={createBetSlipMutation.isPending}>
+              {createBetSlipMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                'Confirm'
+              )}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -1,21 +1,26 @@
 import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import StatCard from "@/components/StatCard";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { DollarSign, TrendingUp, ShoppingCart, FileText, CheckCircle2, XCircle, Clock, Plus, Lightbulb, Trophy, Unlock, Star, User, Settings, Camera, Lock, LogOut } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { DollarSign, TrendingUp, ShoppingCart, FileText, CheckCircle2, XCircle, Clock, Plus, Lightbulb, Trophy, Unlock, Star, User, Settings, Camera, Lock, LogOut, Trash2, Loader2 } from "lucide-react";
 import { Link } from "wouter";
 import SportIcon, { SportType } from "@/components/SportIcon";
+import type { BetSlip, BetLeg } from "@shared/schema";
 
 const purchasedSlips = [
   { 
@@ -118,8 +123,7 @@ const purchasedSlips = [
   },
 ];
 
-//todo: Mock data - toggle this to show empty state vs active seller state
-const createdSlips: any[] = [];
+// Mock data for purchased slips (to be replaced with real data later)
 
 // Leaderboard data for creator profiles
 const leaderboardData = [
@@ -151,12 +155,46 @@ const leaderboardData = [
 
 export default function Dashboard() {
   const { toast } = useToast();
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [selectedTipster, setSelectedTipster] = useState<typeof leaderboardData[0] | null>(null);
   const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const username = "ProTipster";
+  const [deleteSlipId, setDeleteSlipId] = useState<string | null>(null);
   
+  // Fetch user's created bet slips
+  const { data: userSlipsData, isLoading: slipsLoading } = useQuery<{ betSlips: BetSlip[] }>({
+    queryKey: ['/api/user/betslips'],
+    enabled: isAuthenticated,
+  });
+  
+  const createdSlips = userSlipsData?.betSlips || [];
   const hasCreatedSlips = createdSlips.length > 0;
+  
+  // Delete mutation
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest('DELETE', `/api/betslips/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/user/betslips'] });
+      toast({
+        title: "Bet slip deleted",
+        description: "Your bet slip has been removed",
+      });
+      setDeleteSlipId(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to delete",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+  
+  const username = user?.firstName 
+    ? `${user.firstName}${user.lastName ? ` ${user.lastName}` : ''}`
+    : 'User';
 
   const handleSaveSettings = () => {
     toast({
@@ -165,6 +203,30 @@ export default function Dashboard() {
     });
     setIsSettingsOpen(false);
   };
+  
+  // Redirect to login if not authenticated
+  if (!authLoading && !isAuthenticated) {
+    return (
+      <div className="flex flex-col min-h-screen">
+        <Header />
+        <main className="flex-1 container mx-auto px-4 py-8 flex items-center justify-center">
+          <Card className="w-full max-w-md">
+            <CardContent className="p-8 text-center">
+              <FileText className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
+              <h2 className="text-2xl font-bold mb-2">Sign in Required</h2>
+              <p className="text-muted-foreground mb-6">
+                Please sign in to view your dashboard and bet slips.
+              </p>
+              <Button onClick={() => window.location.href = '/api/login'} data-testid="button-login-dashboard">
+                Sign In
+              </Button>
+            </CardContent>
+          </Card>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
   const getStatusColor = (status: string) => {
     switch (status) {
       case "won": return "text-green-600";
@@ -193,6 +255,9 @@ export default function Dashboard() {
             <CardContent className="p-8">
               <div className="flex flex-col md:flex-row gap-6 items-start">
                 <Avatar className="h-24 w-24">
+                  {user?.profileImageUrl && (
+                    <AvatarImage src={user.profileImageUrl} alt={username} />
+                  )}
                   <AvatarFallback className="text-3xl bg-primary text-[rgba(24,24,27,0.8)]">
                     {username.slice(0, 2).toUpperCase()}
                   </AvatarFallback>
@@ -482,44 +547,86 @@ export default function Dashboard() {
                   </Link>
                 </CardContent>
               </Card>
-            ) : (
-              createdSlips.map((slip) => (
-                <Card key={slip.id} className="hover-elevate">
-                  <CardContent className="p-6">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-2">
-                          <h3 className="font-semibold" data-testid={`text-created-title-${slip.id}`}>
-                            {slip.title}
-                          </h3>
-                          <Badge variant={slip.status === "active" ? "default" : "secondary"}>
-                            {slip.status}
-                          </Badge>
+            ) : slipsLoading ? (
+              <div className="space-y-4">
+                {[1, 2, 3].map((i) => (
+                  <Card key={i}>
+                    <CardContent className="p-6">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1 space-y-2">
+                          <Skeleton className="h-5 w-48" />
+                          <Skeleton className="h-4 w-32" />
                         </div>
-                        <div className="flex gap-6 text-sm">
-                          <div>
-                            <span className="text-muted-foreground">Price: </span>
-                            <span className="font-semibold">${slip.price}</span>
+                        <Skeleton className="h-9 w-16" />
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {createdSlips.map((slip) => (
+                  <Card key={slip.id} className="hover-elevate">
+                    <CardContent className="p-6">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-2 flex-wrap">
+                            <h3 className="font-semibold" data-testid={`text-created-title-${slip.id}`}>
+                              {slip.title || `${(slip.legs as BetLeg[]).length} Leg Parlay`}
+                            </h3>
+                            <Badge variant={slip.status === "active" ? "default" : "secondary"}>
+                              {slip.status}
+                            </Badge>
+                            <Badge variant="outline">
+                              {(slip.legs as BetLeg[]).length} leg{(slip.legs as BetLeg[]).length > 1 ? 's' : ''}
+                            </Badge>
                           </div>
-                          <div>
-                            <span className="text-muted-foreground">Sold: </span>
-                            <span className="font-semibold">{slip.sold} copies</span>
+                          <div className="flex gap-4 text-sm flex-wrap">
+                            <div>
+                              <span className="text-muted-foreground">Price: </span>
+                              <span className="font-semibold">${slip.price} USDC</span>
+                            </div>
+                            <div>
+                              <span className="text-muted-foreground">Odds: </span>
+                              <span className="font-semibold">{(slip.combinedOdds / 100).toFixed(2)}x</span>
+                            </div>
+                            <div>
+                              <span className="text-muted-foreground">Created: </span>
+                              <span className="font-semibold">
+                                {new Date(slip.createdAt).toLocaleDateString()}
+                              </span>
+                            </div>
                           </div>
-                          <div>
-                            <span className="text-muted-foreground">Earned: </span>
-                            <span className="font-semibold text-green-600">${slip.price * slip.sold}</span>
+                          
+                          {/* Show legs preview */}
+                          <div className="mt-3 space-y-1">
+                            {(slip.legs as BetLeg[]).slice(0, 2).map((leg, idx) => (
+                              <div key={idx} className="text-sm text-muted-foreground">
+                                {leg.event}: <span className="font-medium text-foreground">{leg.selection}</span> @ {leg.odds.toFixed(2)}
+                              </div>
+                            ))}
+                            {(slip.legs as BetLeg[]).length > 2 && (
+                              <div className="text-sm text-muted-foreground">
+                                +{(slip.legs as BetLeg[]).length - 2} more selection{(slip.legs as BetLeg[]).length - 2 > 1 ? 's' : ''}
+                              </div>
+                            )}
                           </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button 
+                            variant="outline" 
+                            size="icon"
+                            onClick={() => setDeleteSlipId(slip.id)}
+                            data-testid={`button-delete-${slip.id}`}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
                         </div>
                       </div>
-                      <Link href={`/slip/${slip.id}`}>
-                        <Button variant="outline" size="sm" data-testid={`button-edit-${slip.id}`}>
-                          Edit
-                        </Button>
-                      </Link>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
             )}
           </TabsContent>
         </Tabs>
@@ -719,6 +826,38 @@ export default function Dashboard() {
               </Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+      
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={!!deleteSlipId} onOpenChange={(open) => !open && setDeleteSlipId(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Bet Slip</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete this bet slip? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteSlipId(null)} disabled={deleteMutation.isPending}>
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={() => deleteSlipId && deleteMutation.mutate(deleteSlipId)}
+              disabled={deleteMutation.isPending}
+              data-testid="button-confirm-delete"
+            >
+              {deleteMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                'Delete'
+              )}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
