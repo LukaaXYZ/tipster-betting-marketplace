@@ -3267,27 +3267,8 @@ export default function CreateSlip() {
 
                             {/* Corners Tab */}
                             <TabsContent value="corners" className="mt-4 space-y-4">
-                              {categorizedMarkets.corners.length > 0 ? (
-                                categorizedMarkets.corners.map((market, idx) => (
-                                  <Accordion key={idx} type="multiple" defaultValue={[`item-${market.name}`]}>
-                                    <AccordionItem value={`item-${market.name}`}>
-                                      <AccordionTrigger className="text-base font-medium">{market.name}</AccordionTrigger>
-                                      <AccordionContent>
-                                        <div className="grid gap-2">
-                                          {market.options.map((option, optIdx) => (
-                                            <Button key={optIdx} variant="outline" className="w-full justify-between h-auto py-3" onClick={() => handleOddsClick(selectedFixture, option.selection, option.odds, option.label)}>
-                                              <span className="font-medium">{option.label}</span>
-                                              <span className="text-foreground font-semibold">{option.odds.toFixed(2)}</span>
-                                            </Button>
-                                          ))}
-                                        </div>
-                                      </AccordionContent>
-                                    </AccordionItem>
-                                  </Accordion>
-                                ))
-                              ) : (
-                                <div className="text-center py-4 text-muted-foreground text-sm">No corner markets available.</div>
-                              )}
+                              {/* TODO: Rebuild corners section from scratch */}
+                              <div className="text-center py-4 text-muted-foreground text-sm">Corners section - ready to rebuild</div>
                             </TabsContent>
 
                             {/* Cards Tab */}
