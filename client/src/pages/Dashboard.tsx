@@ -454,7 +454,12 @@ export default function Dashboard() {
               <h3 className="text-lg font-semibold">Account</h3>
               
               <div className="space-y-3 pl-7">
-                <Button variant="outline" className="w-full justify-start" data-testid="button-dashboard-logout">
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-start" 
+                  onClick={() => window.location.href = '/api/logout'}
+                  data-testid="button-dashboard-logout"
+                >
                   <LogOut className="h-4 w-4 mr-2" />
                   Log Out
                 </Button>
