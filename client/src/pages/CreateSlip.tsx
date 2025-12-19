@@ -3409,18 +3409,11 @@ export default function CreateSlip() {
     // Check if it's one of the specific main markets (includes goalscorer)
     if (isMainMarket(marketName)) return 'main';
     
-    // MUST check corners and cards BEFORE goals (goals patterns include 'over', 'under', 'total' which appear in corner/card markets)
     const cornerPatterns = ['corner', 'corners'];
-    if (cornerPatterns.some(p => lowerName.includes(p))) {
-      console.log('[Market Classification] Corners market:', marketName);
-      return 'corners';
-    }
+    if (cornerPatterns.some(p => lowerName.includes(p))) return 'corners';
     
-    const cardPatterns = ['card', 'cards', 'yellow', 'red card', 'dismissal', 'sent off'];
-    if (cardPatterns.some(p => lowerName.includes(p))) {
-      console.log('[Market Classification] Cards market:', marketName);
-      return 'cards';
-    }
+    const cardPatterns = ['card', 'cards', 'book', 'booking', 'red ', 'yellow', 'sent off', 'dismissal'];
+    if (cardPatterns.some(p => lowerName.includes(p))) return 'cards';
     
     const goalPatterns = [
       'goal', 'goals', 'over', 'under', 'o u', 'total', 'score', 'scoring',
@@ -3429,10 +3422,7 @@ export default function CreateSlip() {
       'anytime', 'first goal', 'last goal', 'winning margin', 'goal line',
       'highest', 'margin', 'odd', 'even'
     ];
-    if (goalPatterns.some(p => lowerName.includes(p))) {
-      console.log('[Market Classification] Goals market:', marketName);
-      return 'goals';
-    }
+    if (goalPatterns.some(p => lowerName.includes(p))) return 'goals';
     
     // Legacy main patterns for fallback
     const mainPatterns = [
@@ -3444,7 +3434,6 @@ export default function CreateSlip() {
     ];
     if (mainPatterns.some(p => lowerName.includes(p))) return 'main';
     
-    console.log('[Market Classification] Other market:', marketName);
     return 'other';
   };
 
@@ -3479,11 +3468,9 @@ export default function CreateSlip() {
       other: new Set()
     };
 
-    console.log('[getCategorizedMarkets] Total markets from API:', odds.markets.length);
     odds.markets.forEach(market => {
       const category = classifyMarket(market.name);
       const normalizedName = market.name.toLowerCase().trim();
-      console.log(`[getCategorizedMarkets] Market: "${market.name}" -> Category: ${category}`);
       
       // Skip if we've already seen this market name in this category
       if (seenMarkets[category].has(normalizedName)) {
