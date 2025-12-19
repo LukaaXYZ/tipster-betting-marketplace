@@ -4444,8 +4444,54 @@ function FixtureRow({
     o.label.toLowerCase().includes('away') || o.label === '2'
   );
 
-  // Count total unique market names available for selection
-  const totalMarkets = oddsData?.odds?.markets?.length || 0;
+  // Count total unique market names that will actually be displayed
+  // Apply same categorization and filtering logic as main view
+  const totalMarkets = useMemo(() => {
+    const markets = oddsData?.odds?.markets;
+    if (!markets || markets.length === 0) return 0;
+    
+    // Helper to classify markets (same as main component)
+    const classifyMarketType = (name: string): string => {
+      const lowerName = name.toLowerCase().replace(/[^a-z0-9]/g, ' ').replace(/\s+/g, ' ');
+      
+      // Main markets
+      const mainPatterns = ['1x2', 'match winner', 'match result', 'double chance', 'draw no bet',
+        'both teams to score', 'btts', 'asian total', 'asian handicap', 'halftime fulltime', 'ht ft',
+        '1x2 both teams', 'result both teams', 'anytime goal scorer'];
+      if (mainPatterns.some(p => lowerName.includes(p))) return 'main';
+      
+      // Corners
+      if (lowerName.includes('corner')) return 'corners';
+      
+      // Cards
+      const cardPatterns = ['card', 'booking', 'red ', 'yellow'];
+      if (cardPatterns.some(p => lowerName.includes(p))) return 'cards';
+      
+      // Goals
+      const goalPatterns = ['goal', 'over', 'under', 'total', 'score', 'exact', 'clean sheet',
+        'winning margin', 'odd even', 'first half', 'second half', '1st half', '2nd half', 'highest'];
+      if (goalPatterns.some(p => lowerName.includes(p))) return 'goals';
+      
+      return 'other';
+    };
+    
+    // Count unique markets per category (same deduplication as main view)
+    const seenMarkets: Record<string, Set<string>> = {
+      main: new Set(), goals: new Set(), corners: new Set(), cards: new Set(), other: new Set()
+    };
+    
+    markets.forEach(m => {
+      const category = classifyMarketType(m.name);
+      const normalizedName = m.name.toLowerCase().trim();
+      if (!seenMarkets[category].has(normalizedName)) {
+        seenMarkets[category].add(normalizedName);
+      }
+    });
+    
+    // Total unique displayed markets
+    return seenMarkets.main.size + seenMarkets.goals.size + 
+           seenMarkets.corners.size + seenMarkets.cards.size;
+  }, [oddsData?.odds?.markets]);
 
   // Check if each bet is selected
   const isHomeSelected = isOptionSelected(selectedLegs, fixture, fixture.homeTeam.abbr);
