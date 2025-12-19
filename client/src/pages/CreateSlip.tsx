@@ -3946,10 +3946,10 @@ export default function CreateSlip() {
                                   
                                   // Find Home/Away Corners markets
                                   const homeCornersMarkets = categorizedMarkets.corners.filter(m => 
-                                    /home\s*corners\s*over\s*under/i.test(m.name)
+                                    /home\s*corners\s*over\s*[/]?\s*under/i.test(m.name)
                                   );
                                   const awayCornersMarkets = categorizedMarkets.corners.filter(m => 
-                                    /away\s*corners\s*over\s*under/i.test(m.name)
+                                    /away\s*corners\s*over\s*[/]?\s*under/i.test(m.name)
                                   );
                                   
                                   const hasContent = totalCornersMarkets.length > 0 || cornerRangeMarket || 
