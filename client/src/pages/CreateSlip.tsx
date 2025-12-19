@@ -2553,6 +2553,103 @@ function TotalCornersRenderer({
   );
 }
 
+// Total Cards Renderer - displays cards over/under in grid format
+function TotalCardsRenderer({ 
+  markets, 
+  fixture, 
+  onSelect,
+  selectedLegs
+}: { 
+  markets: FormattedMarketType[];
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  // Parse markets into Over/Under pairs grouped by line number
+  const parsedOptions = useMemo(() => {
+    const pairs: { line: string; over?: MarketOption; under?: MarketOption }[] = [];
+    const lineMap = new Map<string, { over?: MarketOption; under?: MarketOption }>();
+    
+    markets.forEach(market => {
+      // Extract line from market name (e.g., "Cards Over/Under 3.5" -> "3.5")
+      const lineMatch = market.name.match(/([\d.]+)\s*$/);
+      if (!lineMatch) return;
+      
+      const line = lineMatch[1];
+      if (!lineMap.has(line)) lineMap.set(line, {});
+      
+      market.options.forEach((opt: MarketOption) => {
+        const label = opt.label.toLowerCase().trim();
+        if (label === 'over') {
+          lineMap.get(line)!.over = { ...opt, label: `Over ${line} Cards` };
+        } else if (label === 'under') {
+          lineMap.get(line)!.under = { ...opt, label: `Under ${line} Cards` };
+        }
+      });
+    });
+    
+    // Sort by line number and convert to array
+    const sortedLines = Array.from(lineMap.keys()).sort((a, b) => parseFloat(a) - parseFloat(b));
+    sortedLines.forEach(line => {
+      const entry = lineMap.get(line)!;
+      if (entry.over || entry.under) {
+        pairs.push({ line, ...entry });
+      }
+    });
+    
+    return pairs;
+  }, [markets]);
+
+  if (parsedOptions.length === 0) {
+    return null;
+  }
+
+  return (
+    <Accordion type="multiple" defaultValue={["item-total-cards"]}>
+      <AccordionItem value="item-total-cards" className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          Total Cards
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+            {parsedOptions.map((pair, idx) => {
+              const overSelected = pair.over ? isOptionSelected(selectedLegs, fixture, pair.over.label) : false;
+              const underSelected = pair.under ? isOptionSelected(selectedLegs, fixture, pair.under.label) : false;
+              
+              return (
+                <div key={idx} className="contents">
+                  {pair.over && (
+                    <Button
+                      variant="outline"
+                      className={getOddsButtonClasses(overSelected)}
+                      onClick={() => onSelect(fixture, pair.over!.selection, pair.over!.odds, pair.over!.label)}
+                      data-testid={`button-cards-over-${pair.line}`}
+                    >
+                      <span className={`font-medium ${overSelected ? 'text-primary-foreground' : ''}`}>Over {pair.line}</span>
+                      <span className={`font-semibold ${overSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.over.odds.toFixed(2)}</span>
+                    </Button>
+                  )}
+                  {pair.under && (
+                    <Button
+                      variant="outline"
+                      className={getOddsButtonClasses(underSelected)}
+                      onClick={() => onSelect(fixture, pair.under!.selection, pair.under!.odds, pair.under!.label)}
+                      data-testid={`button-cards-under-${pair.line}`}
+                    >
+                      <span className={`font-medium ${underSelected ? 'text-primary-foreground' : ''}`}>Under {pair.line}</span>
+                      <span className={`font-semibold ${underSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.under.odds.toFixed(2)}</span>
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
 // Team Corners Renderer - displays Home/Away team corner over/under in separate sections
 function TeamCornersRenderer({ 
   homeMarkets,
@@ -3771,15 +3868,26 @@ export default function CreateSlip() {
                                   </div>
                                 </div>
                               ) : mainMarketsToShow.length > 0 ? (
-                                mainMarketsToShow.map((market, idx) => (
-                                  <MainMarketRenderer
-                                    key={idx}
-                                    market={market}
-                                    fixture={selectedFixture}
-                                    onSelect={handleOddsClick}
-                                    selectedLegs={legs}
-                                  />
-                                ))
+                                <>
+                                  {mainMarketsToShow.map((market, idx) => (
+                                    <MainMarketRenderer
+                                      key={idx}
+                                      market={market}
+                                      fixture={selectedFixture}
+                                      onSelect={handleOddsClick}
+                                      selectedLegs={legs}
+                                    />
+                                  ))}
+                                  {/* Total Cards section at the end of main markets */}
+                                  {categorizedMarkets.cards.length > 0 && (
+                                    <TotalCardsRenderer
+                                      markets={categorizedMarkets.cards}
+                                      fixture={selectedFixture}
+                                      onSelect={handleOddsClick}
+                                      selectedLegs={legs}
+                                    />
+                                  )}
+                                </>
                               ) : (
                                 <div className="text-center py-4 text-muted-foreground text-sm">
                                   No main markets available.
