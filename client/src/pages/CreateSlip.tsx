@@ -4418,81 +4418,7 @@ function FixtureRow({
     o.label.toLowerCase().includes('away') || o.label === '2'
   );
 
-  // Calculate total bet categories (UI sections) displayed in modal
-  const totalSections = useMemo(() => {
-    const markets = oddsData?.odds?.markets || [];
-    if (markets.length === 0) return 0;
-    
-    // Track unique section names like the modal does
-    const sections = new Set<string>();
-    
-    // Helper to classify markets like the modal
-    const classifyForCount = (name: string): string => {
-      const lowerName = name.toLowerCase().replace(/[^a-z0-9]/g, ' ').replace(/\s+/g, ' ');
-      
-      // Main markets
-      if (/1x2|match result|match winner|fulltime result/i.test(name)) return 'main:1x2';
-      if (/draw no bet|dnb/i.test(name)) return 'main:dnb';
-      if (/double chance/i.test(name)) return 'main:double-chance';
-      if (/asian total|total.*asian/i.test(name)) return 'main:asian-total';
-      if (/asian handicap/i.test(name)) return 'main:asian-handicap';
-      if (/both teams? to score|btts/i.test(name) && !/1x2|total/i.test(name)) return 'main:btts';
-      if (/1x2.*both|both.*1x2/i.test(name)) return 'main:1x2-btts';
-      if (/half\s*time.*full\s*time|ht\s*ft/i.test(name)) return 'main:htft';
-      if (/goal\s*scorer|anytime.*goal|first.*goal|last.*goal/i.test(name)) return 'main:goalscorer';
-      
-      // Corner markets - each section type
-      if (/corner/i.test(name)) {
-        if (/1x2|match|result/i.test(name)) return 'corners:1x2';
-        if (/handicap/i.test(name)) return 'corners:handicap';
-        if (/odd|even/i.test(name)) return 'corners:odd-even';
-        if (/first corner/i.test(name)) return 'corners:first';
-        if (/range/i.test(name)) return 'corners:range';
-        if (/1st half|first half/i.test(name)) {
-          if (/home/i.test(name)) return 'corners:1h-home';
-          if (/away/i.test(name)) return 'corners:1h-away';
-          return 'corners:1h-total';
-        }
-        if (/home/i.test(name)) return 'corners:home';
-        if (/away/i.test(name)) return 'corners:away';
-        if (/total|over|under/i.test(name)) return 'corners:total';
-        return 'corners:other';
-      }
-      
-      // Card markets
-      if (/card|booking/i.test(name)) return 'cards:total';
-      
-      // Goal markets - various sections
-      if (/correct score/i.test(name)) return 'goals:correct-score';
-      if (/exact.*goal/i.test(name)) return 'goals:exact';
-      if (/total.*goal|goal.*total|over.*goal|under.*goal/i.test(name)) {
-        if (/home/i.test(name)) return 'goals:team-home';
-        if (/away/i.test(name)) return 'goals:team-away';
-        if (/1st half|first half/i.test(name)) return 'goals:1h-total';
-        if (/2nd half|second half/i.test(name)) return 'goals:2h-total';
-        return 'goals:total';
-      }
-      if (/1x2.*total|total.*1x2/i.test(name)) return 'goals:1x2-total';
-      if (/total.*btts|btts.*total/i.test(name)) return 'goals:total-btts';
-      if (/clean sheet/i.test(name)) return 'goals:clean-sheet';
-      if (/winning margin/i.test(name)) return 'goals:margin';
-      if (/highest.*half|half.*highest/i.test(name)) return 'goals:highest-half';
-      if (/odd.*even.*goal|goal.*odd.*even/i.test(name)) return 'goals:odd-even';
-      if (/to score.*both|both.*to score/i.test(name)) return 'goals:score-both-halves';
-      
-      // Generic goal patterns
-      if (/goal|score|over|under/i.test(name)) return 'goals:other';
-      
-      return 'other:' + lowerName.slice(0, 20);
-    };
-    
-    markets.forEach(market => {
-      const section = classifyForCount(market.name);
-      sections.add(section);
-    });
-    
-    return sections.size;
-  }, [oddsData]);
+  const totalMarkets = oddsData?.odds?.markets?.length || 0;
 
   // Check if each bet is selected
   const isHomeSelected = isOptionSelected(selectedLegs, fixture, fixture.homeTeam.abbr);
@@ -4603,14 +4529,14 @@ function FixtureRow({
           </div>
 
           {/* Additional Bets Indicator - Clickable */}
-          {totalSections > 1 && (
+          {totalMarkets > 1 && (
             <Badge 
               variant="secondary" 
               className="cursor-pointer hover-elevate active-elevate-2 text-xs md:text-sm py-1 shrink-0 ml-1 mt-3 md:mt-4 w-[40px] md:w-[45px] flex items-center justify-center"
               onClick={onViewMore}
               data-testid={`badge-additional-bets-${fixture.id}`}
             >
-              +{totalSections - 1}
+              +{totalMarkets - 1}
             </Badge>
           )}
         </div>
