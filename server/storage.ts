@@ -3,10 +3,11 @@ import {
   type Wallet, type InsertWallet,
   type Transaction, type InsertTransaction,
   type Order, type InsertOrder,
-  waitlist, wallets, transactions, orders 
+  type BetSlip, type InsertBetSlip,
+  waitlist, wallets, transactions, orders, betSlips 
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, sql, desc } from "drizzle-orm";
+import { eq, sql, desc, and } from "drizzle-orm";
 
 export interface IStorage {
   
@@ -42,6 +43,14 @@ export interface IStorage {
   getOrdersByBuyerId(buyerId: string): Promise<Order[]>;
   getOrdersBySellerId(sellerId: string): Promise<Order[]>;
   updateOrderStatus(id: string, status: string, result?: string): Promise<Order>;
+  
+  // Bet Slip methods
+  createBetSlip(betSlip: InsertBetSlip): Promise<BetSlip>;
+  getBetSlipById(id: string): Promise<BetSlip | undefined>;
+  getBetSlipsByUserId(userId: string): Promise<BetSlip[]>;
+  getPublicBetSlips(limit?: number): Promise<BetSlip[]>;
+  updateBetSlipStatus(id: string, status: string): Promise<BetSlip>;
+  deleteBetSlip(id: string, userId: string): Promise<boolean>;
 }
 
 export class DbStorage implements IStorage {
@@ -216,6 +225,50 @@ export class DbStorage implements IStorage {
       .where(eq(orders.id, id))
       .returning();
     return resultRow[0];
+  }
+
+  async createBetSlip(betSlip: InsertBetSlip): Promise<BetSlip> {
+    const result = await db.insert(betSlips).values(betSlip).returning();
+    return result[0];
+  }
+
+  async getBetSlipById(id: string): Promise<BetSlip | undefined> {
+    const result = await db.select().from(betSlips).where(eq(betSlips.id, id));
+    return result[0];
+  }
+
+  async getBetSlipsByUserId(userId: string): Promise<BetSlip[]> {
+    return await db
+      .select()
+      .from(betSlips)
+      .where(eq(betSlips.userId, userId))
+      .orderBy(desc(betSlips.createdAt));
+  }
+
+  async getPublicBetSlips(limit: number = 50): Promise<BetSlip[]> {
+    return await db
+      .select()
+      .from(betSlips)
+      .where(and(eq(betSlips.isPublic, true), eq(betSlips.status, 'active')))
+      .orderBy(desc(betSlips.createdAt))
+      .limit(limit);
+  }
+
+  async updateBetSlipStatus(id: string, status: string): Promise<BetSlip> {
+    const result = await db
+      .update(betSlips)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(betSlips.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteBetSlip(id: string, userId: string): Promise<boolean> {
+    const result = await db
+      .delete(betSlips)
+      .where(and(eq(betSlips.id, id), eq(betSlips.userId, userId)))
+      .returning();
+    return result.length > 0;
   }
 }
 
