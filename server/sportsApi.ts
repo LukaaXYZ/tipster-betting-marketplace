@@ -681,25 +681,8 @@ const POPULAR_MARKETS = new Set([
   
   // Cards/Corners
   'Total Corners',
-  'Corners 1x2',
-  'Corners 1X2',
-  'Corner 1x2',
-  'Corner 1X2',
-  'Corner Match Bet',
-  'Corner Handicap',
-  'Corners Handicap',
-  'First Corner',
-  '1st Corner',
-  'Total Corners (1st Half)',
-  '1st Half Corners',
-  '1st Half - Total Corners',
-  'Home Corners',
-  'Away Corners',
-  'Home Team Corners',
-  'Away Team Corners',
   'Corners Over/Under 9.5',
   'Corners Over/Under 10.5',
-  'Corners Over/Under 8.5',
   'Cards Over/Under 3.5',
   'Total Cards Over/Under',
   'Match Corners',
@@ -741,9 +724,11 @@ export function filterPopularMarkets(odds: TransformedOdds): TransformedOdds {
                lowerName.includes('2.5');
       }
       
-      // Keep ALL corner markets (they are important for betting)
-      if (lowerName.includes('corner')) {
-        return true;
+      // Keep corners O/U with common lines
+      if (lowerName.includes('corner') && lowerName.match(/\d+\.5/)) {
+        return lowerName.includes('9.5') || 
+               lowerName.includes('10.5') ||
+               lowerName.includes('8.5');
       }
       
       // Keep cards O/U with common lines
