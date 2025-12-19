@@ -2451,47 +2451,53 @@ function MainMarketRenderer({
 }
 
 // Total Corners Renderer - displays Over/Under corners in a grid like Stake
+// Takes an array of corner markets where each market name contains the line (e.g., "Corners Over Under 9.5")
 function TotalCornersRenderer({ 
-  market, 
+  markets, 
   fixture, 
   onSelect,
   selectedLegs
 }: { 
-  market: FormattedMarketType;
+  markets: FormattedMarketType[];
   fixture: ApiFixture;
   onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
   selectedLegs: BetLeg[];
 }) {
-  // Parse options into Over/Under pairs grouped by line number
+  // Parse markets into Over/Under pairs grouped by line number
+  // Market names are like "Corners Over Under 9.5" with outcomes "Over" and "Under"
   const parsedOptions = useMemo(() => {
     const pairs: { line: string; over?: MarketOption; under?: MarketOption }[] = [];
     const lineMap = new Map<string, { over?: MarketOption; under?: MarketOption }>();
     
-    market.options.forEach((opt: MarketOption) => {
-      const label = opt.label.toLowerCase();
-      // Match patterns like "Over 10.5", "Under 9.5", etc.
-      const overMatch = label.match(/over\s*([\d.]+)/i);
-      const underMatch = label.match(/under\s*([\d.]+)/i);
+    markets.forEach(market => {
+      // Extract line from market name (e.g., "Corners Over Under 9.5" -> "9.5")
+      const lineMatch = market.name.match(/([\d.]+)\s*$/);
+      if (!lineMatch) return;
       
-      if (overMatch) {
-        const line = overMatch[1];
-        if (!lineMap.has(line)) lineMap.set(line, {});
-        lineMap.get(line)!.over = opt;
-      } else if (underMatch) {
-        const line = underMatch[1];
-        if (!lineMap.has(line)) lineMap.set(line, {});
-        lineMap.get(line)!.under = opt;
-      }
+      const line = lineMatch[1];
+      if (!lineMap.has(line)) lineMap.set(line, {});
+      
+      market.options.forEach((opt: MarketOption) => {
+        const label = opt.label.toLowerCase().trim();
+        if (label === 'over') {
+          lineMap.get(line)!.over = { ...opt, label: `Over ${line}` };
+        } else if (label === 'under') {
+          lineMap.get(line)!.under = { ...opt, label: `Under ${line}` };
+        }
+      });
     });
     
     // Sort by line number and convert to array
     const sortedLines = Array.from(lineMap.keys()).sort((a, b) => parseFloat(a) - parseFloat(b));
     sortedLines.forEach(line => {
-      pairs.push({ line, ...lineMap.get(line)! });
+      const entry = lineMap.get(line)!;
+      if (entry.over || entry.under) {
+        pairs.push({ line, ...entry });
+      }
     });
     
     return pairs;
-  }, [market.options]);
+  }, [markets]);
 
   if (parsedOptions.length === 0) {
     return (
@@ -2502,8 +2508,8 @@ function TotalCornersRenderer({
   }
 
   return (
-    <Accordion type="multiple" defaultValue={[`item-${market.name}`]}>
-      <AccordionItem value={`item-${market.name}`} className="border rounded-lg mb-3 px-4">
+    <Accordion type="multiple" defaultValue={["item-total-corners"]}>
+      <AccordionItem value="item-total-corners" className="border rounded-lg mb-3 px-4">
         <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
           Total Corners
         </AccordionTrigger>
@@ -3366,17 +3372,15 @@ export default function CreateSlip() {
                             <TabsContent value="corners" className="mt-4 space-y-4">
                               {categorizedMarkets.corners.length > 0 ? (
                                 (() => {
-                                  // Find Total Corners market
-                                  const totalCornersMarket = categorizedMarkets.corners.find(m => 
-                                    /total\s*corners/i.test(m.name) || 
-                                    (m.name.toLowerCase().includes('corners') && 
-                                     m.options.some(o => /over|under/i.test(o.label)))
+                                  // Find Total Corners markets (e.g., "Corners Over Under 9.5")
+                                  const totalCornersMarkets = categorizedMarkets.corners.filter(m => 
+                                    /corners\s*(over\s*under|o\s*u)\s*[\d.]+/i.test(m.name)
                                   );
                                   
-                                  if (totalCornersMarket) {
+                                  if (totalCornersMarkets.length > 0) {
                                     return (
                                       <TotalCornersRenderer
-                                        market={totalCornersMarket}
+                                        markets={totalCornersMarkets}
                                         fixture={selectedFixture}
                                         onSelect={handleOddsClick}
                                         selectedLegs={legs}
