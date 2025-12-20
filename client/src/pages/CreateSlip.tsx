@@ -3775,7 +3775,7 @@ export default function CreateSlip() {
                   <div className="flex gap-1.5 overflow-x-auto pb-2 px-2 scrollbar-hide">
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="default"
                       className="flex-shrink-0 gap-1.5 text-xs"
                       data-testid="button-mobile-soccer"
                     >
@@ -3785,7 +3785,7 @@ export default function CreateSlip() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="flex-shrink-0 gap-1.5 text-xs"
+                      className="flex-shrink-0 gap-1.5 text-xs opacity-60"
                       data-testid="button-mobile-tennis"
                     >
                       <GiTennisBall className="h-3.5 w-3.5" />
@@ -3794,7 +3794,7 @@ export default function CreateSlip() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="flex-shrink-0 gap-1.5 text-xs"
+                      className="flex-shrink-0 gap-1.5 text-xs opacity-60"
                       data-testid="button-mobile-basketball"
                     >
                       <GiBasketballBall className="h-3.5 w-3.5" />
@@ -3803,7 +3803,7 @@ export default function CreateSlip() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="flex-shrink-0 gap-1.5 text-xs"
+                      className="flex-shrink-0 gap-1.5 text-xs opacity-60"
                       data-testid="button-mobile-hockey"
                     >
                       <GiHockey className="h-3.5 w-3.5" />
