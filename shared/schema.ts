@@ -18,6 +18,7 @@ export const wallets = pgTable("wallets", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id"),
   visitorId: text("visitor_id").notNull().unique(),
+  walletAddress: text("wallet_address"), // Legacy EVM wallet address
   // Single USD balance (all deposits converted to USD for simplicity)
   balance: integer("balance").notNull().default(0),
   pendingBalance: integer("pending_balance").notNull().default(0),
@@ -65,8 +66,10 @@ export const transactions = pgTable("transactions", {
   cryptoAmount: text("crypto_amount"), // Amount in crypto (e.g., "0.001")
   currency: text("currency"), // BTC, ETH, USDT, etc
   description: text("description"),
+  stripeSessionId: text("stripe_session_id"), // Legacy Stripe checkout session
   coinremitterId: text("coinremitter_id"), // Transaction ID from CoinRemitter
   txHash: text("tx_hash"), // Blockchain transaction hash
+  chain: text("chain"), // Legacy chain field (polygon, base, etc)
   fromAddress: text("from_address"),
   toAddress: text("to_address"),
   status: text("status").notNull().default("pending"), // pending, confirmed, failed

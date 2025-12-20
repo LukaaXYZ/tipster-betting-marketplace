@@ -24,6 +24,7 @@ export interface IStorage {
   getWalletByVisitorId(visitorId: string): Promise<Wallet | undefined>;
   getOrCreateWallet(visitorId: string): Promise<Wallet>;
   updateWalletBalance(walletId: string, newBalance: number): Promise<Wallet>;
+  updateWalletAddress(walletId: string, walletAddress: string): Promise<Wallet>;
   updateWalletCryptoBalances(walletId: string, balances: CurrencyBalances): Promise<Wallet>;
   creditWalletBalance(walletId: string, amount: number): Promise<Wallet>;
   debitWalletBalance(walletId: string, amount: number): Promise<Wallet>;
@@ -39,9 +40,11 @@ export interface IStorage {
   getTransactionsByWalletId(walletId: string): Promise<Transaction[]>;
   getTransactionByTxHash(txHash: string): Promise<Transaction | undefined>;
   getTransactionByCoinremitterId(coinremitterId: string): Promise<Transaction | undefined>;
+  getTransactionByStripeSessionId(sessionId: string): Promise<Transaction | undefined>;
   getPendingTransactionsByType(type: string): Promise<Transaction[]>;
   updateTransactionStatus(id: string, status: string): Promise<Transaction>;
   updateTransactionConfirmations(id: string, confirmations: number, status: string): Promise<Transaction>;
+  updateTransactionWithHash(id: string, txHash: string, status: string): Promise<Transaction>;
   
   // User-Wallet methods
   getWalletByUserId(userId: string): Promise<Wallet | undefined>;
@@ -114,6 +117,15 @@ export class DbStorage implements IStorage {
     const result = await db
       .update(wallets)
       .set({ balance: newBalance, updatedAt: new Date() })
+      .where(eq(wallets.id, walletId))
+      .returning();
+    return result[0];
+  }
+
+  async updateWalletAddress(walletId: string, walletAddress: string): Promise<Wallet> {
+    const result = await db
+      .update(wallets)
+      .set({ walletAddress, updatedAt: new Date() })
       .where(eq(wallets.id, walletId))
       .returning();
     return result[0];
@@ -209,6 +221,14 @@ export class DbStorage implements IStorage {
     return result[0];
   }
 
+  async getTransactionByStripeSessionId(sessionId: string): Promise<Transaction | undefined> {
+    const result = await db
+      .select()
+      .from(transactions)
+      .where(eq(transactions.stripeSessionId, sessionId));
+    return result[0];
+  }
+
   async updateTransactionStatus(id: string, status: string): Promise<Transaction> {
     const result = await db
       .update(transactions)
@@ -222,6 +242,15 @@ export class DbStorage implements IStorage {
     const result = await db
       .update(transactions)
       .set({ confirmations, status })
+      .where(eq(transactions.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async updateTransactionWithHash(id: string, txHash: string, status: string): Promise<Transaction> {
+    const result = await db
+      .update(transactions)
+      .set({ txHash, status })
       .where(eq(transactions.id, id))
       .returning();
     return result[0];

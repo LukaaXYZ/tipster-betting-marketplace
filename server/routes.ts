@@ -1122,6 +1122,273 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============================================
+  // CoinRemitter Crypto Wallet Routes
+  // ============================================
+
+  // Get deposit address for a specific currency
+  app.get("/api/crypto/deposit-address/:currency", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { currency } = req.params;
+      
+      const { coinRemitter } = await import('./coinremitter');
+      
+      if (!coinRemitter.isConfigured(currency)) {
+        return res.status(400).json({ 
+          error: `${currency} deposits are not configured`,
+          configured: coinRemitter.getConfiguredCurrencies()
+        });
+      }
+
+      // Get or create wallet for user
+      let wallet = await storage.getWalletByUserId(userId);
+      if (!wallet) {
+        const visitorId = `user_${userId}`;
+        wallet = await storage.getOrCreateWallet(visitorId);
+        wallet = await storage.linkUserToWallet(wallet.id, userId);
+      }
+
+      // Check for existing deposit address
+      const existingAddress = await storage.getDepositAddress(wallet.id, currency);
+      if (existingAddress) {
+        return res.json({
+          currency,
+          address: existingAddress.address,
+          qrCode: existingAddress.qrCodeUrl,
+          expiresAt: existingAddress.expiresAt,
+        });
+      }
+
+      // Create new address via CoinRemitter
+      const result = await coinRemitter.createAddress(currency, `user_${userId.slice(0, 10)}`);
+      
+      if (!result || !result.success || !result.data) {
+        return res.status(500).json({ error: "Failed to generate deposit address" });
+      }
+
+      // Store the address
+      const depositAddress = await storage.createDepositAddress({
+        walletId: wallet.id,
+        currency,
+        address: result.data.address,
+        label: result.data.label,
+        coinremitterId: result.data.wallet_id,
+        qrCodeUrl: result.data.qr_code,
+        expiresAt: result.data.expire_on ? new Date(result.data.expire_on) : null,
+      });
+
+      return res.json({
+        currency,
+        address: depositAddress.address,
+        qrCode: depositAddress.qrCodeUrl,
+        expiresAt: depositAddress.expiresAt,
+        minimumDeposit: result.data.minimum_deposit_amount,
+      });
+    } catch (error) {
+      console.error("Get deposit address error:", error);
+      return res.status(500).json({ error: "Failed to get deposit address" });
+    }
+  });
+
+  // Get all deposit addresses for user
+  app.get("/api/crypto/deposit-addresses", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const wallet = await storage.getWalletByUserId(userId);
+      if (!wallet) {
+        return res.json({ addresses: [] });
+      }
+
+      const addresses = await storage.getDepositAddressesByWalletId(wallet.id);
+      return res.json({ addresses });
+    } catch (error) {
+      console.error("Get deposit addresses error:", error);
+      return res.status(500).json({ error: "Failed to get deposit addresses" });
+    }
+  });
+
+  // Get configured currencies
+  app.get("/api/crypto/currencies", async (req, res) => {
+    try {
+      const { coinRemitter } = await import('./coinremitter');
+      const configured = coinRemitter.getConfiguredCurrencies();
+      
+      // Return all supported currencies with configured status
+      const currencies = [
+        { symbol: "BTC", name: "Bitcoin", configured: configured.includes("BTC") },
+        { symbol: "ETH", name: "Ethereum", configured: configured.includes("ETH") },
+        { symbol: "USDT", name: "Tether", configured: configured.includes("USDT") },
+        { symbol: "LTC", name: "Litecoin", configured: configured.includes("LTC") },
+        { symbol: "TRX", name: "Tron", configured: configured.includes("TRX") },
+      ];
+      
+      return res.json({ currencies, configuredCount: configured.length });
+    } catch (error) {
+      console.error("Get currencies error:", error);
+      return res.status(500).json({ error: "Failed to get currencies" });
+    }
+  });
+
+  // CoinRemitter webhook for deposit notifications
+  app.post("/api/webhooks/coinremitter", async (req, res) => {
+    try {
+      const { coinRemitter } = await import('./coinremitter');
+      const payload = coinRemitter.parseWebhook(req.body);
+      
+      if (!payload) {
+        return res.status(400).json({ error: "Invalid webhook payload" });
+      }
+
+      console.log("CoinRemitter webhook received:", JSON.stringify(payload, null, 2));
+
+      // Only process receive (deposit) transactions
+      if (payload.type !== "receive") {
+        return res.json({ success: true, message: "Non-deposit transaction ignored" });
+      }
+
+      // Check if already processed
+      const existing = await storage.getTransactionByCoinremitterId(payload.id);
+      if (existing) {
+        // Update confirmations if changed
+        if (payload.confirmations > (existing.confirmations || 0)) {
+          const newStatus = payload.status === "confirm" ? "completed" : "pending";
+          await storage.updateTransactionConfirmations(existing.id, payload.confirmations, newStatus);
+        }
+        return res.json({ success: true, message: "Transaction updated" });
+      }
+
+      // Find deposit address to identify wallet
+      const depositAddress = await storage.getDepositAddressByAddress(payload.address);
+      if (!depositAddress) {
+        console.error("Deposit address not found:", payload.address);
+        return res.status(404).json({ error: "Deposit address not found" });
+      }
+
+      // Create transaction record
+      const cryptoAmount = parseFloat(payload.amount);
+      // TODO: Convert crypto amount to USD using price API
+      // For now, use placeholder conversion (should be replaced with real price)
+      const usdAmount = Math.round(cryptoAmount * 100); // Placeholder
+
+      const transaction = await storage.createTransaction({
+        walletId: depositAddress.walletId,
+        type: "deposit",
+        amount: usdAmount,
+        cryptoAmount: payload.amount,
+        currency: payload.coin_symbol,
+        description: `${payload.coin_symbol} deposit`,
+        coinremitterId: payload.id,
+        txHash: payload.txid,
+        toAddress: payload.address,
+        status: payload.status === "confirm" ? "completed" : "pending",
+        confirmations: payload.confirmations,
+      });
+
+      // Credit wallet if confirmed
+      if (payload.status === "confirm") {
+        await storage.creditWalletBalance(depositAddress.walletId, usdAmount);
+        console.log(`Deposit confirmed: ${payload.amount} ${payload.coin_symbol} credited to wallet ${depositAddress.walletId}`);
+      }
+
+      return res.json({ success: true, transactionId: transaction.id });
+    } catch (error) {
+      console.error("Webhook processing error:", error);
+      return res.status(500).json({ error: "Webhook processing failed" });
+    }
+  });
+
+  // Crypto withdrawal request
+  app.post("/api/crypto/withdraw", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { currency, amount, address } = req.body;
+
+      if (!currency || !amount || !address) {
+        return res.status(400).json({ error: "Missing required fields: currency, amount, address" });
+      }
+
+      const { coinRemitter } = await import('./coinremitter');
+
+      if (!coinRemitter.isConfigured(currency)) {
+        return res.status(400).json({ error: `${currency} withdrawals are not configured` });
+      }
+
+      // Validate address
+      const isValid = await coinRemitter.validateAddress(currency, address);
+      if (!isValid) {
+        return res.status(400).json({ error: "Invalid wallet address" });
+      }
+
+      // Get user wallet
+      const wallet = await storage.getWalletByUserId(userId);
+      if (!wallet) {
+        return res.status(400).json({ error: "Wallet not found" });
+      }
+
+      // TODO: Convert USD balance to crypto amount for comparison
+      // For now, check USD balance
+      const amountInCents = Math.round(parseFloat(amount) * 100);
+      if (wallet.balance < amountInCents) {
+        return res.status(400).json({ 
+          error: "Insufficient balance",
+          required: amountInCents,
+          available: wallet.balance
+        });
+      }
+
+      // Estimate withdrawal fee
+      const estimate = await coinRemitter.estimateWithdraw(currency, amount, address);
+      if (!estimate || !estimate.success) {
+        return res.status(500).json({ error: "Failed to estimate withdrawal fees" });
+      }
+
+      // Deduct balance
+      await storage.debitWalletBalance(wallet.id, amountInCents);
+
+      // Create pending transaction
+      const transaction = await storage.createTransaction({
+        walletId: wallet.id,
+        type: "withdrawal",
+        amount: amountInCents,
+        cryptoAmount: amount,
+        currency,
+        description: `${currency} withdrawal to ${address.slice(0, 10)}...`,
+        toAddress: address,
+        status: "pending",
+      });
+
+      // Process withdrawal via CoinRemitter
+      const result = await coinRemitter.withdraw(currency, amount, address);
+
+      if (result && result.success && result.data) {
+        // Update transaction with blockchain details
+        await storage.updateTransactionWithHash(transaction.id, result.data.txid, "completed");
+
+        return res.json({
+          success: true,
+          transactionId: transaction.id,
+          txHash: result.data.txid,
+          explorerUrl: result.data.explorer_url,
+          fees: {
+            transaction: result.data.transaction_fees,
+            processing: result.data.processing_fees,
+          },
+        });
+      } else {
+        // Refund balance on failure
+        await storage.creditWalletBalance(wallet.id, amountInCents);
+        await storage.updateTransactionStatus(transaction.id, "failed");
+        
+        return res.status(500).json({ error: "Withdrawal failed. Balance refunded." });
+      }
+    } catch (error) {
+      console.error("Withdrawal error:", error);
+      return res.status(500).json({ error: "Failed to process withdrawal" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
