@@ -3622,11 +3622,11 @@ export default function CreateSlip() {
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
-              <Link href="/auth">
+              <a href="/api/login">
                 <Button className="w-full" size="lg" data-testid="button-auth-gate-signin">
                   Sign In / Sign Up
                 </Button>
-              </Link>
+              </a>
               <p className="text-xs text-center text-muted-foreground">
                 Join our community of tipsters and share your betting expertise
               </p>
