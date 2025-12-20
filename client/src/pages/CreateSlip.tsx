@@ -4361,20 +4361,42 @@ export default function CreateSlip() {
 
         {/* Mobile Bet Slip Sheet */}
         <Sheet open={isMobileBetSlipOpen} onOpenChange={setIsMobileBetSlipOpen}>
-          <SheetContent side="bottom" className="h-[80vh]">
-            <SheetHeader>
-              <SheetTitle className="flex items-center gap-2">
-                Bet Slip <Badge variant="secondary">{legs.length}</Badge>
-              </SheetTitle>
+          <SheetContent side="bottom" className="h-[80vh] flex flex-col">
+            <SheetHeader className="flex-shrink-0">
+              <div className="flex items-center justify-between">
+                <SheetTitle className="flex items-center gap-2">
+                  Bet Slip <Badge variant="secondary">{legs.length}</Badge>
+                </SheetTitle>
+                <div className="flex items-center gap-2">
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={() => { clearAllLegs(); setIsMobileBetSlipOpen(false); }}
+                    data-testid="button-mobile-clear-top"
+                  >
+                    <Trash2 className="h-4 w-4 mr-1" />
+                    Clear
+                  </Button>
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-10 w-10"
+                    onClick={() => setIsMobileBetSlipOpen(false)}
+                    data-testid="button-mobile-close"
+                  >
+                    <X className="h-6 w-6" />
+                  </Button>
+                </div>
+              </div>
             </SheetHeader>
-            <div className="flex-1 overflow-y-auto py-4 space-y-3">
+            <div className="flex-1 min-h-0 overflow-y-auto py-4 space-y-3">
               {legs.map((leg) => (
                 <Card key={leg.id}>
                   <CardContent className="p-3">
                     <div className="flex items-start justify-between mb-2">
                       <span className="text-xs text-muted-foreground">{leg.event}</span>
-                      <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => removeLeg(leg.id)}>
-                        <X className="h-3 w-3" />
+                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => removeLeg(leg.id)}>
+                        <X className="h-4 w-4" />
                       </Button>
                     </div>
                     <div className="flex items-center justify-between">
@@ -4385,7 +4407,7 @@ export default function CreateSlip() {
                 </Card>
               ))}
             </div>
-            <div className="border-t pt-4 space-y-3">
+            <div className="flex-shrink-0 border-t pt-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Combined Odds</span>
                 <span className="text-lg font-bold">{calculateCombinedOdds().toFixed(2)}</span>
@@ -4395,6 +4417,15 @@ export default function CreateSlip() {
                 <span className="text-lg font-bold">${price} USDC</span>
               </div>
               <Button className="w-full" size="lg" onClick={handleListSlip}>List Bet Slip</Button>
+              <Button 
+                variant="outline" 
+                className="w-full" 
+                onClick={() => { clearAllLegs(); setIsMobileBetSlipOpen(false); }}
+                data-testid="button-mobile-clear-bottom"
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Clear All
+              </Button>
             </div>
           </SheetContent>
         </Sheet>
