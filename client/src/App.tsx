@@ -4,7 +4,6 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useEffect } from "react";
-import { Web3Provider } from "./lib/web3Config";
 
 // ============================================
 // TOGGLE MODE: Set to true for waitlist, false for full platform
@@ -21,7 +20,6 @@ import CreateSlip from "@/pages/CreateSlip";
 import Dashboard from "@/pages/Dashboard";
 import Leaderboard from "@/pages/Leaderboard";
 import Profile from "@/pages/Profile";
-import Wallet from "@/pages/Wallet";
 
 // Component to scroll to top on route change
 function ScrollToTop() {
@@ -58,7 +56,6 @@ function Router() {
         <Route path="/dashboard" component={Dashboard} />
         <Route path="/leaderboard" component={Leaderboard} />
         <Route path="/profile/:username?" component={Profile} />
-        <Route path="/wallet" component={Wallet} />
         <Route component={NotFound} />
       </Switch>
     </>
@@ -67,14 +64,12 @@ function Router() {
 
 function App() {
   return (
-    <Web3Provider>
-      <QueryClientProvider client={queryClient}>
-        <TooltipProvider>
-          <Toaster />
-          <Router />
-        </TooltipProvider>
-      </QueryClientProvider>
-    </Web3Provider>
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Router />
+      </TooltipProvider>
+    </QueryClientProvider>
   );
 }
 

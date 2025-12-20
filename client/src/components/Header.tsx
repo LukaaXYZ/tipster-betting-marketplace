@@ -2,7 +2,7 @@ import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { TrendingUp, LogIn } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { WalletConnectButton } from "@/components/WalletConnectButton";
+import { WalletModal } from "@/components/WalletModal";
 import { useAuth } from "@/hooks/use-auth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
@@ -75,7 +75,7 @@ export default function Header() {
               <div className="h-9 w-9 rounded-full bg-muted animate-pulse" />
             ) : isAuthenticated && user ? (
               <>
-                <WalletConnectButton />
+                <WalletModal />
                 <Link href="/dashboard" data-testid="link-dashboard">
                   <Button variant="ghost" size="icon" className="rounded-full">
                     <Avatar className="h-8 w-8">

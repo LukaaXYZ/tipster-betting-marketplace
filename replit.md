@@ -102,61 +102,69 @@ When ready to launch the full platform:
 3. Delete or comment out the waitlist-only routes
 4. Optionally keep the waitlist data for early access or promotional offers
 
-## Payment Integration (Cryptocurrency/USDC)
+## Payment Integration (CoinRemitter Multi-Crypto)
 
-**Status**: USDC cryptocurrency payment integration is active for wallet deposits and withdrawals.
+**Status**: Multi-cryptocurrency wallet integration via CoinRemitter is active for wallet deposits and withdrawals.
 
-**Architecture**: Custodial wallet model - users deposit USDC to platform wallet, balance tracked in database, purchases/refunds happen internally, users can withdraw anytime.
+**Architecture**: Custodial wallet model - users receive unique deposit addresses per currency, balance tracked in database (USD cents), purchases/refunds happen internally, users can withdraw anytime.
+
+**Supported Cryptocurrencies**:
+- BTC (Bitcoin) - 3 confirmations required
+- ETH (Ethereum) - 12 confirmations required
+- USDT (Tether) - 12 confirmations required
+- LTC (Litecoin) - 6 confirmations required
+- TRX (Tron) - 20 confirmations required
 
 **Implementation**:
-- **Web3 Config**: `client/src/lib/web3Config.tsx` - WalletConnect, wagmi config, USDC addresses
-- **Wallet Page**: `client/src/pages/Wallet.tsx` - Deposit/withdrawal UI with wagmi hooks
-- **Storage**: `server/storage.ts` - Wallet and transaction CRUD with crypto fields
+- **CoinRemitter Service**: `server/coinremitter.ts` - API client with address generation, validation, withdrawal, webhook verification
+- **Wallet Modal**: `client/src/components/WalletModal.tsx` - Stake-style modal with Overview/Deposit/Withdraw tabs
+- **Storage**: `server/storage.ts` - Wallet, deposit addresses, and transaction CRUD
 - **Routes**: `server/routes.ts` - Crypto deposit/withdrawal endpoints
 
-**Supported Chains**:
-- Polygon (recommended - lowest fees ~$0.01)
-- Base
-- Arbitrum
-- Ethereum mainnet
-
-**USDC Contract Addresses**:
-- Polygon: `0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359`
-- Base: `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`
-- Arbitrum: `0xaf88d065e77c8cC2239327C5EDb3A432268e5831`
-- Ethereum: `0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48`
-
-**Platform Wallet**: `0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb0`
+**Database Tables**:
+- `wallets`: User wallet with USD balance (cents), linked userId
+- `deposit_addresses`: Per-currency deposit addresses with CoinRemitter wallet ID
+- `transactions`: All wallet transactions with crypto details
 
 **API Endpoints**:
-- `GET /api/wallet/:visitorId` - Get wallet balance (auto-creates wallet if not exists)
-- `GET /api/wallet/:visitorId/transactions` - Get transaction history
-- `POST /api/wallet/link-address` - Link EVM wallet address to platform account
-- `POST /api/wallet/crypto-deposit` - Record confirmed USDC deposit and credit balance
-- `POST /api/wallet/withdraw` - Request USDC withdrawal
+- `GET /api/user/wallet` - Get authenticated user's wallet balance
+- `GET /api/user/transactions` - Get authenticated user's transaction history
+- `GET /api/crypto/currencies` - Get list of configured cryptocurrencies
+- `GET /api/crypto/deposit-address/:currency` - Generate deposit address for currency
+- `POST /api/crypto/withdraw` - Request crypto withdrawal
+- `POST /api/webhooks/coinremitter` - Webhook endpoint for deposit notifications
 
 **Deposit Flow**:
-1. User connects wallet via WalletConnect/MetaMask
-2. EVM address automatically linked to platform account
-3. User enters amount and clicks "Deposit"
-4. USDC transfer transaction sent to platform wallet
-5. Frontend waits for on-chain confirmation
-6. Backend records deposit and credits wallet balance
+1. User opens wallet modal (click wallet button in header when logged in)
+2. User selects cryptocurrency in Deposit tab
+3. Unique deposit address generated via CoinRemitter API
+4. Address and QR code displayed for user to send crypto
+5. CoinRemitter webhook notifies on deposit
+6. Backend verifies transaction with CoinRemitter API (address, wallet_id, amount, confirmations)
+7. Balance credited after minimum confirmations reached
 
 **Withdrawal Flow**:
-1. User enters amount and destination address
-2. Backend validates sufficient balance
-3. Pending withdrawal transaction created
-4. Balance deducted immediately (hold)
-5. Admin processes withdrawal within 24 hours
+1. User opens wallet modal, goes to Withdraw tab
+2. User selects currency, enters amount (USD) and destination address
+3. Backend validates address via CoinRemitter API
+4. Balance deducted, pending transaction created
+5. CoinRemitter processes withdrawal automatically
+6. Transaction status updated on completion
 
 **Security**:
-- Visitor ID stored in localStorage for anonymous users
-- Transaction hash deduplication prevents double-crediting
-- Wallet address linked before deposits for audit trail
-- Balance held immediately on withdrawal request
+- All deposit addresses are authenticated user-specific
+- Webhook payloads verified by calling CoinRemitter API (not just trusting payload)
+- Verification checks: address, CoinRemitter wallet_id, currency, transaction type
+- Minimum confirmation requirements enforced per currency
+- All verified transaction data used for records (not webhook payload)
+- Idempotency: Transactions deduplicated by CoinRemitter transaction ID
 
-**Currency**: US Dollars (USD) - stored in cents internally
+**Environment Variables**:
+- `COINREMITTER_BTC_API_KEY` / `COINREMITTER_BTC_API_PASSWORD` - Bitcoin wallet credentials
+- `COINREMITTER_ETH_API_KEY` / `COINREMITTER_ETH_API_PASSWORD` - Ethereum wallet credentials
+- Similar pattern for USDT, LTC, TRX
+
+**Currency**: US Dollars (USD) - stored in cents internally. TODO: Integrate real-time crypto price API for accurate USD conversion.
 
 ### External Dependencies
 
@@ -184,8 +192,8 @@ When ready to launch the full platform:
 - Separate build outputs: `/dist/public` for client, `/dist` for server
 
 **Notable Integrations**:
-- No third-party authentication provider (custom implementation expected)
-- USDC cryptocurrency payments via WalletConnect (active)
+- Replit Auth for user authentication (active)
+- CoinRemitter multi-crypto wallet integration for deposits/withdrawals (active)
 - AllSportsAPI integration for live sports data (active - see below)
 - No betting platform API (required for actual bet placement)
 

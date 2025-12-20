@@ -274,6 +274,89 @@ export class CoinRemitterService {
     }
     return payload as WebhookPayload;
   }
+
+  /**
+   * Verify webhook authenticity by checking if the transaction exists in CoinRemitter
+   * Returns the verified transaction data if valid, null if verification fails
+   * This is more secure than just trusting the payload - we verify with CoinRemitter API
+   * 
+   * @param currency - The currency symbol (BTC, ETH, etc)
+   * @param transactionId - The CoinRemitter transaction ID
+   * @param expectedAddress - Our stored deposit address to verify against
+   * @param expectedWalletId - Our stored CoinRemitter wallet ID to verify against
+   * @param expectedAmount - The amount from the webhook to verify matches
+   * @param minConfirmations - Minimum confirmations required to consider transaction valid
+   */
+  async verifyWebhookTransaction(
+    currency: string, 
+    transactionId: string, 
+    expectedAddress: string,
+    expectedWalletId: string,
+    expectedAmount: string,
+    minConfirmations: number = 1
+  ): Promise<{ data: NonNullable<GetTransactionResponse["data"]>; isConfirmed: boolean } | null> {
+    try {
+      const tx = await this.getTransaction(currency, transactionId);
+      if (!tx || !tx.success || !tx.data) {
+        console.error(`SECURITY: Transaction ${transactionId} not found in CoinRemitter`);
+        return null;
+      }
+
+      // Verify the address matches our stored address
+      if (tx.data.address !== expectedAddress) {
+        console.error(`SECURITY: Address mismatch. Expected ${expectedAddress}, got ${tx.data.address}`);
+        return null;
+      }
+
+      // Verify the CoinRemitter wallet_id matches our stored wallet id
+      if (tx.data.wallet_id !== expectedWalletId) {
+        console.error(`SECURITY: Wallet ID mismatch. Expected ${expectedWalletId}, got ${tx.data.wallet_id}`);
+        return null;
+      }
+
+      // Verify the currency matches
+      if (tx.data.coin_symbol !== currency) {
+        console.error(`SECURITY: Currency mismatch. Expected ${currency}, got ${tx.data.coin_symbol}`);
+        return null;
+      }
+
+      // Verify transaction type is receive (deposit)
+      if (tx.data.type !== "receive") {
+        console.error(`SECURITY: Transaction type is ${tx.data.type}, expected receive`);
+        return null;
+      }
+
+      // Verify amount matches what was reported
+      if (tx.data.amount !== expectedAmount) {
+        console.error(`SECURITY: Amount mismatch. Expected ${expectedAmount}, got ${tx.data.amount}`);
+        return null;
+      }
+
+      // Enforce strict confirmation check: status must be "confirm" AND confirmations >= minimum
+      const isConfirmed = tx.data.status === "confirm" && tx.data.confirmations >= minConfirmations;
+
+      console.log(`Webhook verified: ${transactionId} - amount: ${tx.data.amount}, confirmations: ${tx.data.confirmations}/${minConfirmations}, status: ${tx.data.status}, confirmed: ${isConfirmed}`);
+      
+      return { data: tx.data, isConfirmed };
+    } catch (error) {
+      console.error("Webhook verification error:", error);
+      return null;
+    }
+  }
+
+  /**
+   * Get minimum confirmations required for each currency
+   */
+  getMinConfirmations(currency: string): number {
+    const confirmations: Record<string, number> = {
+      BTC: 3,   // Bitcoin: 3 confirmations (~30 min)
+      ETH: 12,  // Ethereum: 12 confirmations (~3 min)
+      USDT: 12, // USDT (ERC20): 12 confirmations
+      LTC: 6,   // Litecoin: 6 confirmations (~15 min)
+      TRX: 20,  // Tron: 20 confirmations (~1 min)
+    };
+    return confirmations[currency] || 6;
+  }
 }
 
 export const coinRemitter = new CoinRemitterService();

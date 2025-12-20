@@ -834,14 +834,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       return res.json({
-        walletId: wallet.id,
-        balance: wallet.balance,
-        pendingBalance: wallet.pendingBalance,
-        walletAddress: wallet.walletAddress,
+        wallet: {
+          id: wallet.id,
+          balance: wallet.balance,
+          pendingBalance: wallet.pendingBalance,
+          walletAddress: wallet.walletAddress,
+          cryptoBalances: wallet.cryptoBalances,
+        },
       });
     } catch (error) {
       console.error("Get user wallet error:", error);
       return res.status(500).json({ error: "Failed to get wallet" });
+    }
+  });
+
+  // Get authenticated user's transactions
+  app.get("/api/user/transactions", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const wallet = await storage.getWalletByUserId(userId);
+      if (!wallet) {
+        return res.json({ transactions: [] });
+      }
+
+      const transactions = await storage.getTransactionsByWalletId(wallet.id);
+      
+      return res.json({ 
+        transactions: transactions.sort((a, b) => 
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        )
+      });
+    } catch (error) {
+      console.error("Get user transactions error:", error);
+      return res.status(500).json({ error: "Failed to get transactions" });
     }
   });
 
@@ -1232,12 +1258,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // CoinRemitter webhook for deposit notifications
+  // SECURITY: This endpoint verifies transactions with CoinRemitter API before crediting balances
   app.post("/api/webhooks/coinremitter", async (req, res) => {
     try {
       const { coinRemitter } = await import('./coinremitter');
       const payload = coinRemitter.parseWebhook(req.body);
       
       if (!payload) {
+        console.warn("Invalid webhook payload received");
         return res.status(400).json({ error: "Invalid webhook payload" });
       }
 
@@ -1248,46 +1276,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json({ success: true, message: "Non-deposit transaction ignored" });
       }
 
-      // Check if already processed
+      // Check if already processed (idempotency) - do this early to avoid API calls
       const existing = await storage.getTransactionByCoinremitterId(payload.id);
       if (existing) {
-        // Update confirmations if changed
+        // Update confirmations if changed, but don't credit again
         if (payload.confirmations > (existing.confirmations || 0)) {
           const newStatus = payload.status === "confirm" ? "completed" : "pending";
           await storage.updateTransactionConfirmations(existing.id, payload.confirmations, newStatus);
+          
+          // Only credit if transaction was pending and now confirmed
+          if (existing.status === "pending" && newStatus === "completed") {
+            await storage.creditWalletBalance(existing.walletId, existing.amount);
+            console.log(`Deposit confirmed (update): ${payload.amount} ${payload.coin_symbol} credited to wallet ${existing.walletId}`);
+          }
         }
         return res.json({ success: true, message: "Transaction updated" });
       }
 
-      // Find deposit address to identify wallet
+      // Find deposit address to identify wallet - address must be in our system
       const depositAddress = await storage.getDepositAddressByAddress(payload.address);
       if (!depositAddress) {
-        console.error("Deposit address not found:", payload.address);
+        console.error("SECURITY: Deposit address not found in database:", payload.address);
         return res.status(404).json({ error: "Deposit address not found" });
       }
 
-      // Create transaction record
-      const cryptoAmount = parseFloat(payload.amount);
-      // TODO: Convert crypto amount to USD using price API
+      // Verify the deposit address belongs to the expected currency
+      if (depositAddress.currency !== payload.coin_symbol) {
+        console.error(`SECURITY: Currency mismatch. Address ${payload.address} is for ${depositAddress.currency}, not ${payload.coin_symbol}`);
+        return res.status(400).json({ error: "Currency mismatch" });
+      }
+
+      // SECURITY: Verify this transaction exists in CoinRemitter by calling their API
+      // This prevents forged webhook attacks - we verify address, wallet_id, and amount
+      if (!depositAddress.coinremitterId) {
+        console.error(`SECURITY: Deposit address ${depositAddress.address} has no CoinRemitter wallet ID`);
+        return res.status(400).json({ error: "Invalid deposit address configuration" });
+      }
+
+      const minConfirmations = coinRemitter.getMinConfirmations(payload.coin_symbol);
+      const verificationResult = await coinRemitter.verifyWebhookTransaction(
+        payload.coin_symbol,
+        payload.id,
+        depositAddress.address, // Verify against OUR stored address
+        depositAddress.coinremitterId, // Verify against OUR stored CoinRemitter wallet ID
+        payload.amount, // Verify amount matches
+        minConfirmations
+      );
+      
+      if (!verificationResult) {
+        console.error(`SECURITY: Webhook verification failed for transaction ${payload.id}`);
+        return res.status(403).json({ error: "Transaction verification failed" });
+      }
+
+      const { data: verifiedTx, isConfirmed } = verificationResult;
+
+      // Create transaction record using VERIFIED data from CoinRemitter API
+      const cryptoAmount = parseFloat(verifiedTx.amount);
+      // TODO: Convert crypto amount to USD using real-time price API
       // For now, use placeholder conversion (should be replaced with real price)
-      const usdAmount = Math.round(cryptoAmount * 100); // Placeholder
+      const usdAmount = Math.round(cryptoAmount * 100); // Placeholder - need real price API
 
       const transaction = await storage.createTransaction({
         walletId: depositAddress.walletId,
         type: "deposit",
         amount: usdAmount,
-        cryptoAmount: payload.amount,
-        currency: payload.coin_symbol,
-        description: `${payload.coin_symbol} deposit`,
-        coinremitterId: payload.id,
-        txHash: payload.txid,
-        toAddress: payload.address,
-        status: payload.status === "confirm" ? "completed" : "pending",
-        confirmations: payload.confirmations,
+        cryptoAmount: verifiedTx.amount, // Use verified amount
+        currency: verifiedTx.coin_symbol, // Use verified currency
+        description: `${verifiedTx.coin_symbol} deposit (${verifiedTx.confirmations}/${minConfirmations} confirmations)`,
+        coinremitterId: verifiedTx.id, // Use verified transaction ID
+        txHash: verifiedTx.txid, // Use verified txid
+        toAddress: depositAddress.address, // Use our stored address
+        status: isConfirmed ? "completed" : "pending",
+        confirmations: verifiedTx.confirmations, // Use verified confirmations
       });
 
-      // Credit wallet if confirmed
-      if (payload.status === "confirm") {
+      // Credit wallet only if confirmed (using verified status)
+      if (isConfirmed) {
         await storage.creditWalletBalance(depositAddress.walletId, usdAmount);
         console.log(`Deposit confirmed: ${payload.amount} ${payload.coin_symbol} credited to wallet ${depositAddress.walletId}`);
       }
