@@ -164,7 +164,18 @@ When ready to launch the full platform:
 - `COINREMITTER_ETH_API_KEY` / `COINREMITTER_ETH_API_PASSWORD` - Ethereum wallet credentials
 - Similar pattern for USDT, LTC, TRX
 
-**Currency**: US Dollars (USD) - stored in cents internally. TODO: Integrate real-time crypto price API for accurate USD conversion.
+**Currency**: US Dollars (USD) - stored in cents internally.
+
+**Crypto Pricing**:
+- Real-time prices from CoinGecko API (free tier)
+- Cached for 60 seconds to respect rate limits
+- Fallback prices used if API unavailable
+- Service: `server/cryptoPrices.ts`
+
+**Rate Limiting**:
+- Deposit address requests: 10 per hour per user
+- Withdrawal requests: 5 per hour per user
+- In-memory rate limiter (resets on server restart)
 
 ### External Dependencies
 
