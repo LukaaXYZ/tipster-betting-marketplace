@@ -528,7 +528,7 @@ function GoalsMarketRenderer({
   const renderContent = () => {
     switch (marketType) {
       case 'goalscorer':
-        return <GoalscorerDisplay market={market} fixture={fixture} onSelect={onSelect} />;
+        return <GoalscorerDisplay market={market} fixture={fixture} onSelect={onSelect} selectedLegs={selectedLegs} />;
       
       case 'asian-total':
         // Asian Total - Stake.com style two-column Over/Under with table/all toggle
@@ -2118,7 +2118,7 @@ function MainMarketRenderer({
       case 'grid-3':
         // Check if this is a goalscorer market - use GoalscorerDisplay
         if (isGoalscorerMarket(market.name)) {
-          return <GoalscorerDisplay market={market} fixture={fixture} onSelect={onSelect} />;
+          return <GoalscorerDisplay market={market} fixture={fixture} onSelect={onSelect} selectedLegs={selectedLegs} />;
         }
         
         // Check if this is HT/FT market - use special Stake-like display
