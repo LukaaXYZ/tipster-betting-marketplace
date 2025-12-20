@@ -6,13 +6,23 @@ import { z } from "zod";
 // Re-export auth schema
 export * from "./models/auth";
 
+// Supported cryptocurrencies
+export const SUPPORTED_CURRENCIES = ["BTC", "ETH", "USDT", "LTC", "TRX"] as const;
+export type SupportedCurrency = typeof SUPPORTED_CURRENCIES[number];
+
+// Currency balances type for wallet
+export const currencyBalancesSchema = z.record(z.string(), z.number());
+export type CurrencyBalances = z.infer<typeof currencyBalancesSchema>;
+
 export const wallets = pgTable("wallets", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id"),
   visitorId: text("visitor_id").notNull().unique(),
-  walletAddress: text("wallet_address"),
+  // Single USD balance (all deposits converted to USD for simplicity)
   balance: integer("balance").notNull().default(0),
   pendingBalance: integer("pending_balance").notNull().default(0),
+  // Multi-currency balances stored as JSON { BTC: 0.001, ETH: 0.5, etc }
+  cryptoBalances: jsonb("crypto_balances").$type<CurrencyBalances>().default({}),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -26,18 +36,41 @@ export const insertWalletSchema = createInsertSchema(wallets).omit({
 export type InsertWallet = z.infer<typeof insertWalletSchema>;
 export type Wallet = typeof wallets.$inferSelect;
 
+// Deposit addresses - stores CoinRemitter generated addresses for each user/currency
+export const depositAddresses = pgTable("deposit_addresses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  walletId: varchar("wallet_id").notNull(),
+  currency: text("currency").notNull(), // BTC, ETH, USDT, etc
+  address: text("address").notNull(),
+  label: text("label"),
+  coinremitterId: text("coinremitter_id"), // ID from CoinRemitter
+  qrCodeUrl: text("qr_code_url"),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertDepositAddressSchema = createInsertSchema(depositAddresses).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertDepositAddress = z.infer<typeof insertDepositAddressSchema>;
+export type DepositAddress = typeof depositAddresses.$inferSelect;
+
 export const transactions = pgTable("transactions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   walletId: varchar("wallet_id").notNull(),
-  type: text("type").notNull(),
-  amount: integer("amount").notNull(),
+  type: text("type").notNull(), // deposit, withdrawal, purchase, refund, sale
+  amount: integer("amount").notNull(), // Amount in cents (USD)
+  cryptoAmount: text("crypto_amount"), // Amount in crypto (e.g., "0.001")
+  currency: text("currency"), // BTC, ETH, USDT, etc
   description: text("description"),
-  stripeSessionId: text("stripe_session_id"),
-  txHash: text("tx_hash"),
-  chain: text("chain"),
+  coinremitterId: text("coinremitter_id"), // Transaction ID from CoinRemitter
+  txHash: text("tx_hash"), // Blockchain transaction hash
   fromAddress: text("from_address"),
   toAddress: text("to_address"),
-  status: text("status").notNull().default("pending"),
+  status: text("status").notNull().default("pending"), // pending, confirmed, failed
+  confirmations: integer("confirmations").default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

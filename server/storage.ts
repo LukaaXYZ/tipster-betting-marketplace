@@ -4,7 +4,9 @@ import {
   type Transaction, type InsertTransaction,
   type Order, type InsertOrder,
   type BetSlip, type InsertBetSlip,
-  waitlist, wallets, transactions, orders, betSlips 
+  type DepositAddress, type InsertDepositAddress,
+  type CurrencyBalances,
+  waitlist, wallets, transactions, orders, betSlips, depositAddresses 
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql, desc, and } from "drizzle-orm";
@@ -22,16 +24,24 @@ export interface IStorage {
   getWalletByVisitorId(visitorId: string): Promise<Wallet | undefined>;
   getOrCreateWallet(visitorId: string): Promise<Wallet>;
   updateWalletBalance(walletId: string, newBalance: number): Promise<Wallet>;
-  updateWalletAddress(walletId: string, walletAddress: string): Promise<Wallet>;
+  updateWalletCryptoBalances(walletId: string, balances: CurrencyBalances): Promise<Wallet>;
+  creditWalletBalance(walletId: string, amount: number): Promise<Wallet>;
+  debitWalletBalance(walletId: string, amount: number): Promise<Wallet>;
+  
+  // Deposit address methods
+  createDepositAddress(address: InsertDepositAddress): Promise<DepositAddress>;
+  getDepositAddress(walletId: string, currency: string): Promise<DepositAddress | undefined>;
+  getDepositAddressByAddress(address: string): Promise<DepositAddress | undefined>;
+  getDepositAddressesByWalletId(walletId: string): Promise<DepositAddress[]>;
   
   // Transaction methods
   createTransaction(transaction: InsertTransaction): Promise<Transaction>;
   getTransactionsByWalletId(walletId: string): Promise<Transaction[]>;
-  getTransactionByStripeSessionId(sessionId: string): Promise<Transaction | undefined>;
   getTransactionByTxHash(txHash: string): Promise<Transaction | undefined>;
+  getTransactionByCoinremitterId(coinremitterId: string): Promise<Transaction | undefined>;
   getPendingTransactionsByType(type: string): Promise<Transaction[]>;
   updateTransactionStatus(id: string, status: string): Promise<Transaction>;
-  updateTransactionWithHash(id: string, txHash: string, status: string): Promise<Transaction>;
+  updateTransactionConfirmations(id: string, confirmations: number, status: string): Promise<Transaction>;
   
   // User-Wallet methods
   getWalletByUserId(userId: string): Promise<Wallet | undefined>;
@@ -109,13 +119,65 @@ export class DbStorage implements IStorage {
     return result[0];
   }
 
-  async updateWalletAddress(walletId: string, walletAddress: string): Promise<Wallet> {
+  async updateWalletCryptoBalances(walletId: string, balances: CurrencyBalances): Promise<Wallet> {
     const result = await db
       .update(wallets)
-      .set({ walletAddress, updatedAt: new Date() })
+      .set({ cryptoBalances: balances, updatedAt: new Date() })
       .where(eq(wallets.id, walletId))
       .returning();
     return result[0];
+  }
+
+  async creditWalletBalance(walletId: string, amount: number): Promise<Wallet> {
+    const result = await db
+      .update(wallets)
+      .set({ 
+        balance: sql`${wallets.balance} + ${amount}`,
+        updatedAt: new Date() 
+      })
+      .where(eq(wallets.id, walletId))
+      .returning();
+    return result[0];
+  }
+
+  async debitWalletBalance(walletId: string, amount: number): Promise<Wallet> {
+    const result = await db
+      .update(wallets)
+      .set({ 
+        balance: sql`${wallets.balance} - ${amount}`,
+        updatedAt: new Date() 
+      })
+      .where(eq(wallets.id, walletId))
+      .returning();
+    return result[0];
+  }
+
+  async createDepositAddress(address: InsertDepositAddress): Promise<DepositAddress> {
+    const result = await db.insert(depositAddresses).values(address).returning();
+    return result[0];
+  }
+
+  async getDepositAddress(walletId: string, currency: string): Promise<DepositAddress | undefined> {
+    const result = await db
+      .select()
+      .from(depositAddresses)
+      .where(and(eq(depositAddresses.walletId, walletId), eq(depositAddresses.currency, currency)));
+    return result[0];
+  }
+
+  async getDepositAddressByAddress(address: string): Promise<DepositAddress | undefined> {
+    const result = await db
+      .select()
+      .from(depositAddresses)
+      .where(eq(depositAddresses.address, address));
+    return result[0];
+  }
+
+  async getDepositAddressesByWalletId(walletId: string): Promise<DepositAddress[]> {
+    return await db
+      .select()
+      .from(depositAddresses)
+      .where(eq(depositAddresses.walletId, walletId));
   }
 
   async createTransaction(transaction: InsertTransaction): Promise<Transaction> {
@@ -131,19 +193,19 @@ export class DbStorage implements IStorage {
       .orderBy(desc(transactions.createdAt));
   }
 
-  async getTransactionByStripeSessionId(sessionId: string): Promise<Transaction | undefined> {
-    const result = await db
-      .select()
-      .from(transactions)
-      .where(eq(transactions.stripeSessionId, sessionId));
-    return result[0];
-  }
-
   async getTransactionByTxHash(txHash: string): Promise<Transaction | undefined> {
     const result = await db
       .select()
       .from(transactions)
       .where(eq(transactions.txHash, txHash));
+    return result[0];
+  }
+
+  async getTransactionByCoinremitterId(coinremitterId: string): Promise<Transaction | undefined> {
+    const result = await db
+      .select()
+      .from(transactions)
+      .where(eq(transactions.coinremitterId, coinremitterId));
     return result[0];
   }
 
@@ -156,10 +218,10 @@ export class DbStorage implements IStorage {
     return result[0];
   }
 
-  async updateTransactionWithHash(id: string, txHash: string, status: string): Promise<Transaction> {
+  async updateTransactionConfirmations(id: string, confirmations: number, status: string): Promise<Transaction> {
     const result = await db
       .update(transactions)
-      .set({ txHash, status })
+      .set({ confirmations, status })
       .where(eq(transactions.id, id))
       .returning();
     return result[0];
