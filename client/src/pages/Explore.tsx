@@ -378,6 +378,27 @@ export default function Explore() {
                   </div>
                 </div>
             
+            {displayedSlips.length === 0 ? (
+              <Card className="p-8 text-center" data-testid="empty-trending-slips">
+                <div className="flex flex-col items-center gap-4">
+                  <div className="rounded-full bg-muted p-4">
+                    <Flame className="h-8 w-8 text-muted-foreground" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-semibold mb-2">No Trending Slips Yet</h3>
+                    <p className="text-muted-foreground mb-4 max-w-md mx-auto">
+                      Be the first to create a winning bet slip and start earning from your predictions.
+                    </p>
+                  </div>
+                  <Link href="/create">
+                    <Button data-testid="button-create-first-slip">
+                      <Plus className="h-4 w-4 mr-2" />
+                      Create Your First Slip
+                    </Button>
+                  </Link>
+                </div>
+              </Card>
+            ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
               {displayedSlips.map((slip) => (
                 <Dialog key={slip.id} open={selectedSlip?.id === slip.id} onOpenChange={(open) => {
@@ -495,9 +516,10 @@ export default function Explore() {
                 </Dialog>
               ))}
             </div>
+            )}
 
                 <div className="flex items-center justify-center gap-3 mt-6">
-                  {hasMoreSlips && (
+                  {displayedSlips.length > 0 && hasMoreSlips && (
                     <Button 
                       variant="outline" 
                       size="lg" 
@@ -508,7 +530,7 @@ export default function Explore() {
                       <Plus className="ml-2 h-5 w-5" />
                     </Button>
                   )}
-                  {visibleSlipRows > 1 && (
+                  {displayedSlips.length > 0 && visibleSlipRows > 1 && (
                     <Button 
                       variant="outline" 
                       size="lg"
@@ -561,6 +583,28 @@ export default function Explore() {
                   </Tabs>
                 </div>
 
+            {displayedLeaders.length === 0 ? (
+              <Card className="p-8 text-center" data-testid="empty-leaderboard">
+                <div className="flex flex-col items-center gap-4">
+                  <div className="rounded-full bg-muted p-4">
+                    <Trophy className="h-8 w-8 text-muted-foreground" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-semibold mb-2">No Tipsters Yet</h3>
+                    <p className="text-muted-foreground mb-4 max-w-md mx-auto">
+                      The leaderboard is empty. Create bet slips and build your reputation to climb the ranks.
+                    </p>
+                  </div>
+                  <Link href="/create">
+                    <Button data-testid="button-become-tipster">
+                      <Plus className="h-4 w-4 mr-2" />
+                      Become a Tipster
+                    </Button>
+                  </Link>
+                </div>
+              </Card>
+            ) : (
+              <>
             {/* Top 3 Champions */}
             <div className="grid grid-cols-3 gap-2 md:gap-4 mb-8">
               {displayedLeaders.slice(0, 3).map((tipster) => {
@@ -720,6 +764,8 @@ export default function Explore() {
                     )}
                   </Button>
                 </div>
+              </>
+            )}
               </>
             )}
           </div>
