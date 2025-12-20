@@ -66,6 +66,12 @@ export function WalletModal() {
     enabled: open,
   });
 
+  const { data: pricesData, refetch: refetchPrices } = useQuery<{ prices: Record<string, number>; timestamp: string }>({
+    queryKey: ["/api/crypto/prices"],
+    enabled: open,
+    refetchInterval: 60000, // Refresh every minute
+  });
+
   const { data: transactionsData, isLoading: transactionsLoading } = useQuery<{ transactions: Transaction[] }>({
     queryKey: ["/api/user/transactions"],
     enabled: open && activeTab === "overview",
@@ -267,23 +273,43 @@ export function WalletModal() {
             ) : (
               <>
                 <div>
-                  <p className="text-sm font-medium mb-2">Select Currency</p>
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-sm font-medium">Select Currency</p>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => refetchPrices()}
+                      className="h-6 text-xs text-muted-foreground"
+                      data-testid="button-refresh-prices"
+                    >
+                      <RefreshCw className="h-3 w-3 mr-1" />
+                      Live Prices
+                    </Button>
+                  </div>
                   <div className="grid grid-cols-3 gap-2">
-                    {currencies.map((currency) => (
-                      <Button
-                        key={currency.symbol}
-                        variant={selectedCurrency === currency.symbol ? "default" : "outline"}
-                        className={cn(
-                          "flex flex-col items-center gap-1 h-auto py-3",
-                          selectedCurrency === currency.symbol && "ring-2 ring-primary ring-offset-2 ring-offset-background"
-                        )}
-                        onClick={() => setSelectedCurrency(currency.symbol)}
-                        data-testid={`button-currency-${currency.symbol}`}
-                      >
-                        <CurrencyIcon symbol={currency.symbol} />
-                        <span className="text-xs font-medium">{currency.symbol}</span>
-                      </Button>
-                    ))}
+                    {currencies.map((currency) => {
+                      const price = pricesData?.prices?.[currency.symbol];
+                      return (
+                        <Button
+                          key={currency.symbol}
+                          variant={selectedCurrency === currency.symbol ? "default" : "outline"}
+                          className={cn(
+                            "flex flex-col items-center gap-1 h-auto py-3",
+                            selectedCurrency === currency.symbol && "ring-2 ring-primary ring-offset-2 ring-offset-background"
+                          )}
+                          onClick={() => setSelectedCurrency(currency.symbol)}
+                          data-testid={`button-currency-${currency.symbol}`}
+                        >
+                          <CurrencyIcon symbol={currency.symbol} />
+                          <span className="text-xs font-medium">{currency.symbol}</span>
+                          {price && (
+                            <span className="text-[10px] text-muted-foreground">
+                              ${price.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                            </span>
+                          )}
+                        </Button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -361,28 +387,36 @@ export function WalletModal() {
                 <div>
                   <p className="text-sm font-medium mb-2">Select Currency</p>
                   <div className="grid grid-cols-3 gap-2">
-                    {currencies.map((currency) => (
-                      <Button
-                        key={currency.symbol}
-                        variant={selectedCurrency === currency.symbol ? "default" : "outline"}
-                        className={cn(
-                          "flex flex-col items-center gap-1 h-auto py-3",
-                          selectedCurrency === currency.symbol && "ring-2 ring-primary ring-offset-2 ring-offset-background"
-                        )}
-                        onClick={() => setSelectedCurrency(currency.symbol)}
-                        data-testid={`button-withdraw-currency-${currency.symbol}`}
-                      >
-                        <CurrencyIcon symbol={currency.symbol} />
-                        <span className="text-xs font-medium">{currency.symbol}</span>
-                      </Button>
-                    ))}
+                    {currencies.map((currency) => {
+                      const price = pricesData?.prices?.[currency.symbol];
+                      return (
+                        <Button
+                          key={currency.symbol}
+                          variant={selectedCurrency === currency.symbol ? "default" : "outline"}
+                          className={cn(
+                            "flex flex-col items-center gap-1 h-auto py-3",
+                            selectedCurrency === currency.symbol && "ring-2 ring-primary ring-offset-2 ring-offset-background"
+                          )}
+                          onClick={() => setSelectedCurrency(currency.symbol)}
+                          data-testid={`button-withdraw-currency-${currency.symbol}`}
+                        >
+                          <CurrencyIcon symbol={currency.symbol} />
+                          <span className="text-xs font-medium">{currency.symbol}</span>
+                          {price && (
+                            <span className="text-[10px] text-muted-foreground">
+                              ${price.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                            </span>
+                          )}
+                        </Button>
+                      );
+                    })}
                   </div>
                 </div>
 
                 {selectedCurrency && (
                   <div className="space-y-4">
                     <div>
-                      <label className="text-sm font-medium mb-2 block">Amount (USD)</label>
+                      <label className="text-sm font-medium mb-2 block">Amount ({selectedCurrency})</label>
                       <Input
                         type="number"
                         placeholder="0.00"

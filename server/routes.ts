@@ -9,6 +9,54 @@ import { createPublicClient, http, parseAbi } from "viem";
 import { polygon, base, arbitrum, mainnet } from "viem/chains";
 import * as sportsApi from "./sportsApi";
 
+// ============================================
+// Rate Limiting
+// ============================================
+
+interface RateLimitEntry {
+  count: number;
+  resetAt: number;
+}
+
+const rateLimits = new Map<string, RateLimitEntry>();
+
+// Rate limit config: max requests per window
+const RATE_LIMIT_CONFIG = {
+  depositAddress: { maxRequests: 10, windowMs: 60 * 60 * 1000 }, // 10 per hour
+  withdrawal: { maxRequests: 5, windowMs: 60 * 60 * 1000 }, // 5 per hour
+};
+
+function checkRateLimit(key: string, config: { maxRequests: number; windowMs: number }): { allowed: boolean; remaining: number; resetAt: Date } {
+  const now = Date.now();
+  const entry = rateLimits.get(key);
+  
+  if (!entry || now >= entry.resetAt) {
+    // Reset or create new entry
+    const newEntry = { count: 1, resetAt: now + config.windowMs };
+    rateLimits.set(key, newEntry);
+    return { allowed: true, remaining: config.maxRequests - 1, resetAt: new Date(newEntry.resetAt) };
+  }
+  
+  if (entry.count >= config.maxRequests) {
+    return { allowed: false, remaining: 0, resetAt: new Date(entry.resetAt) };
+  }
+  
+  entry.count++;
+  return { allowed: true, remaining: config.maxRequests - entry.count, resetAt: new Date(entry.resetAt) };
+}
+
+// Clean up old rate limit entries periodically
+setInterval(() => {
+  const now = Date.now();
+  const keysToDelete: string[] = [];
+  rateLimits.forEach((entry, key) => {
+    if (now >= entry.resetAt) {
+      keysToDelete.push(key);
+    }
+  });
+  keysToDelete.forEach(key => rateLimits.delete(key));
+}, 5 * 60 * 1000); // Clean up every 5 minutes
+
 // USDC contract addresses per chain
 const USDC_ADDRESSES: Record<string, `0x${string}`> = {
   polygon: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
@@ -1158,6 +1206,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.claims.sub;
       const { currency } = req.params;
       
+      // Rate limit: 10 requests per hour per user
+      const rateLimitKey = `deposit_address:${userId}`;
+      const rateLimit = checkRateLimit(rateLimitKey, RATE_LIMIT_CONFIG.depositAddress);
+      if (!rateLimit.allowed) {
+        return res.status(429).json({
+          error: "Too many requests. Please try again later.",
+          retryAfter: rateLimit.resetAt.toISOString(),
+        });
+      }
+      
       const { coinRemitter } = await import('./coinremitter');
       
       if (!coinRemitter.isConfigured(currency)) {
@@ -1257,6 +1315,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get current crypto prices in USD
+  app.get("/api/crypto/prices", async (req, res) => {
+    try {
+      const { getAllPrices } = await import('./cryptoPrices');
+      const prices = await getAllPrices();
+      return res.json({ prices, timestamp: new Date().toISOString() });
+    } catch (error) {
+      console.error("Get crypto prices error:", error);
+      return res.status(500).json({ error: "Failed to get crypto prices" });
+    }
+  });
+
   // CoinRemitter webhook for deposit notifications
   // SECURITY: This endpoint verifies transactions with CoinRemitter API before crediting balances
   app.post("/api/webhooks/coinremitter", async (req, res) => {
@@ -1332,9 +1402,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Create transaction record using VERIFIED data from CoinRemitter API
       const cryptoAmount = parseFloat(verifiedTx.amount);
-      // TODO: Convert crypto amount to USD using real-time price API
-      // For now, use placeholder conversion (should be replaced with real price)
-      const usdAmount = Math.round(cryptoAmount * 100); // Placeholder - need real price API
+      
+      // Convert crypto to USD using real-time prices
+      const { cryptoToUsdCents } = await import('./cryptoPrices');
+      const usdAmount = await cryptoToUsdCents(cryptoAmount, verifiedTx.coin_symbol);
 
       const transaction = await storage.createTransaction({
         walletId: depositAddress.walletId,
@@ -1373,6 +1444,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Missing required fields: currency, amount, address" });
       }
 
+      // Rate limit: 5 withdrawals per hour per user
+      const rateLimitKey = `withdrawal:${userId}`;
+      const rateLimit = checkRateLimit(rateLimitKey, RATE_LIMIT_CONFIG.withdrawal);
+      if (!rateLimit.allowed) {
+        return res.status(429).json({
+          error: "Too many withdrawal requests. Please try again later.",
+          retryAfter: rateLimit.resetAt.toISOString(),
+        });
+      }
+
       const { coinRemitter } = await import('./coinremitter');
 
       if (!coinRemitter.isConfigured(currency)) {
@@ -1391,14 +1472,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Wallet not found" });
       }
 
-      // TODO: Convert USD balance to crypto amount for comparison
-      // For now, check USD balance
-      const amountInCents = Math.round(parseFloat(amount) * 100);
+      // Convert crypto withdrawal amount to USD cents using real-time prices
+      const { cryptoToUsdCents, getPrice } = await import('./cryptoPrices');
+      const cryptoAmount = parseFloat(amount);
+      const amountInCents = await cryptoToUsdCents(cryptoAmount, currency);
+      const currentPrice = await getPrice(currency);
+      
       if (wallet.balance < amountInCents) {
         return res.status(400).json({ 
           error: "Insufficient balance",
-          required: amountInCents,
-          available: wallet.balance
+          requiredUsd: (amountInCents / 100).toFixed(2),
+          availableUsd: (wallet.balance / 100).toFixed(2),
+          cryptoAmount: amount,
+          cryptoPrice: currentPrice,
         });
       }
 
