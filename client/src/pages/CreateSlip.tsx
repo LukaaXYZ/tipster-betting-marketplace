@@ -3611,7 +3611,31 @@ export default function CreateSlip() {
     <div className="flex flex-col h-screen overflow-hidden">
       <Header />
       
-      <main className="flex-1 flex overflow-hidden">
+      {/* Auth Gate Overlay */}
+      {!isAuthenticated && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm" style={{ top: '64px' }}>
+          <Card className="w-full max-w-md mx-4">
+            <CardHeader className="text-center space-y-2 pb-4">
+              <h2 className="text-2xl font-bold">Sign In Required</h2>
+              <p className="text-muted-foreground">
+                Create an account or sign in to access the bet slip builder and start earning from your predictions.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Link href="/auth">
+                <Button className="w-full" size="lg" data-testid="button-auth-gate-signin">
+                  Sign In / Sign Up
+                </Button>
+              </Link>
+              <p className="text-xs text-center text-muted-foreground">
+                Join our community of tipsters and share your betting expertise
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+      
+      <main className={`flex-1 flex overflow-hidden ${!isAuthenticated ? 'blur-sm pointer-events-none select-none' : ''}`}>
         {/* Left Sidebar (Desktop only) - w-[255px] per dimensions */}
         <aside className="hidden md:block w-[255px] border-r bg-card p-3 space-y-4 overflow-y-auto">
           <div>
