@@ -483,6 +483,20 @@ export function transformFullOdds(matchId: string, raw: FullOddsRaw | null | und
     return { matchId, markets: [] };
   }
 
+  // DEBUG: Log raw Asian Total market structure from API
+  const asianTotalMarkets = Object.entries(matchNode).filter(([name]) => 
+    name.toLowerCase().includes('asian total')
+  );
+  if (asianTotalMarkets.length > 0) {
+    console.log('=== RAW ASIAN TOTAL FROM API ===');
+    asianTotalMarkets.forEach(([name, outcomes]) => {
+      console.log('Market:', name);
+      console.log('Outcomes:', Object.keys(outcomes as object));
+      console.log('Sample outcome structure:', JSON.stringify(Object.entries(outcomes as object).slice(0, 3), null, 2));
+    });
+    console.log('================================');
+  }
+
   const markets: TransformedMarket[] = [];
 
   for (const [marketName, outcomesObj] of Object.entries(matchNode)) {
