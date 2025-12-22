@@ -1,4 +1,5 @@
 import memoizee from 'memoizee';
+import * as fs from 'fs';
 
 const ALLSPORTS_API_KEY = process.env.ALLSPORTS_API_KEY;
 const BASE_URL = 'https://apiv2.allsportsapi.com/football';
@@ -483,19 +484,33 @@ export function transformFullOdds(matchId: string, raw: FullOddsRaw | null | und
     return { matchId, markets: [] };
   }
 
-  // DEBUG: Log raw Asian Total market structure from API
-  const asianTotalMarkets = Object.entries(matchNode).filter(([name]) => 
-    name.toLowerCase().includes('asian total')
+  // DEBUG: Write ALL market names and Asian-related markets to file
+  const allMarketNames = Object.keys(matchNode);
+  const debugOutput: string[] = [
+    '=== ALL MARKET NAMES FROM API ===',
+    `Total markets: ${allMarketNames.length}`,
+    '',
+    'All market names:',
+    ...allMarketNames.map((name, i) => `${i + 1}. ${name}`),
+    '',
+    '=== ASIAN/TOTAL MARKETS DETAIL ==='
+  ];
+  
+  const asianMarkets = Object.entries(matchNode).filter(([name]) => 
+    name.toLowerCase().includes('asian') || 
+    name.toLowerCase().includes('total') ||
+    name.toLowerCase().includes('over') ||
+    name.toLowerCase().includes('under')
   );
-  if (asianTotalMarkets.length > 0) {
-    console.log('=== RAW ASIAN TOTAL FROM API ===');
-    asianTotalMarkets.forEach(([name, outcomes]) => {
-      console.log('Market:', name);
-      console.log('Outcomes:', Object.keys(outcomes as object));
-      console.log('Sample outcome structure:', JSON.stringify(Object.entries(outcomes as object).slice(0, 3), null, 2));
-    });
-    console.log('================================');
-  }
+  
+  asianMarkets.forEach(([name, outcomes]) => {
+    debugOutput.push(`\nMarket: ${name}`);
+    debugOutput.push(`Outcomes: ${Object.keys(outcomes as object).join(', ')}`);
+    debugOutput.push(`Sample: ${JSON.stringify(Object.entries(outcomes as object).slice(0, 3), null, 2)}`);
+  });
+  
+  debugOutput.push('\n================================');
+  fs.writeFileSync('/tmp/market_debug.txt', debugOutput.join('\n'));
 
   const markets: TransformedMarket[] = [];
 
