@@ -944,29 +944,26 @@ function consolidateAsianTotal(markets: TransformedMarket[]): TransformedMarket[
   for (const market of markets) {
     const lowerName = market.name.toLowerCase();
     
-    // Match full-time Goals Over/Under markets (not half-specific)
-    const isGoalsOverUnder = lowerName.includes('goals over/under') || 
-      lowerName.includes('over/under') && lowerName.includes('goal');
+    // Match "Goals Over/Under X.X" markets (each line is a separate market from API)
+    // Examples: "Goals Over/Under 0.5", "Goals Over/Under 1.5", "Goals Over/Under 2.5"
+    const isGoalsOverUnder = lowerName.startsWith('goals over/under') || 
+                             (lowerName.includes('over/under') && lowerName.includes('goal'));
+    
+    // Skip half-specific markets
     const isFullTime = !lowerName.includes('half') && 
-      !lowerName.includes('1st') && 
-      !lowerName.includes('2nd');
+                      !lowerName.includes('1st') && 
+                      !lowerName.includes('2nd');
     
     if (isGoalsOverUnder && isFullTime) {
       // Extract line from market name (e.g., "Goals Over/Under 2.5" -> 2.5)
-      const lineMatch = market.name.match(/([\d.]+)$/);
+      const lineMatch = market.name.match(/(\d+(?:\.\d+)?)/);
       const line = lineMatch ? parseFloat(lineMatch[1]) : null;
       
-      // Add outcomes with line info
+      // Each market has "Over" and "Under" outcomes
       for (const outcome of market.outcomes) {
-        // Normalize label to include line
-        let normalizedLabel = outcome.label;
-        if (line !== null && !outcome.label.match(/[\d.]+/)) {
-          normalizedLabel = `${outcome.label} ${line}`;
-        }
-        
         asianTotalOutcomes.push({
           ...outcome,
-          label: normalizedLabel,
+          label: line !== null ? `${outcome.label} ${line}` : outcome.label,
           line: line ?? outcome.line,
         });
       }
@@ -977,7 +974,7 @@ function consolidateAsianTotal(markets: TransformedMarket[]): TransformedMarket[
   
   // If we found Asian Total outcomes, create the consolidated market
   if (asianTotalOutcomes.length > 0) {
-    // Sort by line, then Over before Under
+    // Sort by line ascending, then Over before Under for each line
     asianTotalOutcomes.sort((a, b) => {
       const aLine = a.line ?? 999;
       const bLine = b.line ?? 999;
@@ -997,102 +994,87 @@ function consolidateAsianTotal(markets: TransformedMarket[]): TransformedMarket[
   return otherMarkets;
 }
 
-// Consolidate Asian Handicap markets into single market with Stake.com-like pairing
+// Consolidate Asian Handicap markets into single market with all lines
 function consolidateAsianHandicap(markets: TransformedMarket[]): TransformedMarket[] {
-  // Filter full-time Asian Handicap markets
-  const ahMarkets = markets.filter(m => {
-    const name = m.name.toLowerCase();
-    return name.includes('asian handicap') && 
-           !name.includes('first half') && 
-           !name.includes('1st half') &&
-           !name.includes('2nd half') &&
-           !name.includes('corner') &&
-           !name.includes('card');
-  });
+  const asianHandicapOutcomes: TransformedOutcome[] = [];
+  const otherMarkets: TransformedMarket[] = [];
   
-  if (ahMarkets.length === 0) return markets;
-  
-  // Group outcomes by absolute line value
-  const lineGroups = new Map<number, {
-    line: number;
-    homeOdds?: number;
-    awayOdds?: number;
-    bookmaker: string;
-  }>();
-  
-  ahMarkets.forEach(market => {
-    // Extract line from market name (e.g., "Asian Handicap -0.5", "Asian Handicap -1.25")
-    const marketLineMatch = market.name.match(/([+-]?\d+(?:\.\d+)?)$/);
-    const marketLine = marketLineMatch ? parseFloat(marketLineMatch[1]) : null;
+  for (const market of markets) {
+    const lowerName = market.name.toLowerCase();
     
-    if (marketLine === null) return; // Skip markets without a line in the name
+    // Match "Asian Handicap X.X" markets (each line is a separate market from API)
+    // Examples: "Asian Handicap -0.25", "Asian Handicap +0.5", "Asian Handicap -1"
+    const isAsianHandicap = lowerName.startsWith('asian handicap');
     
-    const absLine = Math.abs(marketLine);
+    // Skip half-specific and other variant markets
+    const isFullTime = !lowerName.includes('first half') && 
+                      !lowerName.includes('1st half') &&
+                      !lowerName.includes('2nd half') &&
+                      !lowerName.includes('corner') &&
+                      !lowerName.includes('card');
     
-    if (!lineGroups.has(absLine)) {
-      lineGroups.set(absLine, {
-        line: absLine,
-        bookmaker: ''
-      });
-    }
-    
-    const group = lineGroups.get(absLine)!;
-    
-    // The market name tells us the favorite direction (e.g., "-0.5" means home gives 0.5)
-    // Outcomes are labeled "Home" and "Away"
-    market.outcomes.forEach(outcome => {
-      const lowerLabel = outcome.label.toLowerCase();
+    if (isAsianHandicap && isFullTime) {
+      // Extract line from market name (e.g., "Asian Handicap -0.5" -> -0.5)
+      const lineMatch = market.name.match(/([+-]?\d+(?:\.\d+)?)/);
+      const line = lineMatch ? parseFloat(lineMatch[1]) : 0;
       
-      if (lowerLabel === 'home' || lowerLabel === '1') {
-        group.homeOdds = outcome.odds;
-        group.bookmaker = outcome.bookmaker;
-      } else if (lowerLabel === 'away' || lowerLabel === '2') {
-        group.awayOdds = outcome.odds;
+      // Each market has "Home" and "Away" outcomes
+      for (const outcome of market.outcomes) {
+        const isHome = outcome.label.toLowerCase() === 'home' || outcome.label === '1';
+        const isAway = outcome.label.toLowerCase() === 'away' || outcome.label === '2';
+        
+        if (isHome) {
+          // Home team gets the line as shown (e.g., -0.5 means home gives 0.5)
+          asianHandicapOutcomes.push({
+            ...outcome,
+            label: `Home (${line >= 0 ? '+' + line : line})`,
+            line: line,
+            side: 'home' as Side,
+            marketKey: 'asian_handicap',
+            outcomeKey: 'home'
+          });
+        } else if (isAway) {
+          // Away team gets the opposite line
+          const awayLine = -line;
+          asianHandicapOutcomes.push({
+            ...outcome,
+            label: `Away (${awayLine >= 0 ? '+' + awayLine : awayLine})`,
+            line: awayLine,
+            side: 'away' as Side,
+            marketKey: 'asian_handicap',
+            outcomeKey: 'away'
+          });
+        }
       }
-    });
-  });
-  
-  // Convert to paired outcomes (Stake.com style: Home gets negative, Away gets positive)
-  const pairedOutcomes: TransformedOutcome[] = [];
-  
-  lineGroups.forEach((group, absLine) => {
-    // Only include if we have both sides
-    if (group.homeOdds && group.awayOdds) {
-      // Home side (negative handicap for favorite)
-      pairedOutcomes.push({
-        label: `Home (${absLine === 0 ? '0' : '-' + absLine})`,
-        odds: group.homeOdds,
-        bookmaker: group.bookmaker,
-        marketKey: 'asian_handicap',
-        outcomeKey: 'home',
-        line: -absLine,
-        side: 'home' as Side
-      });
-      
-      // Away side (positive handicap for underdog)
-      pairedOutcomes.push({
-        label: `Away (${absLine === 0 ? '0' : '+' + absLine})`,
-        odds: group.awayOdds,
-        bookmaker: group.bookmaker,
-        marketKey: 'asian_handicap',
-        outcomeKey: 'away',
-        line: absLine,
-        side: 'away' as Side
-      });
+    } else {
+      otherMarkets.push(market);
     }
-  });
+  }
   
-  // Sort by absolute line value
-  pairedOutcomes.sort((a, b) => Math.abs(a.line!) - Math.abs(b.line!));
-  
-  return [
-    ...markets.filter(m => !ahMarkets.includes(m)),
-    {
+  // If we found Asian Handicap outcomes, create the consolidated market
+  if (asianHandicapOutcomes.length > 0) {
+    // Sort by line value, home then away for each line
+    asianHandicapOutcomes.sort((a, b) => {
+      // First sort by absolute line value
+      const aAbs = Math.abs(a.line ?? 0);
+      const bAbs = Math.abs(b.line ?? 0);
+      if (aAbs !== bAbs) return aAbs - bAbs;
+      
+      // Then by actual line (negative before positive)
+      if (a.line !== b.line) return (a.line ?? 0) - (b.line ?? 0);
+      
+      // Finally, home before away
+      return a.side === 'home' ? -1 : 1;
+    });
+    
+    otherMarkets.push({
       name: 'Asian Handicap',
       marketKey: 'asian_handicap',
-      outcomes: pairedOutcomes
-    }
-  ];
+      outcomes: asianHandicapOutcomes
+    });
+  }
+  
+  return otherMarkets;
 }
 
 // Match profile types for smart line filtering
