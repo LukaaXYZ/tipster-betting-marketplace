@@ -145,6 +145,13 @@ export function WalletModal() {
   }, [open]);
 
   const currencies = currenciesData?.currencies?.filter(c => c.configured) || [];
+
+  // Auto-select first currency when entering deposit/withdraw view
+  useEffect(() => {
+    if ((viewMode === "deposit" || viewMode === "withdraw") && currencies.length > 0 && !selectedCurrency) {
+      setSelectedCurrency(currencies[0].symbol);
+    }
+  }, [viewMode, currencies, selectedCurrency]);
   const balance = walletData?.wallet?.balance || 0;
   const transactions = transactionsData?.transactions || [];
 
