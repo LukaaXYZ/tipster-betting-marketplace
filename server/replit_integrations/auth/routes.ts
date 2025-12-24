@@ -68,12 +68,25 @@ export function registerAuthRoutes(app: Express): void {
         passwordHash,
       });
 
-      // Set session
-      (req.session as any).userId = user.id;
-
-      res.status(201).json({ 
-        message: "Account created successfully",
-        user: { id: user.id, email: user.email, username: user.username }
+      // Regenerate session to prevent session fixation
+      req.session.regenerate((err: any) => {
+        if (err) {
+          console.error("Session regeneration error:", err);
+          return res.status(500).json({ message: "Failed to create session" });
+        }
+        
+        (req.session as any).userId = user.id;
+        req.session.save((saveErr: any) => {
+          if (saveErr) {
+            console.error("Session save error:", saveErr);
+            return res.status(500).json({ message: "Failed to save session" });
+          }
+          
+          res.status(201).json({ 
+            message: "Account created successfully",
+            user: { id: user.id, email: user.email, username: user.username }
+          });
+        });
       });
     } catch (error) {
       console.error("Registration error:", error);
@@ -110,12 +123,25 @@ export function registerAuthRoutes(app: Express): void {
         return res.status(401).json({ message: "Invalid credentials" });
       }
 
-      // Set session
-      (req.session as any).userId = user.id;
-
-      res.json({ 
-        message: "Login successful",
-        user: { id: user.id, email: user.email, username: user.username }
+      // Regenerate session to prevent session fixation
+      req.session.regenerate((err: any) => {
+        if (err) {
+          console.error("Session regeneration error:", err);
+          return res.status(500).json({ message: "Failed to create session" });
+        }
+        
+        (req.session as any).userId = user.id;
+        req.session.save((saveErr: any) => {
+          if (saveErr) {
+            console.error("Session save error:", saveErr);
+            return res.status(500).json({ message: "Failed to save session" });
+          }
+          
+          res.json({ 
+            message: "Login successful",
+            user: { id: user.id, email: user.email, username: user.username }
+          });
+        });
       });
     } catch (error) {
       console.error("Login error:", error);
@@ -125,16 +151,25 @@ export function registerAuthRoutes(app: Express): void {
 
   // Custom auth: Logout
   app.post("/api/auth/logout", (req: any, res) => {
-    // Clear custom auth session
-    if (req.session?.userId) {
-      delete req.session.userId;
-    }
-    
     // Also handle Replit Auth logout if present
-    if (req.user) {
-      req.logout(() => {});
-    }
+    const handleLogout = () => {
+      if (req.user) {
+        req.logout(() => {});
+      }
+    };
     
-    res.json({ message: "Logged out successfully" });
+    // Destroy the session completely
+    req.session.destroy((err: any) => {
+      if (err) {
+        console.error("Session destruction error:", err);
+        // Still try to logout Replit Auth
+        handleLogout();
+        return res.status(500).json({ message: "Failed to log out" });
+      }
+      
+      handleLogout();
+      res.clearCookie('connect.sid');
+      res.json({ message: "Logged out successfully" });
+    });
   });
 }
