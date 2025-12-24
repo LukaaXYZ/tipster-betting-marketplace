@@ -378,10 +378,6 @@ export default function Dashboard() {
                       {username.slice(0, 2).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
-                  <Button variant="outline" size="sm" data-testid="button-dashboard-change-avatar">
-                    <Camera className="h-4 w-4 mr-2" />
-                    Change Profile Picture
-                  </Button>
                 </div>
                 
                 <div className="space-y-2">
