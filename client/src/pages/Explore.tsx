@@ -309,26 +309,9 @@ export default function Explore() {
               Never Pay for a Losing Bet Slip Again
             </h1>
             
-            <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-8">
+            <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto">
               Buy expert predictions with auto-refund on losses, or earn by sharing your winning tips.
             </p>
-            
-{/* Stats hidden until we have real users
-            <div className="flex flex-wrap gap-8 justify-center pt-4">
-              <div>
-                <p className="text-3xl font-bold text-foreground">10,000+</p>
-                <p className="text-sm text-muted-foreground">Successful Slips</p>
-              </div>
-              <div>
-                <p className="text-3xl font-bold text-foreground">$250K+</p>
-                <p className="text-sm text-muted-foreground">Total Payouts</p>
-              </div>
-              <div>
-                <p className="text-3xl font-bold text-foreground">500+</p>
-                <p className="text-sm text-muted-foreground">Active Tipsters</p>
-              </div>
-            </div>
-            */}
           </div>
           
           {/* Scattered Bet Icons */}
