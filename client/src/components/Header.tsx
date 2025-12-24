@@ -1,8 +1,9 @@
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { TrendingUp, LogIn } from "lucide-react";
+import { TrendingUp, LogIn, UserPlus } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { WalletModal } from "@/components/WalletModal";
+import { AuthModal } from "@/components/AuthModal";
 import { useAuth } from "@/hooks/use-auth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
@@ -15,11 +16,10 @@ export default function Header() {
     { path: "/create", label: "Create Slip", mobileLabel: "Create" },
   ];
 
-  const handleLogin = () => {
-    window.location.href = "/api/login";
-  };
-
-  const getInitials = (firstName?: string | null, lastName?: string | null) => {
+  const getInitials = (firstName?: string | null, lastName?: string | null, username?: string | null) => {
+    if (username) {
+      return username.charAt(0).toUpperCase();
+    }
     const first = firstName?.charAt(0) || '';
     const last = lastName?.charAt(0) || '';
     return (first + last).toUpperCase() || 'U';
@@ -79,9 +79,9 @@ export default function Header() {
                 <Link href="/dashboard" data-testid="link-dashboard">
                   <Button variant="ghost" size="icon" className="rounded-full">
                     <Avatar className="h-8 w-8">
-                      <AvatarImage src={user.profileImageUrl || undefined} alt={user.firstName || 'User'} />
+                      <AvatarImage src={user.profileImageUrl || undefined} alt={user.username || user.firstName || 'User'} />
                       <AvatarFallback className="bg-primary text-primary-foreground text-sm">
-                        {getInitials(user.firstName, user.lastName)}
+                        {getInitials(user.firstName, user.lastName, user.username)}
                       </AvatarFallback>
                     </Avatar>
                   </Button>
@@ -89,25 +89,34 @@ export default function Header() {
               </>
             ) : (
               <div className="flex items-center gap-1">
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  onClick={handleLogin}
-                  className="text-xs md:text-sm px-2.5 md:px-3 min-h-9"
-                  data-testid="button-login"
-                >
-                  <LogIn className="h-4 w-4 mr-1.5" />
-                  <span>Login</span>
-                </Button>
-                <Button 
-                  variant="default" 
-                  size="sm" 
-                  onClick={handleLogin}
-                  className="text-xs md:text-sm px-2.5 md:px-3 min-h-9"
-                  data-testid="button-register"
-                >
-                  <span>Register</span>
-                </Button>
+                <AuthModal 
+                  defaultTab="login"
+                  trigger={
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="text-xs md:text-sm px-2.5 md:px-3 min-h-9"
+                      data-testid="button-login"
+                    >
+                      <LogIn className="h-4 w-4 mr-1.5" />
+                      <span>Login</span>
+                    </Button>
+                  }
+                />
+                <AuthModal 
+                  defaultTab="register"
+                  trigger={
+                    <Button 
+                      variant="default" 
+                      size="sm" 
+                      className="text-xs md:text-sm px-2.5 md:px-3 min-h-9"
+                      data-testid="button-register"
+                    >
+                      <UserPlus className="h-4 w-4 mr-1.5 hidden md:inline" />
+                      <span>Register</span>
+                    </Button>
+                  }
+                />
               </div>
             )}
             
