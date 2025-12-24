@@ -90,7 +90,7 @@ interface WebhookPayload {
   date: string;
 }
 
-const API_BASE = "https://api.coinremitter.com/v1";
+const API_BASE = "https://api.coinremitter.com/v1/wallet";
 
 export class CoinRemitterService {
   private wallets: CoinRemitterWalletCredentials = {};
