@@ -77,14 +77,10 @@ export function WalletModal() {
     enabled: open && activeTab === "overview",
   });
 
-  const { data: depositAddressData, isLoading: addressLoading, error: addressError, isFetching: addressFetching } = useQuery<DepositAddress>({
+  const { data: depositAddress, isLoading: addressLoading, refetch: refetchAddress } = useQuery<DepositAddress>({
     queryKey: ["/api/crypto/deposit-address", selectedCurrency],
     enabled: open && activeTab === "deposit" && !!selectedCurrency,
-    staleTime: 0, // Always fetch fresh address when currency changes
-    gcTime: 5 * 60 * 1000, // Cache for 5 minutes
   });
-
-  const depositAddress = depositAddressData;
 
   const withdrawMutation = useMutation({
     mutationFn: async ({ currency, amount, address }: { currency: string; amount: string; address: string }) => {
@@ -319,29 +315,11 @@ export function WalletModal() {
 
                 {selectedCurrency && (
                   <div className="space-y-4">
-                    {(addressLoading || addressFetching) ? (
-                      <div className="flex flex-col items-center justify-center py-8 gap-3">
+                    {addressLoading ? (
+                      <div className="flex items-center justify-center py-8">
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                        <p className="text-sm text-muted-foreground">Generating deposit address...</p>
                       </div>
-                    ) : addressError ? (
-                      <div className="text-center py-8">
-                        <AlertCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
-                        <p className="text-destructive font-medium">Failed to generate address</p>
-                        <p className="text-sm text-muted-foreground mt-1">
-                          {(addressError as Error).message || "Please try again"}
-                        </p>
-                        <Button
-                          variant="outline"
-                          className="mt-4"
-                          onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/crypto/deposit-address", selectedCurrency] })}
-                          data-testid="button-retry-address"
-                        >
-                          <RefreshCw className="h-4 w-4 mr-2" />
-                          Retry
-                        </Button>
-                      </div>
-                    ) : depositAddress?.address ? (
+                    ) : depositAddress ? (
                       <>
                         {depositAddress.qrCode && (
                           <div className="flex justify-center">
@@ -375,18 +353,16 @@ export function WalletModal() {
                           </div>
                         </div>
                         {depositAddress.minimumDeposit && (
-                          <p className="text-xs text-muted-foreground text-center">
+                          <p className="text-xs text-muted-foreground">
                             Minimum deposit: {depositAddress.minimumDeposit} {selectedCurrency}
                           </p>
                         )}
-                        <p className="text-xs text-muted-foreground text-center">
-                          Send only {selectedCurrency} to this address. Sending any other asset may result in loss.
-                        </p>
                       </>
                     ) : (
-                      <div className="flex flex-col items-center justify-center py-8 gap-3">
-                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                        <p className="text-sm text-muted-foreground">Generating deposit address...</p>
+                      <div className="text-center py-4">
+                        <Button onClick={() => refetchAddress()} data-testid="button-generate-address">
+                          Generate Deposit Address
+                        </Button>
                       </div>
                     )}
                   </div>

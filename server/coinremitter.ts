@@ -90,7 +90,7 @@ interface WebhookPayload {
   date: string;
 }
 
-const API_BASE = "https://api.coinremitter.com/v1/wallet";
+const API_BASE = "https://api.coinremitter.com/v1";
 
 export class CoinRemitterService {
   private wallets: CoinRemitterWalletCredentials = {};
@@ -132,31 +132,21 @@ export class CoinRemitterService {
     }
 
     try {
-      // Use URLSearchParams for form data - more reliable in Node.js
-      const params = new URLSearchParams();
+      const formData = new FormData();
       if (label) {
-        params.append("label", label.slice(0, 20));
+        formData.append("label", label.slice(0, 20));
       }
 
-      console.log(`CoinRemitter: Creating ${currency} address with label: ${label?.slice(0, 20)}`);
-      
       const response = await fetch(`${API_BASE}/address/create`, {
         method: "POST",
         headers: {
           "x-api-key": creds.apiKey,
           "x-api-password": creds.apiPassword,
-          "Content-Type": "application/x-www-form-urlencoded",
         },
-        body: params.toString(),
+        body: formData,
       });
 
       const data = await response.json();
-      console.log(`CoinRemitter response for ${currency}:`, JSON.stringify(data, null, 2));
-      
-      if (!data.success) {
-        console.error(`CoinRemitter API error for ${currency}:`, data.msg || data.error || data);
-      }
-      
       return data as CreateAddressResponse;
     } catch (error) {
       console.error(`Failed to create ${currency} address:`, error);
@@ -169,17 +159,16 @@ export class CoinRemitterService {
     if (!creds) return false;
 
     try {
-      const params = new URLSearchParams();
-      params.append("address", address);
+      const formData = new FormData();
+      formData.append("address", address);
 
       const response = await fetch(`${API_BASE}/address/validate`, {
         method: "POST",
         headers: {
           "x-api-key": creds.apiKey,
           "x-api-password": creds.apiPassword,
-          "Content-Type": "application/x-www-form-urlencoded",
         },
-        body: params.toString(),
+        body: formData,
       });
 
       const data = await response.json();
@@ -199,10 +188,10 @@ export class CoinRemitterService {
     if (!creds) return null;
 
     try {
-      const params = new URLSearchParams();
-      params.append("amount", amount);
+      const formData = new FormData();
+      formData.append("amount", amount);
       if (address) {
-        params.append("address", address);
+        formData.append("address", address);
       }
 
       const response = await fetch(`${API_BASE}/withdraw/estimate`, {
@@ -210,9 +199,8 @@ export class CoinRemitterService {
         headers: {
           "x-api-key": creds.apiKey,
           "x-api-password": creds.apiPassword,
-          "Content-Type": "application/x-www-form-urlencoded",
         },
-        body: params.toString(),
+        body: formData,
       });
 
       return (await response.json()) as EstimateWithdrawResponse;
@@ -235,19 +223,18 @@ export class CoinRemitterService {
     }
 
     try {
-      const params = new URLSearchParams();
-      params.append("amount", amount);
-      params.append("address", address);
-      params.append("withdrawal_speed", speed);
+      const formData = new FormData();
+      formData.append("amount", amount);
+      formData.append("address", address);
+      formData.append("withdrawal_speed", speed);
 
       const response = await fetch(`${API_BASE}/withdraw`, {
         method: "POST",
         headers: {
           "x-api-key": creds.apiKey,
           "x-api-password": creds.apiPassword,
-          "Content-Type": "application/x-www-form-urlencoded",
         },
-        body: params.toString(),
+        body: formData,
       });
 
       return (await response.json()) as WithdrawResponse;
@@ -262,17 +249,16 @@ export class CoinRemitterService {
     if (!creds) return null;
 
     try {
-      const params = new URLSearchParams();
-      params.append("id", transactionId);
+      const formData = new FormData();
+      formData.append("id", transactionId);
 
       const response = await fetch(`${API_BASE}/transaction`, {
         method: "POST",
         headers: {
           "x-api-key": creds.apiKey,
           "x-api-password": creds.apiPassword,
-          "Content-Type": "application/x-www-form-urlencoded",
         },
-        body: params.toString(),
+        body: formData,
       });
 
       return (await response.json()) as GetTransactionResponse;
