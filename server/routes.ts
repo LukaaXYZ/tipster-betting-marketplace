@@ -1332,12 +1332,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // SECURITY: This endpoint verifies transactions with CoinRemitter API before crediting balances
   app.post("/api/webhooks/coinremitter", async (req, res) => {
     try {
+      console.log("CoinRemitter webhook raw payload:", JSON.stringify(req.body, null, 2));
+      
+      // Handle empty body or test pings - return success
+      if (!req.body || Object.keys(req.body).length === 0) {
+        console.log("CoinRemitter webhook: Empty body (likely test ping)");
+        return res.json({ success: true, message: "Webhook endpoint active" });
+      }
+      
       const { coinRemitter } = await import('./coinremitter');
       const payload = coinRemitter.parseWebhook(req.body);
       
+      // If payload doesn't have required fields, it might be a status check
       if (!payload) {
-        console.warn("Invalid webhook payload received");
-        return res.status(400).json({ error: "Invalid webhook payload" });
+        console.log("CoinRemitter webhook: Payload without required fields, treating as ping");
+        return res.json({ success: true, message: "Webhook received" });
       }
 
       console.log("CoinRemitter webhook received:", JSON.stringify(payload, null, 2));
