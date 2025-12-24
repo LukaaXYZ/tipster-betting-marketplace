@@ -5,13 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Eye, EyeOff, User, Mail, Lock } from "lucide-react";
+import { Loader2, Eye, EyeOff, User, Mail, Lock, Calendar as CalendarIcon } from "lucide-react";
 import { SiGoogle } from "react-icons/si";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { registerSchema, loginSchema } from "@shared/schema";
 import { Separator } from "@/components/ui/separator";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format } from "date-fns";
 
 type AuthModalProps = {
   trigger?: React.ReactNode;
@@ -26,7 +29,8 @@ export function AuthModal({ trigger, defaultTab = "login", onSuccess }: AuthModa
   const [showPassword, setShowPassword] = useState(false);
   
   const [loginForm, setLoginForm] = useState({ emailOrUsername: "", password: "" });
-  const [registerForm, setRegisterForm] = useState({ email: "", username: "", password: "" });
+  const [registerForm, setRegisterForm] = useState({ email: "", username: "", password: "", dateOfBirth: "" });
+  const [dateOfBirth, setDateOfBirth] = useState<Date | undefined>(undefined);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const loginMutation = useMutation({
@@ -64,7 +68,8 @@ export function AuthModal({ trigger, defaultTab = "login", onSuccess }: AuthModa
       toast({ title: "Account created!", description: "Welcome to Tipster" });
       queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
       setOpen(false);
-      setRegisterForm({ email: "", username: "", password: "" });
+      setRegisterForm({ email: "", username: "", password: "", dateOfBirth: "" });
+      setDateOfBirth(undefined);
       setErrors({});
       onSuccess?.();
     },
@@ -313,6 +318,52 @@ export function AuthModal({ trigger, defaultTab = "login", onSuccess }: AuthModa
                 )}
                 <p className="text-xs text-muted-foreground">
                   Minimum 8 characters
+                </p>
+              </div>
+              
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">
+                  Date of Birth
+                </Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className={cn(
+                        "w-full justify-start text-left font-normal",
+                        !dateOfBirth && "text-muted-foreground",
+                        errors.dateOfBirth && "border-destructive"
+                      )}
+                      disabled={isLoading}
+                      data-testid="button-dob-picker"
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateOfBirth ? format(dateOfBirth, "dd/MM/yyyy") : "dd/mm/yyyy"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={dateOfBirth}
+                      onSelect={(date) => {
+                        setDateOfBirth(date);
+                        if (date) {
+                          setRegisterForm(prev => ({ ...prev, dateOfBirth: format(date, "yyyy-MM-dd") }));
+                        }
+                      }}
+                      disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
+                      initialFocus
+                      captionLayout="dropdown-buttons"
+                      fromYear={1900}
+                      toYear={new Date().getFullYear()}
+                    />
+                  </PopoverContent>
+                </Popover>
+                {errors.dateOfBirth && (
+                  <p className="text-xs text-destructive">{errors.dateOfBirth}</p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  You must be at least 18 years old
                 </p>
               </div>
               

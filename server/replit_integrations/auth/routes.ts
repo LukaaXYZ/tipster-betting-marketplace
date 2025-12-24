@@ -44,7 +44,7 @@ export function registerAuthRoutes(app: Express): void {
         });
       }
 
-      const { email, username, password } = result.data;
+      const { email, username, password, dateOfBirth } = result.data;
 
       // Check if email already exists
       const existingEmail = await authStorage.getUserByEmail(email);
@@ -66,6 +66,7 @@ export function registerAuthRoutes(app: Express): void {
         email,
         username,
         passwordHash,
+        dateOfBirth,
       });
 
       // Regenerate session to prevent session fixation
