@@ -1,4 +1,5 @@
 import type { SupportedCurrency } from "@shared/schema";
+const CoinRemitter = require("coinremitter-api");
 
 interface CoinRemitterConfig {
   apiKey: string;
@@ -90,10 +91,9 @@ interface WebhookPayload {
   date: string;
 }
 
-const API_BASE = "https://api.coinremitter.com/v1";
-
 export class CoinRemitterService {
   private wallets: CoinRemitterWalletCredentials = {};
+  private clients: { [currency: string]: any } = {};
 
   constructor() {
     this.loadWalletCredentials();
@@ -108,69 +108,60 @@ export class CoinRemitterService {
       
       if (apiKey && apiPassword) {
         this.wallets[currency] = { apiKey, apiPassword };
+        // Initialize the official CoinRemitter client
+        this.clients[currency] = new CoinRemitter(apiKey, apiPassword);
       }
     }
   }
 
-  private getCredentials(currency: string): CoinRemitterConfig | null {
-    return this.wallets[currency] || null;
+  private getClient(currency: string): any | null {
+    return this.clients[currency] || null;
   }
 
   isConfigured(currency: string): boolean {
-    return !!this.getCredentials(currency);
+    return !!this.getClient(currency);
   }
 
   getConfiguredCurrencies(): string[] {
-    return Object.keys(this.wallets);
+    return Object.keys(this.clients);
   }
 
   async createAddress(currency: string, label?: string): Promise<CreateAddressResponse | null> {
-    const creds = this.getCredentials(currency);
-    if (!creds) {
+    const client = this.getClient(currency);
+    if (!client) {
       console.error(`No credentials configured for ${currency}`);
       return null;
     }
 
     try {
-      const formData = new URLSearchParams();
+      const param: any = {};
       if (label) {
-        formData.append("label", label.slice(0, 20));
+        param.label = label.slice(0, 20);
       }
 
-      const response = await fetch(`${API_BASE}/address/create`, {
-        method: "POST",
-        headers: {
-          "x-api-key": creds.apiKey,
-          "x-api-password": creds.apiPassword,
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: formData.toString(),
-      });
-
-      const data = await response.json();
-      console.log(`CoinRemitter ${currency} address response:`, JSON.stringify(data));
+      const result = await client.createAddress(param);
+      console.log(`CoinRemitter ${currency} address response:`, JSON.stringify(result));
       
-      // CoinRemitter v1 API returns success: true
-      if (data.success && data.data) {
+      if (result.success && result.data) {
         return {
           success: true,
           data: {
-            wallet_id: data.data.wallet_id || "",
-            wallet_name: data.data.wallet_name || "",
-            coin: data.data.coin || currency,
-            coin_symbol: data.data.coin_symbol || currency,
-            address: data.data.address,
-            explorer_url: data.data.explorer_url || "",
-            label: data.data.label || label || "",
-            qr_code: data.data.qr_code || "",
-            minimum_deposit_amount: data.data.minimum_deposit_amount || "0",
-            expire_on: data.data.expire_on || "",
-            expire_on_timestamp: data.data.expire_on_timestamp || 0,
+            wallet_id: result.data.wallet_id || "",
+            wallet_name: result.data.wallet_name || "",
+            coin: result.data.coin || currency,
+            coin_symbol: result.data.coin_symbol || currency,
+            address: result.data.address,
+            explorer_url: result.data.explorer_url || "",
+            label: result.data.label || label || "",
+            qr_code: result.data.qr_code || "",
+            minimum_deposit_amount: result.data.minimum_deposit_amount || "0",
+            expire_on: result.data.expire_on || "",
+            expire_on_timestamp: result.data.expire_on_timestamp || 0,
           }
         };
       }
       
-      console.error(`CoinRemitter ${currency} address error:`, data.error || data.msg || "Unknown error");
+      console.error(`CoinRemitter ${currency} address error:`, result.error || result.msg || "Unknown error");
       return null;
     } catch (error) {
       console.error(`Failed to create ${currency} address:`, error);
@@ -179,28 +170,15 @@ export class CoinRemitterService {
   }
 
   async validateAddress(currency: string, address: string): Promise<boolean> {
-    const creds = this.getCredentials(currency);
-    if (!creds) return false;
+    const client = this.getClient(currency);
+    if (!client) return false;
 
     try {
-      const formData = new URLSearchParams();
-      formData.append("address", address);
-
-      const response = await fetch(`${API_BASE}/address/validate`, {
-        method: "POST",
-        headers: {
-          "x-api-key": creds.apiKey,
-          "x-api-password": creds.apiPassword,
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: formData.toString(),
-      });
-
-      const data = await response.json();
-      if (!data.success) {
-        console.error(`CoinRemitter ${currency} validate error:`, data.error || "Unknown error");
+      const result = await client.validateAddress({ address });
+      if (!result.success) {
+        console.error(`CoinRemitter ${currency} validate error:`, result.error || "Unknown error");
       }
-      return data.success && data.data?.valid === true;
+      return result.success && result.data?.valid === true;
     } catch (error) {
       console.error(`Failed to validate ${currency} address:`, error);
       return false;
@@ -212,31 +190,20 @@ export class CoinRemitterService {
     amount: string,
     address?: string
   ): Promise<EstimateWithdrawResponse | null> {
-    const creds = this.getCredentials(currency);
-    if (!creds) return null;
+    const client = this.getClient(currency);
+    if (!client) return null;
 
     try {
-      const formData = new URLSearchParams();
-      formData.append("amount", amount);
+      const param: any = { amount };
       if (address) {
-        formData.append("address", address);
+        param.address = address;
       }
 
-      const response = await fetch(`${API_BASE}/withdraw/estimate`, {
-        method: "POST",
-        headers: {
-          "x-api-key": creds.apiKey,
-          "x-api-password": creds.apiPassword,
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: formData.toString(),
-      });
-
-      const data = await response.json();
-      if (data.success) {
-        return { success: true, data: data.data };
+      const result = await client.estimateWithdraw(param);
+      if (result.success) {
+        return { success: true, data: result.data };
       }
-      console.error(`CoinRemitter ${currency} estimate error:`, data.error || "Unknown error");
+      console.error(`CoinRemitter ${currency} estimate error:`, result.error || "Unknown error");
       return null;
     } catch (error) {
       console.error(`Failed to estimate ${currency} withdrawal:`, error);
@@ -250,33 +217,23 @@ export class CoinRemitterService {
     address: string,
     speed: "low" | "medium" | "priority" = "medium"
   ): Promise<WithdrawResponse | null> {
-    const creds = this.getCredentials(currency);
-    if (!creds) {
+    const client = this.getClient(currency);
+    if (!client) {
       console.error(`No credentials configured for ${currency}`);
       return null;
     }
 
     try {
-      const formData = new URLSearchParams();
-      formData.append("amount", amount);
-      formData.append("address", address);
-      formData.append("withdrawal_speed", speed);
-
-      const response = await fetch(`${API_BASE}/withdraw`, {
-        method: "POST",
-        headers: {
-          "x-api-key": creds.apiKey,
-          "x-api-password": creds.apiPassword,
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: formData.toString(),
+      const result = await client.withdraw({
+        amount,
+        address,
+        withdrawal_speed: speed,
       });
 
-      const data = await response.json();
-      if (data.success) {
-        return { success: true, data: data.data };
+      if (result.success) {
+        return { success: true, data: result.data };
       }
-      console.error(`CoinRemitter ${currency} withdraw error:`, data.error || "Unknown error");
+      console.error(`CoinRemitter ${currency} withdraw error:`, result.error || "Unknown error");
       return null;
     } catch (error) {
       console.error(`Failed to withdraw ${currency}:`, error);
@@ -285,28 +242,15 @@ export class CoinRemitterService {
   }
 
   async getTransaction(currency: string, transactionId: string): Promise<GetTransactionResponse | null> {
-    const creds = this.getCredentials(currency);
-    if (!creds) return null;
+    const client = this.getClient(currency);
+    if (!client) return null;
 
     try {
-      const formData = new URLSearchParams();
-      formData.append("id", transactionId);
-
-      const response = await fetch(`${API_BASE}/transaction`, {
-        method: "POST",
-        headers: {
-          "x-api-key": creds.apiKey,
-          "x-api-password": creds.apiPassword,
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: formData.toString(),
-      });
-
-      const data = await response.json();
-      if (data.success) {
-        return { success: true, data: data.data };
+      const result = await client.getTransaction({ id: transactionId });
+      if (result.success) {
+        return { success: true, data: result.data };
       }
-      console.error(`CoinRemitter ${currency} get-transaction error:`, data.error || "Unknown error");
+      console.error(`CoinRemitter ${currency} get-transaction error:`, result.error || "Unknown error");
       return null;
     } catch (error) {
       console.error(`Failed to get ${currency} transaction:`, error);
