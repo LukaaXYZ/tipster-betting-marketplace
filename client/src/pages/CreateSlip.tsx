@@ -6,6 +6,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { BetLeg as SchemaBetLeg } from "@shared/schema";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import { AuthModal } from "@/components/AuthModal";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -3622,11 +3623,14 @@ export default function CreateSlip() {
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
-              <a href="/api/login">
-                <Button className="w-full" size="lg" data-testid="button-auth-gate-signin">
-                  Sign In / Sign Up
-                </Button>
-              </a>
+              <AuthModal
+                defaultTab="login"
+                trigger={
+                  <Button className="w-full" size="lg" data-testid="button-auth-gate-signin">
+                    Sign In / Sign Up
+                  </Button>
+                }
+              />
               <p className="text-xs text-center text-muted-foreground">
                 Join our community of tipsters and share your betting expertise
               </p>
