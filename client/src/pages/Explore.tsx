@@ -299,7 +299,7 @@ export default function Explore() {
       
       <main className="flex-1">
         {/* Value Proposition Section */}
-        <section className="bg-background py-16 relative">
+        <section className="bg-background py-10 relative">
           <div className="container mx-auto px-4 text-center relative z-10">
             <Badge className="mx-auto bg-primary text-[rgba(24,24,27,0.8)] border-primary mb-6">
               Risk-Free Betting Tips
@@ -323,7 +323,7 @@ export default function Explore() {
 
         {/* Toggle Switch for Trending/Leaderboard */}
         <section className="bg-background border-b">
-          <div className="container mx-auto px-4 py-12">
+          <div className="container mx-auto px-4 py-8">
             {/* View Toggle */}
             <div className="flex justify-center mb-8">
               <Tabs value={bottomView} onValueChange={(value) => setBottomView(value as "trending" | "leaderboard")}>
