@@ -313,6 +313,7 @@ export default function Explore() {
               Buy expert predictions with auto-refund on losses, or earn by sharing your winning tips.
             </p>
             
+{/* Stats hidden until we have real users
             <div className="flex flex-wrap gap-8 justify-center pt-4">
               <div>
                 <p className="text-3xl font-bold text-foreground">10,000+</p>
@@ -327,6 +328,7 @@ export default function Explore() {
                 <p className="text-sm text-muted-foreground">Active Tipsters</p>
               </div>
             </div>
+            */}
           </div>
           
           {/* Scattered Bet Icons */}
