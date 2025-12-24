@@ -220,7 +220,7 @@ export function transformFixture(fixture: Fixture): TransformedFixture {
   const eventDate = new Date(`${fixture.event_date}T${fixture.event_time}:00Z`);
   
   return {
-    id: fixture.event_key,
+    id: String(fixture.event_key),
     date: eventDate.toLocaleDateString('en-US', { 
       weekday: 'short', 
       month: 'short', 
