@@ -1,6 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useSearch } from "wouter";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import StatCard from "@/components/StatCard";
@@ -27,16 +26,14 @@ export default function Dashboard() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [deleteSlipId, setDeleteSlipId] = useState<string | null>(null);
-  const searchString = useSearch();
-  const searchParams = new URLSearchParams(searchString);
-  const tabFromUrl = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState(tabFromUrl === 'created' ? 'created' : 'purchased');
-  
-  useEffect(() => {
-    if (tabFromUrl === 'created') {
-      setActiveTab('created');
+  const getInitialTab = () => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('tab') === 'created' ? 'created' : 'purchased';
     }
-  }, [tabFromUrl]);
+    return 'purchased';
+  };
+  const [activeTab, setActiveTab] = useState(getInitialTab);
   
   // Fetch user's created bet slips
   const { data: userSlipsData, isLoading: slipsLoading } = useQuery<{ betSlips: BetSlip[] }>({
