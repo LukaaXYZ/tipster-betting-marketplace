@@ -22,7 +22,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import SportIcon, { SportType } from "@/components/SportIcon";
-import { Plus, Trash2, ChevronUp, ChevronDown, ArrowLeft, Search, X, ShoppingCart, Loader2 } from "lucide-react";
+import { Plus, Trash2, ChevronUp, ChevronDown, ArrowLeft, Search, X, ShoppingCart, Loader2, CheckCircle2, Send } from "lucide-react";
 import { GiSoccerBall, GiTennisBall, GiBasketballBall, GiBaseballBat, GiAmericanFootballBall, GiHockey } from "react-icons/gi";
 
 // API Types
@@ -4439,28 +4439,67 @@ export default function CreateSlip() {
 
       {/* Confirm Dialog */}
       <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>List Your Bet Slip</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-primary" />
+              List Your Bet Slip
+            </DialogTitle>
             <DialogDescription>
-              You're about to list your bet slip for ${price} USDC. Buyers will only pay if your predictions win.
+              Your slip will be available for purchase in the marketplace.
             </DialogDescription>
           </DialogHeader>
-          <div className="py-4">
-            <p className="text-sm text-muted-foreground">
-              {legs.length} selection{legs.length > 1 ? 's' : ''} at combined odds of {calculateCombinedOdds().toFixed(2)}
+          
+          <div className="space-y-4 py-4">
+            {/* Selections Summary */}
+            <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Your Selections</p>
+              <div className="space-y-2 max-h-32 overflow-y-auto">
+                {legs.map((leg, index) => (
+                  <div key={leg.id} className="flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-xs text-muted-foreground">{index + 1}.</span>
+                      <span className="truncate">{leg.selection}</span>
+                    </div>
+                    <Badge variant="secondary" className="ml-2 shrink-0">{leg.odds.toFixed(2)}</Badge>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Stats Row */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-lg border bg-card p-3 text-center">
+                <p className="text-xs text-muted-foreground mb-1">Combined Odds</p>
+                <p className="text-lg font-bold text-primary">{calculateCombinedOdds().toFixed(2)}</p>
+              </div>
+              <div className="rounded-lg border bg-card p-3 text-center">
+                <p className="text-xs text-muted-foreground mb-1">Listing Price</p>
+                <p className="text-lg font-bold">${price} <span className="text-sm font-normal text-muted-foreground">USDC</span></p>
+              </div>
+            </div>
+
+            {/* Info Note */}
+            <p className="text-xs text-muted-foreground text-center">
+              Buyers only pay if your predictions win
             </p>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowConfirmDialog(false)} disabled={createBetSlipMutation.isPending}>Cancel</Button>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setShowConfirmDialog(false)} disabled={createBetSlipMutation.isPending}>
+              Cancel
+            </Button>
             <Button onClick={confirmListSlip} disabled={createBetSlipMutation.isPending}>
               {createBetSlipMutation.isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Saving...
+                  Listing...
                 </>
               ) : (
-                'Confirm'
+                <>
+                  <Send className="h-4 w-4 mr-2" />
+                  List for ${price}
+                </>
               )}
             </Button>
           </DialogFooter>
@@ -4469,15 +4508,30 @@ export default function CreateSlip() {
 
       {/* Success Dialog */}
       <Dialog open={showSuccessDialog} onOpenChange={setShowSuccessDialog}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Bet Slip Listed!</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-green-500" />
+              Bet Slip Listed!
+            </DialogTitle>
             <DialogDescription>
-              Your bet slip is now available in the marketplace. You'll earn when buyers purchase and your predictions win.
+              Your bet slip is now live in the marketplace.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowSuccessDialog(false)}>Create Another</Button>
+          
+          <div className="py-4">
+            <div className="rounded-lg border bg-green-500/10 border-green-500/30 p-4 text-center">
+              <p className="text-sm text-muted-foreground mb-1">You'll earn</p>
+              <p className="text-2xl font-bold text-green-500">${price} USDC</p>
+              <p className="text-xs text-muted-foreground mt-1">when your predictions win</p>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setShowSuccessDialog(false)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Create Another
+            </Button>
             <Button onClick={goToMySlips}>View My Slips</Button>
           </DialogFooter>
         </DialogContent>
