@@ -3,7 +3,8 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Wallet, ArrowDownToLine, ArrowUpFromLine, Copy, Check, Loader2, AlertCircle, RefreshCw, ChevronLeft } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Wallet, ArrowDownToLine, ArrowUpFromLine, Copy, Check, Loader2, AlertCircle, RefreshCw, ChevronLeft, ChevronDown } from "lucide-react";
 import { SiBitcoin, SiEthereum, SiLitecoin, SiTether } from "react-icons/si";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -335,77 +336,79 @@ export function WalletModal() {
                   <p className="text-sm text-muted-foreground mt-1">Contact support to enable deposits</p>
                 </div>
               ) : (
-                <>
+                <div className="space-y-5">
+                  {/* Currency Dropdown */}
                   <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <p className="text-sm font-medium">Select Currency</p>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => refetchPrices()}
-                        className="h-6 text-xs text-muted-foreground"
-                        data-testid="button-refresh-prices"
-                      >
-                        <RefreshCw className="h-3 w-3 mr-1" />
-                        Live Prices
-                      </Button>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      {currencies.map((currency) => {
-                        const price = pricesData?.prices?.[currency.symbol];
-                        return (
-                          <Button
+                    <p className="text-sm font-medium mb-2">Currency</p>
+                    <Select
+                      value={selectedCurrency || ""}
+                      onValueChange={(value) => setSelectedCurrency(value)}
+                    >
+                      <SelectTrigger className="w-full h-14" data-testid="select-deposit-currency">
+                        <SelectValue placeholder="Select a currency">
+                          {selectedCurrency && (
+                            <div className="flex items-center gap-3">
+                              <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center">
+                                <CurrencyIcon symbol={selectedCurrency} className="h-5 w-5" />
+                              </div>
+                              <div className="text-left">
+                                <p className="font-medium">{selectedCurrency}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {currencies.find(c => c.symbol === selectedCurrency)?.name}
+                                </p>
+                              </div>
+                            </div>
+                          )}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {currencies.map((currency) => (
+                          <SelectItem
                             key={currency.symbol}
-                            variant={selectedCurrency === currency.symbol ? "default" : "outline"}
-                            className={cn(
-                              "flex flex-col items-center gap-1 h-auto py-3",
-                              selectedCurrency === currency.symbol && "ring-2 ring-primary ring-offset-2 ring-offset-background"
-                            )}
-                            onClick={() => setSelectedCurrency(currency.symbol)}
-                            data-testid={`button-currency-${currency.symbol}`}
+                            value={currency.symbol}
+                            data-testid={`select-currency-${currency.symbol}`}
                           >
-                            <CurrencyIcon symbol={currency.symbol} />
-                            <span className="text-xs font-medium">{currency.symbol}</span>
-                            {price && (
-                              <span className="text-[10px] text-muted-foreground">
-                                ${price.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                              </span>
-                            )}
-                          </Button>
-                        );
-                      })}
-                    </div>
+                            <div className="flex items-center gap-3">
+                              <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center">
+                                <CurrencyIcon symbol={currency.symbol} className="h-5 w-5" />
+                              </div>
+                              <div>
+                                <p className="font-medium">{currency.symbol}</p>
+                                <p className="text-xs text-muted-foreground">{currency.name}</p>
+                              </div>
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
 
+                  {/* Address and QR Code */}
                   {selectedCurrency && (
-                    <div className="space-y-4">
+                    <>
                       {addressLoading ? (
                         <div className="flex items-center justify-center py-8">
                           <Loader2 className="h-8 w-8 animate-spin text-primary" />
                         </div>
                       ) : depositAddress ? (
                         <>
-                          {depositAddress.qrCode && (
-                            <div className="flex justify-center">
-                              <div className="bg-white p-3 rounded-lg">
-                                <img
-                                  src={depositAddress.qrCode}
-                                  alt="QR Code"
-                                  className="h-40 w-40"
-                                  data-testid="img-qr-code"
-                                />
-                              </div>
-                            </div>
-                          )}
                           <div>
-                            <p className="text-sm font-medium mb-2">{selectedCurrency} Deposit Address</p>
+                            <p className="text-sm font-medium mb-2">Address</p>
                             <div className="flex items-center gap-2">
                               <Input
                                 value={depositAddress.address}
                                 readOnly
-                                className="font-mono text-xs"
+                                className="font-mono text-sm bg-muted/50"
                                 data-testid="input-deposit-address"
                               />
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={() => refetchAddress()}
+                                data-testid="button-refresh-address"
+                              >
+                                <RefreshCw className="h-4 w-4" />
+                              </Button>
                               <Button
                                 variant="outline"
                                 size="icon"
@@ -416,8 +419,22 @@ export function WalletModal() {
                               </Button>
                             </div>
                           </div>
+
+                          {depositAddress.qrCode && (
+                            <div className="flex justify-center pt-2">
+                              <div className="bg-white p-4 rounded-lg">
+                                <img
+                                  src={depositAddress.qrCode}
+                                  alt="QR Code"
+                                  className="h-44 w-44"
+                                  data-testid="img-qr-code"
+                                />
+                              </div>
+                            </div>
+                          )}
+
                           {depositAddress.minimumDeposit && (
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-muted-foreground text-center">
                               Minimum deposit: {depositAddress.minimumDeposit} {selectedCurrency}
                             </p>
                           )}
@@ -429,9 +446,9 @@ export function WalletModal() {
                           </Button>
                         </div>
                       )}
-                    </div>
+                    </>
                   )}
-                </>
+                </div>
               )}
             </>
           )}
