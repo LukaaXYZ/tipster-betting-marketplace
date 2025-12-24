@@ -6,10 +6,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Eye, EyeOff, User, Mail, Lock } from "lucide-react";
+import { SiGoogle } from "react-icons/si";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { registerSchema, loginSchema } from "@shared/schema";
+import { Separator } from "@/components/ui/separator";
 
 type AuthModalProps = {
   trigger?: React.ReactNode;
@@ -200,6 +202,26 @@ export function AuthModal({ trigger, defaultTab = "login", onSuccess }: AuthModa
               </Button>
             </form>
             
+            {/* Divider */}
+            <div className="relative my-6">
+              <Separator />
+              <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-3 text-xs text-muted-foreground uppercase">
+                or
+              </span>
+            </div>
+            
+            {/* Social login */}
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => window.location.href = "/api/login"}
+              disabled={isLoading}
+              data-testid="button-google-signin"
+            >
+              <SiGoogle className="mr-2 h-4 w-4" />
+              Sign in with Google
+            </Button>
+            
             <p className="text-center text-sm text-muted-foreground mt-4">
               Don't have an account?{" "}
               <button
@@ -310,6 +332,26 @@ export function AuthModal({ trigger, defaultTab = "login", onSuccess }: AuthModa
                 )}
               </Button>
             </form>
+            
+            {/* Divider */}
+            <div className="relative my-6">
+              <Separator />
+              <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-3 text-xs text-muted-foreground uppercase">
+                or
+              </span>
+            </div>
+            
+            {/* Social login */}
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => window.location.href = "/api/login"}
+              disabled={isLoading}
+              data-testid="button-google-register"
+            >
+              <SiGoogle className="mr-2 h-4 w-4" />
+              Continue with Google
+            </Button>
             
             <p className="text-center text-sm text-muted-foreground mt-4">
               Already have an account?{" "}
