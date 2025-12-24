@@ -232,7 +232,7 @@ export function AuthModal({ trigger, defaultTab = "login", onSuccess }: AuthModa
               <button
                 type="button"
                 onClick={() => setActiveTab("register")}
-                className="text-primary hover:underline font-medium"
+                className="text-foreground hover:underline font-semibold"
                 data-testid="link-switch-to-register"
               >
                 Register
@@ -412,7 +412,7 @@ export function AuthModal({ trigger, defaultTab = "login", onSuccess }: AuthModa
               <button
                 type="button"
                 onClick={() => setActiveTab("login")}
-                className="text-primary hover:underline font-medium"
+                className="text-foreground hover:underline font-semibold"
                 data-testid="link-switch-to-login"
               >
                 Sign In
