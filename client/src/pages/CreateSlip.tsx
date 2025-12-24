@@ -4519,12 +4519,12 @@ export default function CreateSlip() {
             </p>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0">
+          <div className="flex justify-center gap-3">
             <Button variant="outline" onClick={() => setShowSuccessDialog(false)}>
               Create Another
             </Button>
             <Button onClick={goToMySlips}>View My Slips</Button>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
     </div>
