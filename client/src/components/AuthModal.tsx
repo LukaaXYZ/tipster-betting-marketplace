@@ -35,10 +35,15 @@ export function AuthModal({ trigger, defaultTab = "login", onSuccess }: AuthModa
 
   const loginMutation = useMutation({
     mutationFn: async (data: typeof loginForm) => {
-      const response = await apiRequest("POST", "/api/auth/login", data);
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        credentials: "include",
+      });
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || "Login failed");
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.message || "Invalid credentials");
       }
       return response.json();
     },
@@ -57,9 +62,14 @@ export function AuthModal({ trigger, defaultTab = "login", onSuccess }: AuthModa
 
   const registerMutation = useMutation({
     mutationFn: async (data: typeof registerForm) => {
-      const response = await apiRequest("POST", "/api/auth/register", data);
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        credentials: "include",
+      });
       if (!response.ok) {
-        const error = await response.json();
+        const error = await response.json().catch(() => ({}));
         throw new Error(error.message || "Registration failed");
       }
       return response.json();
