@@ -58,8 +58,8 @@ export default function Dashboard() {
     },
   });
   
-  const username = user?.firstName 
-    ? `${user.firstName}${user.lastName ? ` ${user.lastName}` : ''}`
+  const username = user?.username || user?.firstName 
+    ? (user?.username || `${user?.firstName}${user?.lastName ? ` ${user?.lastName}` : ''}`)
     : 'User';
 
   const handleSaveSettings = () => {
