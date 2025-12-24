@@ -130,10 +130,22 @@ export async function setupAuth(app: Express) {
   });
 }
 
-export const isAuthenticated: RequestHandler = async (req, res, next) => {
+export const isAuthenticated: RequestHandler = async (req: any, res, next) => {
+  // Check for custom email/password auth session first
+  if (req.session?.userId) {
+    // Set claims for compatibility with routes expecting req.user.claims.sub
+    if (!req.user) {
+      req.user = { claims: { sub: req.session.userId } };
+    } else if (!req.user.claims) {
+      req.user.claims = { sub: req.session.userId };
+    }
+    return next();
+  }
+
+  // Fall back to Replit Auth
   const user = req.user as any;
 
-  if (!req.isAuthenticated() || !user.expires_at) {
+  if (!req.isAuthenticated || !req.isAuthenticated() || !user?.expires_at) {
     return res.status(401).json({ message: "Unauthorized" });
   }
 
