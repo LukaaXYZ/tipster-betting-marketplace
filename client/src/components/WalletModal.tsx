@@ -411,14 +411,6 @@ export function WalletModal() {
                               <Button
                                 variant="outline"
                                 size="icon"
-                                onClick={() => refetchAddress()}
-                                data-testid="button-refresh-address"
-                              >
-                                <RefreshCw className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="icon"
                                 onClick={() => handleCopyAddress(depositAddress.address)}
                                 data-testid="button-copy-address"
                               >
