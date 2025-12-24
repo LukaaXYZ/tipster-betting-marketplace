@@ -3357,7 +3357,7 @@ export default function CreateSlip() {
       // Add the bet (toggle on)
       const leg: BetLeg = {
         id: Date.now().toString(),
-        fixtureId: fixture.id,
+        fixtureId: String(fixture.id),
         event: eventName,
         selection: selectionText,
         odds: odds,
