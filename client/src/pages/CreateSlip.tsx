@@ -3436,7 +3436,7 @@ export default function CreateSlip() {
 
   const goToMySlips = () => {
     setShowSuccessDialog(false);
-    setLocation('/dashboard');
+    setLocation('/dashboard?tab=created');
   };
 
   const hasRealOdds = matchOdds?.markets && matchOdds.markets.length > 0;
