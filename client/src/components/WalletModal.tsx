@@ -3,8 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Wallet, ArrowDownToLine, ArrowUpFromLine, Copy, Check, Loader2, AlertCircle, RefreshCw } from "lucide-react";
+import { Wallet, ArrowDownToLine, ArrowUpFromLine, Copy, Check, Loader2, AlertCircle, RefreshCw, ChevronLeft } from "lucide-react";
 import { SiBitcoin, SiEthereum, SiLitecoin, SiTether } from "react-icons/si";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -47,14 +46,16 @@ const CurrencyIcon = ({ symbol, className }: { symbol: string; className?: strin
   }
 };
 
+type ViewMode = "overview" | "deposit" | "withdraw";
+
 export function WalletModal() {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>("overview");
   const [selectedCurrency, setSelectedCurrency] = useState<string | null>(null);
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [withdrawAddress, setWithdrawAddress] = useState("");
   const [copied, setCopied] = useState(false);
-  const [activeTab, setActiveTab] = useState("overview");
 
   const { data: walletData, isLoading: walletLoading } = useQuery<{ wallet: { balance: number; cryptoBalances?: Record<string, number> } }>({
     queryKey: ["/api/user/wallet"],
@@ -69,17 +70,17 @@ export function WalletModal() {
   const { data: pricesData, refetch: refetchPrices } = useQuery<{ prices: Record<string, number>; timestamp: string }>({
     queryKey: ["/api/crypto/prices"],
     enabled: open,
-    refetchInterval: 60000, // Refresh every minute
+    refetchInterval: 60000,
   });
 
   const { data: transactionsData, isLoading: transactionsLoading } = useQuery<{ transactions: Transaction[] }>({
     queryKey: ["/api/user/transactions"],
-    enabled: open && activeTab === "overview",
+    enabled: open,
   });
 
   const { data: depositAddress, isLoading: addressLoading, refetch: refetchAddress } = useQuery<DepositAddress>({
     queryKey: ["/api/crypto/deposit-address", selectedCurrency],
-    enabled: open && activeTab === "deposit" && !!selectedCurrency,
+    enabled: open && viewMode === "deposit" && !!selectedCurrency,
   });
 
   const withdrawMutation = useMutation({
@@ -93,7 +94,7 @@ export function WalletModal() {
       queryClient.invalidateQueries({ queryKey: ["/api/user/transactions"] });
       setWithdrawAmount("");
       setWithdrawAddress("");
-      setActiveTab("overview");
+      setViewMode("overview");
     },
     onError: (error: any) => {
       toast({ title: "Withdrawal failed", description: error.message, variant: "destructive" });
@@ -138,12 +139,18 @@ export function WalletModal() {
       setWithdrawAmount("");
       setWithdrawAddress("");
       setCopied(false);
+      setViewMode("overview");
     }
   }, [open]);
 
   const currencies = currenciesData?.currencies?.filter(c => c.configured) || [];
   const balance = walletData?.wallet?.balance || 0;
   const transactions = transactionsData?.transactions || [];
+
+  const handleBack = () => {
+    setViewMode("overview");
+    setSelectedCurrency(null);
+  };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -155,310 +162,371 @@ export function WalletModal() {
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[480px] p-0 overflow-hidden bg-background">
-        <DialogHeader className="p-4 pb-0">
+        <DialogHeader className="p-4 pb-3 border-b">
           <DialogTitle className="flex items-center gap-2">
+            {viewMode !== "overview" && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 -ml-2"
+                onClick={handleBack}
+                data-testid="button-back"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </Button>
+            )}
             <Wallet className="h-5 w-5 text-primary" />
-            Wallet
+            {viewMode === "overview" && "Wallet"}
+            {viewMode === "deposit" && "Deposit"}
+            {viewMode === "withdraw" && "Withdraw"}
           </DialogTitle>
         </DialogHeader>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="w-full justify-start rounded-none border-b bg-transparent h-auto p-0 px-4">
-            <TabsTrigger
-              value="overview"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent pb-3 pt-2"
-              data-testid="tab-overview"
-            >
-              Overview
-            </TabsTrigger>
-            <TabsTrigger
-              value="deposit"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent pb-3 pt-2"
-              data-testid="tab-deposit"
-            >
-              <ArrowDownToLine className="h-4 w-4 mr-1.5" />
-              Deposit
-            </TabsTrigger>
-            <TabsTrigger
-              value="withdraw"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent pb-3 pt-2"
-              data-testid="tab-withdraw"
-            >
-              <ArrowUpFromLine className="h-4 w-4 mr-1.5" />
-              Withdraw
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="overview" className="p-4 pt-4 m-0 space-y-4">
-            <div className="rounded-lg bg-card border p-4">
-              <p className="text-sm text-muted-foreground mb-1">Available Balance</p>
-              {walletLoading ? (
-                <div className="h-8 w-32 bg-muted animate-pulse rounded" />
-              ) : (
-                <p className="text-3xl font-bold text-primary" data-testid="text-balance">
-                  {formatUSD(balance)}
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <h4 className="text-sm font-medium">Recent Activity</h4>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/user/transactions"] })}
-                  data-testid="button-refresh-transactions"
-                >
-                  <RefreshCw className="h-4 w-4" />
-                </Button>
-              </div>
-              <div className="max-h-[200px] overflow-y-auto space-y-2">
-                {transactionsLoading ? (
-                  <div className="space-y-2">
-                    {[1, 2, 3].map(i => (
-                      <div key={i} className="h-14 bg-muted animate-pulse rounded" />
-                    ))}
-                  </div>
-                ) : transactions.length === 0 ? (
-                  <p className="text-center text-muted-foreground py-8 text-sm">
-                    No transactions yet
-                  </p>
+        <div className="p-4 space-y-4">
+          {/* Overview View */}
+          {viewMode === "overview" && (
+            <>
+              {/* Balance */}
+              <div className="rounded-lg bg-card border p-4">
+                <p className="text-sm text-muted-foreground mb-1">Balance</p>
+                {walletLoading ? (
+                  <div className="h-8 w-32 bg-muted animate-pulse rounded" />
                 ) : (
-                  transactions.slice(0, 10).map((tx) => (
-                    <div
-                      key={tx.id}
-                      className="flex items-center justify-between p-3 rounded-lg bg-card border"
-                      data-testid={`transaction-${tx.id}`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className={cn(
-                          "h-8 w-8 rounded-full flex items-center justify-center",
-                          tx.type === "deposit" ? "bg-green-500/10" : "bg-red-500/10"
-                        )}>
-                          {tx.type === "deposit" ? (
-                            <ArrowDownToLine className="h-4 w-4 text-green-500" />
-                          ) : (
-                            <ArrowUpFromLine className="h-4 w-4 text-red-500" />
-                          )}
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium capitalize">{tx.type}</p>
-                          <p className="text-xs text-muted-foreground">{formatDate(tx.createdAt)}</p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p className={cn(
-                          "text-sm font-medium",
-                          tx.type === "deposit" ? "text-green-500" : "text-red-500"
-                        )}>
-                          {tx.type === "deposit" ? "+" : "-"}{formatUSD(tx.amount)}
-                        </p>
-                        <p className="text-xs text-muted-foreground">{tx.status}</p>
-                      </div>
-                    </div>
-                  ))
+                  <p className="text-3xl font-bold text-primary" data-testid="text-balance">
+                    {formatUSD(balance)}
+                  </p>
                 )}
               </div>
-            </div>
-          </TabsContent>
 
-          <TabsContent value="deposit" className="p-4 pt-4 m-0 space-y-4">
-            {currencies.length === 0 ? (
-              <div className="text-center py-8">
-                <AlertCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                <p className="text-muted-foreground">No crypto currencies configured</p>
-                <p className="text-sm text-muted-foreground mt-1">Contact support to enable deposits</p>
-              </div>
-            ) : (
-              <>
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-sm font-medium">Select Currency</p>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => refetchPrices()}
-                      className="h-6 text-xs text-muted-foreground"
-                      data-testid="button-refresh-prices"
-                    >
-                      <RefreshCw className="h-3 w-3 mr-1" />
-                      Live Prices
-                    </Button>
+              {/* Currency List */}
+              {currencies.length > 0 && (
+                <div className="rounded-lg bg-card border overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-2 border-b bg-muted/30">
+                    <span className="text-sm font-medium text-muted-foreground">Currency</span>
+                    <span className="text-sm font-medium text-muted-foreground">Value</span>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="divide-y">
                     {currencies.map((currency) => {
-                      const price = pricesData?.prices?.[currency.symbol];
+                      const price = pricesData?.prices?.[currency.symbol] || 0;
+                      const cryptoBalance = walletData?.wallet?.cryptoBalances?.[currency.symbol] || 0;
+                      const usdValue = cryptoBalance * price;
                       return (
-                        <Button
+                        <div
                           key={currency.symbol}
-                          variant={selectedCurrency === currency.symbol ? "default" : "outline"}
-                          className={cn(
-                            "flex flex-col items-center gap-1 h-auto py-3",
-                            selectedCurrency === currency.symbol && "ring-2 ring-primary ring-offset-2 ring-offset-background"
-                          )}
-                          onClick={() => setSelectedCurrency(currency.symbol)}
-                          data-testid={`button-currency-${currency.symbol}`}
+                          className="flex items-center justify-between p-4"
+                          data-testid={`currency-row-${currency.symbol}`}
                         >
-                          <CurrencyIcon symbol={currency.symbol} />
-                          <span className="text-xs font-medium">{currency.symbol}</span>
-                          {price && (
-                            <span className="text-[10px] text-muted-foreground">
-                              ${price.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                            </span>
-                          )}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {selectedCurrency && (
-                  <div className="space-y-4">
-                    {addressLoading ? (
-                      <div className="flex items-center justify-center py-8">
-                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                      </div>
-                    ) : depositAddress ? (
-                      <>
-                        {depositAddress.qrCode && (
-                          <div className="flex justify-center">
-                            <div className="bg-white p-3 rounded-lg">
-                              <img
-                                src={depositAddress.qrCode}
-                                alt="QR Code"
-                                className="h-40 w-40"
-                                data-testid="img-qr-code"
-                              />
+                          <div className="flex items-center gap-3">
+                            <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center">
+                              <CurrencyIcon symbol={currency.symbol} className="h-6 w-6" />
+                            </div>
+                            <div>
+                              <p className="font-medium">{currency.symbol}</p>
+                              <p className="text-xs text-muted-foreground">{currency.name}</p>
                             </div>
                           </div>
-                        )}
-                        <div>
-                          <p className="text-sm font-medium mb-2">{selectedCurrency} Deposit Address</p>
-                          <div className="flex items-center gap-2">
-                            <Input
-                              value={depositAddress.address}
-                              readOnly
-                              className="font-mono text-xs"
-                              data-testid="input-deposit-address"
-                            />
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              onClick={() => handleCopyAddress(depositAddress.address)}
-                              data-testid="button-copy-address"
-                            >
-                              {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
-                            </Button>
+                          <div className="text-right">
+                            <p className="font-medium">{cryptoBalance.toFixed(8)}</p>
+                            <p className="text-xs text-muted-foreground">
+                              ${usdValue.toFixed(2)} USD
+                            </p>
                           </div>
                         </div>
-                        {depositAddress.minimumDeposit && (
-                          <p className="text-xs text-muted-foreground">
-                            Minimum deposit: {depositAddress.minimumDeposit} {selectedCurrency}
-                          </p>
-                        )}
-                      </>
-                    ) : (
-                      <div className="text-center py-4">
-                        <Button onClick={() => refetchAddress()} data-testid="button-generate-address">
-                          Generate Deposit Address
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </>
-            )}
-          </TabsContent>
-
-          <TabsContent value="withdraw" className="p-4 pt-4 m-0 space-y-4">
-            <div className="rounded-lg bg-card border p-3 mb-4">
-              <p className="text-xs text-muted-foreground mb-1">Available to withdraw</p>
-              <p className="text-xl font-bold text-primary">{formatUSD(balance)}</p>
-            </div>
-
-            {currencies.length === 0 ? (
-              <div className="text-center py-8">
-                <AlertCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                <p className="text-muted-foreground">No crypto currencies configured</p>
-              </div>
-            ) : (
-              <>
-                <div>
-                  <p className="text-sm font-medium mb-2">Select Currency</p>
-                  <div className="grid grid-cols-3 gap-2">
-                    {currencies.map((currency) => {
-                      const price = pricesData?.prices?.[currency.symbol];
-                      return (
-                        <Button
-                          key={currency.symbol}
-                          variant={selectedCurrency === currency.symbol ? "default" : "outline"}
-                          className={cn(
-                            "flex flex-col items-center gap-1 h-auto py-3",
-                            selectedCurrency === currency.symbol && "ring-2 ring-primary ring-offset-2 ring-offset-background"
-                          )}
-                          onClick={() => setSelectedCurrency(currency.symbol)}
-                          data-testid={`button-withdraw-currency-${currency.symbol}`}
-                        >
-                          <CurrencyIcon symbol={currency.symbol} />
-                          <span className="text-xs font-medium">{currency.symbol}</span>
-                          {price && (
-                            <span className="text-[10px] text-muted-foreground">
-                              ${price.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                            </span>
-                          )}
-                        </Button>
                       );
                     })}
                   </div>
                 </div>
+              )}
 
-                {selectedCurrency && (
-                  <div className="space-y-4">
-                    <div>
-                      <label className="text-sm font-medium mb-2 block">Amount ({selectedCurrency})</label>
-                      <Input
-                        type="number"
-                        placeholder="0.00"
-                        value={withdrawAmount}
-                        onChange={(e) => setWithdrawAmount(e.target.value)}
-                        data-testid="input-withdraw-amount"
-                      />
+              {/* Deposit / Withdraw Buttons */}
+              <div className="grid grid-cols-2 gap-3">
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="h-12"
+                  onClick={() => setViewMode("withdraw")}
+                  data-testid="button-goto-withdraw"
+                >
+                  <ArrowUpFromLine className="h-4 w-4 mr-2" />
+                  Withdraw
+                </Button>
+                <Button
+                  size="lg"
+                  className="h-12"
+                  onClick={() => setViewMode("deposit")}
+                  data-testid="button-goto-deposit"
+                >
+                  <ArrowDownToLine className="h-4 w-4 mr-2" />
+                  Deposit
+                </Button>
+              </div>
+
+              {/* Recent Activity */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-medium">Recent Activity</h4>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/user/transactions"] })}
+                    data-testid="button-refresh-transactions"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                  </Button>
+                </div>
+                <div className="max-h-[150px] overflow-y-auto space-y-2">
+                  {transactionsLoading ? (
+                    <div className="space-y-2">
+                      {[1, 2, 3].map(i => (
+                        <div key={i} className="h-14 bg-muted animate-pulse rounded" />
+                      ))}
                     </div>
-                    <div>
-                      <label className="text-sm font-medium mb-2 block">{selectedCurrency} Address</label>
-                      <Input
-                        placeholder={`Enter your ${selectedCurrency} wallet address`}
-                        value={withdrawAddress}
-                        onChange={(e) => setWithdrawAddress(e.target.value)}
-                        className="font-mono text-xs"
-                        data-testid="input-withdraw-address"
-                      />
+                  ) : transactions.length === 0 ? (
+                    <p className="text-center text-muted-foreground py-6 text-sm">
+                      No transactions yet
+                    </p>
+                  ) : (
+                    transactions.slice(0, 5).map((tx) => (
+                      <div
+                        key={tx.id}
+                        className="flex items-center justify-between p-3 rounded-lg bg-card border"
+                        data-testid={`transaction-${tx.id}`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className={cn(
+                            "h-8 w-8 rounded-full flex items-center justify-center",
+                            tx.type === "deposit" ? "bg-green-500/10" : "bg-red-500/10"
+                          )}>
+                            {tx.type === "deposit" ? (
+                              <ArrowDownToLine className="h-4 w-4 text-green-500" />
+                            ) : (
+                              <ArrowUpFromLine className="h-4 w-4 text-red-500" />
+                            )}
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium capitalize">{tx.type}</p>
+                            <p className="text-xs text-muted-foreground">{formatDate(tx.createdAt)}</p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className={cn(
+                            "text-sm font-medium",
+                            tx.type === "deposit" ? "text-green-500" : "text-red-500"
+                          )}>
+                            {tx.type === "deposit" ? "+" : "-"}{formatUSD(tx.amount)}
+                          </p>
+                          <p className="text-xs text-muted-foreground">{tx.status}</p>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Deposit View */}
+          {viewMode === "deposit" && (
+            <>
+              {currencies.length === 0 ? (
+                <div className="text-center py-8">
+                  <AlertCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                  <p className="text-muted-foreground">No crypto currencies configured</p>
+                  <p className="text-sm text-muted-foreground mt-1">Contact support to enable deposits</p>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-sm font-medium">Select Currency</p>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => refetchPrices()}
+                        className="h-6 text-xs text-muted-foreground"
+                        data-testid="button-refresh-prices"
+                      >
+                        <RefreshCw className="h-3 w-3 mr-1" />
+                        Live Prices
+                      </Button>
                     </div>
-                    <Button
-                      className="w-full"
-                      onClick={handleWithdraw}
-                      disabled={withdrawMutation.isPending || !withdrawAmount || !withdrawAddress}
-                      data-testid="button-submit-withdraw"
-                    >
-                      {withdrawMutation.isPending ? (
+                    <div className="grid grid-cols-3 gap-2">
+                      {currencies.map((currency) => {
+                        const price = pricesData?.prices?.[currency.symbol];
+                        return (
+                          <Button
+                            key={currency.symbol}
+                            variant={selectedCurrency === currency.symbol ? "default" : "outline"}
+                            className={cn(
+                              "flex flex-col items-center gap-1 h-auto py-3",
+                              selectedCurrency === currency.symbol && "ring-2 ring-primary ring-offset-2 ring-offset-background"
+                            )}
+                            onClick={() => setSelectedCurrency(currency.symbol)}
+                            data-testid={`button-currency-${currency.symbol}`}
+                          >
+                            <CurrencyIcon symbol={currency.symbol} />
+                            <span className="text-xs font-medium">{currency.symbol}</span>
+                            {price && (
+                              <span className="text-[10px] text-muted-foreground">
+                                ${price.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                              </span>
+                            )}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {selectedCurrency && (
+                    <div className="space-y-4">
+                      {addressLoading ? (
+                        <div className="flex items-center justify-center py-8">
+                          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                        </div>
+                      ) : depositAddress ? (
                         <>
-                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                          Processing...
+                          {depositAddress.qrCode && (
+                            <div className="flex justify-center">
+                              <div className="bg-white p-3 rounded-lg">
+                                <img
+                                  src={depositAddress.qrCode}
+                                  alt="QR Code"
+                                  className="h-40 w-40"
+                                  data-testid="img-qr-code"
+                                />
+                              </div>
+                            </div>
+                          )}
+                          <div>
+                            <p className="text-sm font-medium mb-2">{selectedCurrency} Deposit Address</p>
+                            <div className="flex items-center gap-2">
+                              <Input
+                                value={depositAddress.address}
+                                readOnly
+                                className="font-mono text-xs"
+                                data-testid="input-deposit-address"
+                              />
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={() => handleCopyAddress(depositAddress.address)}
+                                data-testid="button-copy-address"
+                              >
+                                {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
+                              </Button>
+                            </div>
+                          </div>
+                          {depositAddress.minimumDeposit && (
+                            <p className="text-xs text-muted-foreground">
+                              Minimum deposit: {depositAddress.minimumDeposit} {selectedCurrency}
+                            </p>
+                          )}
                         </>
                       ) : (
-                        <>
-                          <ArrowUpFromLine className="h-4 w-4 mr-2" />
-                          Withdraw {selectedCurrency}
-                        </>
+                        <div className="text-center py-4">
+                          <Button onClick={() => refetchAddress()} data-testid="button-generate-address">
+                            Generate Deposit Address
+                          </Button>
+                        </div>
                       )}
-                    </Button>
+                    </div>
+                  )}
+                </>
+              )}
+            </>
+          )}
+
+          {/* Withdraw View */}
+          {viewMode === "withdraw" && (
+            <>
+              <div className="rounded-lg bg-card border p-3">
+                <p className="text-xs text-muted-foreground mb-1">Available to withdraw</p>
+                <p className="text-xl font-bold text-primary">{formatUSD(balance)}</p>
+              </div>
+
+              {currencies.length === 0 ? (
+                <div className="text-center py-8">
+                  <AlertCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                  <p className="text-muted-foreground">No crypto currencies configured</p>
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <p className="text-sm font-medium mb-2">Select Currency</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {currencies.map((currency) => {
+                        const price = pricesData?.prices?.[currency.symbol];
+                        return (
+                          <Button
+                            key={currency.symbol}
+                            variant={selectedCurrency === currency.symbol ? "default" : "outline"}
+                            className={cn(
+                              "flex flex-col items-center gap-1 h-auto py-3",
+                              selectedCurrency === currency.symbol && "ring-2 ring-primary ring-offset-2 ring-offset-background"
+                            )}
+                            onClick={() => setSelectedCurrency(currency.symbol)}
+                            data-testid={`button-withdraw-currency-${currency.symbol}`}
+                          >
+                            <CurrencyIcon symbol={currency.symbol} />
+                            <span className="text-xs font-medium">{currency.symbol}</span>
+                            {price && (
+                              <span className="text-[10px] text-muted-foreground">
+                                ${price.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                              </span>
+                            )}
+                          </Button>
+                        );
+                      })}
+                    </div>
                   </div>
-                )}
-              </>
-            )}
-          </TabsContent>
-        </Tabs>
+
+                  {selectedCurrency && (
+                    <div className="space-y-4">
+                      <div>
+                        <label className="text-sm font-medium mb-2 block">Amount ({selectedCurrency})</label>
+                        <Input
+                          type="number"
+                          placeholder="0.00"
+                          value={withdrawAmount}
+                          onChange={(e) => setWithdrawAmount(e.target.value)}
+                          data-testid="input-withdraw-amount"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-sm font-medium mb-2 block">{selectedCurrency} Address</label>
+                        <Input
+                          placeholder={`Enter your ${selectedCurrency} wallet address`}
+                          value={withdrawAddress}
+                          onChange={(e) => setWithdrawAddress(e.target.value)}
+                          className="font-mono text-xs"
+                          data-testid="input-withdraw-address"
+                        />
+                      </div>
+                      <Button
+                        className="w-full"
+                        onClick={handleWithdraw}
+                        disabled={withdrawMutation.isPending || !withdrawAmount || !withdrawAddress}
+                        data-testid="button-submit-withdraw"
+                      >
+                        {withdrawMutation.isPending ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Processing...
+                          </>
+                        ) : (
+                          <>
+                            <ArrowUpFromLine className="h-4 w-4 mr-2" />
+                            Withdraw {selectedCurrency}
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );
