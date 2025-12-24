@@ -7,18 +7,16 @@ export function ThemeToggle() {
     if (typeof window !== "undefined") {
       return document.documentElement.classList.contains("dark");
     }
-    return false;
+    return true;
   });
 
   useEffect(() => {
     const saved = localStorage.getItem("theme");
-    if (saved === "dark") {
-      document.documentElement.classList.add("dark");
-      setIsDark(true);
-    } else if (saved === "light") {
+    if (saved === "light") {
       document.documentElement.classList.remove("dark");
       setIsDark(false);
-    } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+    } else {
+      // Default to dark theme
       document.documentElement.classList.add("dark");
       setIsDark(true);
     }
