@@ -132,30 +132,33 @@ export class CoinRemitterService {
     }
 
     try {
-      const response = await fetch(`${API_BASE}/${currency}/get-new-address`, {
+      const formData = new URLSearchParams();
+      if (label) {
+        formData.append("label", label.slice(0, 20));
+      }
+
+      const response = await fetch(`${API_BASE}/address/create`, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
+          "x-api-key": creds.apiKey,
+          "x-api-password": creds.apiPassword,
+          "Content-Type": "application/x-www-form-urlencoded",
         },
-        body: JSON.stringify({
-          api_key: creds.apiKey,
-          password: creds.apiPassword,
-          label: label || "",
-        }),
+        body: formData.toString(),
       });
 
       const data = await response.json();
       console.log(`CoinRemitter ${currency} address response:`, JSON.stringify(data));
       
-      // Map the response to our expected format
-      if (data.flag === 1 && data.data) {
+      // CoinRemitter v1 API returns success: true
+      if (data.success && data.data) {
         return {
           success: true,
           data: {
             wallet_id: data.data.wallet_id || "",
             wallet_name: data.data.wallet_name || "",
             coin: data.data.coin || currency,
-            coin_symbol: currency,
+            coin_symbol: data.data.coin_symbol || currency,
             address: data.data.address,
             explorer_url: data.data.explorer_url || "",
             label: data.data.label || label || "",
@@ -167,7 +170,7 @@ export class CoinRemitterService {
         };
       }
       
-      console.error(`CoinRemitter ${currency} address error:`, data.msg || "Unknown error");
+      console.error(`CoinRemitter ${currency} address error:`, data.error || data.msg || "Unknown error");
       return null;
     } catch (error) {
       console.error(`Failed to create ${currency} address:`, error);
@@ -180,23 +183,24 @@ export class CoinRemitterService {
     if (!creds) return false;
 
     try {
-      const response = await fetch(`${API_BASE}/${currency}/validate-address`, {
+      const formData = new URLSearchParams();
+      formData.append("address", address);
+
+      const response = await fetch(`${API_BASE}/address/validate`, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
+          "x-api-key": creds.apiKey,
+          "x-api-password": creds.apiPassword,
+          "Content-Type": "application/x-www-form-urlencoded",
         },
-        body: JSON.stringify({
-          api_key: creds.apiKey,
-          password: creds.apiPassword,
-          address,
-        }),
+        body: formData.toString(),
       });
 
       const data = await response.json();
-      if (data.flag !== 1) {
-        console.error(`CoinRemitter ${currency} validate error:`, data.msg || "Unknown error");
+      if (!data.success) {
+        console.error(`CoinRemitter ${currency} validate error:`, data.error || "Unknown error");
       }
-      return data.flag === 1 && data.data?.valid === true;
+      return data.success && data.data?.valid === true;
     } catch (error) {
       console.error(`Failed to validate ${currency} address:`, error);
       return false;
@@ -212,28 +216,27 @@ export class CoinRemitterService {
     if (!creds) return null;
 
     try {
-      const body: any = {
-        api_key: creds.apiKey,
-        password: creds.apiPassword,
-        amount,
-      };
+      const formData = new URLSearchParams();
+      formData.append("amount", amount);
       if (address) {
-        body.address = address;
+        formData.append("address", address);
       }
 
-      const response = await fetch(`${API_BASE}/${currency}/get-coin-rate`, {
+      const response = await fetch(`${API_BASE}/withdraw/estimate`, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
+          "x-api-key": creds.apiKey,
+          "x-api-password": creds.apiPassword,
+          "Content-Type": "application/x-www-form-urlencoded",
         },
-        body: JSON.stringify(body),
+        body: formData.toString(),
       });
 
       const data = await response.json();
-      if (data.flag === 1) {
+      if (data.success) {
         return { success: true, data: data.data };
       }
-      console.error(`CoinRemitter ${currency} estimate error:`, data.msg || "Unknown error");
+      console.error(`CoinRemitter ${currency} estimate error:`, data.error || "Unknown error");
       return null;
     } catch (error) {
       console.error(`Failed to estimate ${currency} withdrawal:`, error);
@@ -254,25 +257,26 @@ export class CoinRemitterService {
     }
 
     try {
-      const response = await fetch(`${API_BASE}/${currency}/withdraw`, {
+      const formData = new URLSearchParams();
+      formData.append("amount", amount);
+      formData.append("address", address);
+      formData.append("withdrawal_speed", speed);
+
+      const response = await fetch(`${API_BASE}/withdraw`, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
+          "x-api-key": creds.apiKey,
+          "x-api-password": creds.apiPassword,
+          "Content-Type": "application/x-www-form-urlencoded",
         },
-        body: JSON.stringify({
-          api_key: creds.apiKey,
-          password: creds.apiPassword,
-          to_address: address,
-          amount,
-          priority: speed,
-        }),
+        body: formData.toString(),
       });
 
       const data = await response.json();
-      if (data.flag === 1) {
+      if (data.success) {
         return { success: true, data: data.data };
       }
-      console.error(`CoinRemitter ${currency} withdraw error:`, data.msg || "Unknown error");
+      console.error(`CoinRemitter ${currency} withdraw error:`, data.error || "Unknown error");
       return null;
     } catch (error) {
       console.error(`Failed to withdraw ${currency}:`, error);
@@ -285,23 +289,24 @@ export class CoinRemitterService {
     if (!creds) return null;
 
     try {
-      const response = await fetch(`${API_BASE}/${currency}/get-transaction`, {
+      const formData = new URLSearchParams();
+      formData.append("id", transactionId);
+
+      const response = await fetch(`${API_BASE}/transaction`, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
+          "x-api-key": creds.apiKey,
+          "x-api-password": creds.apiPassword,
+          "Content-Type": "application/x-www-form-urlencoded",
         },
-        body: JSON.stringify({
-          api_key: creds.apiKey,
-          password: creds.apiPassword,
-          id: transactionId,
-        }),
+        body: formData.toString(),
       });
 
       const data = await response.json();
-      if (data.flag === 1) {
+      if (data.success) {
         return { success: true, data: data.data };
       }
-      console.error(`CoinRemitter ${currency} get-transaction error:`, data.msg || "Unknown error");
+      console.error(`CoinRemitter ${currency} get-transaction error:`, data.error || "Unknown error");
       return null;
     } catch (error) {
       console.error(`Failed to get ${currency} transaction:`, error);
