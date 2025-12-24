@@ -4508,28 +4508,19 @@ export default function CreateSlip() {
 
       {/* Success Dialog */}
       <Dialog open={showSuccessDialog} onOpenChange={setShowSuccessDialog}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-green-500" />
-              Bet Slip Listed!
-            </DialogTitle>
-            <DialogDescription>
-              Your bet slip is now live in the marketplace.
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="py-4">
-            <div className="rounded-lg border bg-green-500/10 border-green-500/30 p-4 text-center">
-              <p className="text-sm text-muted-foreground mb-1">You'll earn</p>
-              <p className="text-2xl font-bold text-green-500">${price} USDC</p>
-              <p className="text-xs text-muted-foreground mt-1">when your predictions win</p>
+        <DialogContent className="sm:max-w-sm">
+          <div className="flex flex-col items-center text-center py-6">
+            <div className="h-16 w-16 rounded-full bg-green-500/10 flex items-center justify-center mb-4">
+              <CheckCircle2 className="h-10 w-10 text-green-500" />
             </div>
+            <h2 className="text-xl font-semibold mb-2">Bet Slip Listed!</h2>
+            <p className="text-sm text-muted-foreground">
+              Your bet slip is now live in the marketplace.
+            </p>
           </div>
 
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setShowSuccessDialog(false)}>
-              <Plus className="h-4 w-4 mr-2" />
               Create Another
             </Button>
             <Button onClick={goToMySlips}>View My Slips</Button>
