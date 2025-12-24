@@ -281,12 +281,13 @@ export function AuthModal({ trigger, defaultTab = "login", onSuccess }: AuthModa
                     data-testid="input-register-username"
                   />
                 </div>
-                {errors.username && (
+                {errors.username ? (
                   <p className="text-xs text-destructive">{errors.username}</p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    3-20 characters, letters, numbers, and underscores only
+                  </p>
                 )}
-                <p className="text-xs text-muted-foreground">
-                  3-20 characters, letters, numbers, and underscores only
-                </p>
               </div>
               
               <div className="space-y-2">
@@ -313,12 +314,13 @@ export function AuthModal({ trigger, defaultTab = "login", onSuccess }: AuthModa
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-                {errors.password && (
+                {errors.password ? (
                   <p className="text-xs text-destructive">{errors.password}</p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Minimum 8 characters
+                  </p>
                 )}
-                <p className="text-xs text-muted-foreground">
-                  Minimum 8 characters
-                </p>
               </div>
               
               <div className="space-y-2">
@@ -359,12 +361,13 @@ export function AuthModal({ trigger, defaultTab = "login", onSuccess }: AuthModa
                     />
                   </PopoverContent>
                 </Popover>
-                {errors.dateOfBirth && (
+                {errors.dateOfBirth ? (
                   <p className="text-xs text-destructive">{errors.dateOfBirth}</p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    You must be at least 18 years old
+                  </p>
                 )}
-                <p className="text-xs text-muted-foreground">
-                  You must be at least 18 years old
-                </p>
               </div>
               
               <Button
