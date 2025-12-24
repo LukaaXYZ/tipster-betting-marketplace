@@ -1,4 +1,6 @@
 import type { SupportedCurrency } from "@shared/schema";
+import { createRequire } from "module";
+const require = createRequire(import.meta.url);
 const CoinRemitter = require("coinremitter-api");
 
 interface CoinRemitterConfig {
