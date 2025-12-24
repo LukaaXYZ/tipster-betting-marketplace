@@ -1244,8 +1244,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Create new address via CoinRemitter
-      const result = await coinRemitter.createAddress(currency, `user_${userId.slice(0, 10)}`);
+      // Create new address via CoinRemitter (label only accepts letters, numbers, hyphens, spaces)
+      const safeLabel = `user-${userId.slice(0, 10).replace(/[^a-zA-Z0-9\-\s]/g, '')}`;
+      const result = await coinRemitter.createAddress(currency, safeLabel);
       
       if (!result || !result.success || !result.data) {
         return res.status(500).json({ error: "Failed to generate deposit address" });
