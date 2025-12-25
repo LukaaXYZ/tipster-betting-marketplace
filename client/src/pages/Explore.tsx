@@ -1145,17 +1145,19 @@ export default function Explore() {
             </div>
             
             <div className="space-y-4">
-              {/* Time Info */}
-              <div className="flex items-center justify-between text-sm text-muted-foreground gap-4 flex-wrap">
-                <div className="flex items-center gap-1">
-                  <Clock className="h-4 w-4" />
-                  <span>First game: {selectedSlip.matchups?.[0]?.startTime || "TBD"}</span>
+              {/* Time Info - only show if startTime is available */}
+              {selectedSlip.matchups && selectedSlip.matchups.length > 0 && selectedSlip.matchups[0]?.startTime && (
+                <div className="flex items-center justify-between text-sm text-muted-foreground gap-4 flex-wrap">
+                  <div className="flex items-center gap-1">
+                    <Clock className="h-4 w-4" />
+                    <span>First game: {selectedSlip.matchups[0].startTime}</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Clock className="h-4 w-4" />
+                    <span>Last game: {selectedSlip.matchups[selectedSlip.matchups.length - 1]?.startTime}</span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1">
-                  <Clock className="h-4 w-4" />
-                  <span>Last game: {selectedSlip.matchups?.[selectedSlip.matchups.length - 1]?.startTime || "TBD"}</span>
-                </div>
-              </div>
+              )}
               
               {/* Matchups */}
               <div className="space-y-3">
