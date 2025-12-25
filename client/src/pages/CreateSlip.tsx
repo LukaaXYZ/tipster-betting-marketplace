@@ -76,6 +76,21 @@ interface BetLeg {
   market?: string;
 }
 
+// Basketball league logo mapping (AllSportsAPI basketball doesn't return logos)
+const BASKETBALL_LEAGUE_LOGOS: Record<string, string> = {
+  'nba': 'https://upload.wikimedia.org/wikipedia/en/thumb/0/03/National_Basketball_Association_logo.svg/105px-National_Basketball_Association_logo.svg.png',
+  'euroleague': 'https://upload.wikimedia.org/wikipedia/en/thumb/9/9e/Turkish_Airlines_EuroLeague_logo.svg/200px-Turkish_Airlines_EuroLeague_logo.svg.png',
+  'liga acb': 'https://upload.wikimedia.org/wikipedia/en/thumb/8/8a/Liga_ACB_logo.svg/150px-Liga_ACB_logo.svg.png',
+  'acb': 'https://upload.wikimedia.org/wikipedia/en/thumb/8/8a/Liga_ACB_logo.svg/150px-Liga_ACB_logo.svg.png',
+  'basketball champions league': 'https://upload.wikimedia.org/wikipedia/en/thumb/4/48/Basketball_Champions_League_logo.svg/200px-Basketball_Champions_League_logo.svg.png',
+  'fiba europe cup': 'https://upload.wikimedia.org/wikipedia/en/thumb/c/c6/FIBA_Europe_Cup_logo.svg/200px-FIBA_Europe_Cup_logo.svg.png',
+};
+
+function getBasketballLeagueLogo(leagueName: string): string | undefined {
+  const normalizedName = leagueName.toLowerCase().trim();
+  return BASKETBALL_LEAGUE_LOGOS[normalizedName];
+}
+
 // Component for markets with many outcomes (adds search functionality)
 function MarketWithSearch({ 
   market, 
@@ -4491,27 +4506,30 @@ export default function CreateSlip() {
                     </div>
                   ) : basketballLeagues.length > 0 ? (
                     <div className="space-y-1 pl-4">
-                      {basketballLeagues.map((league) => (
-                        <button 
-                          key={league.id}
-                          className={`w-[199px] text-left h-[36px] py-2 px-3 rounded-md text-[14px] hover-elevate active-elevate-2 flex items-center gap-2 ${selectedLeagueId === league.id.toString() ? 'bg-accent' : ''}`}
-                          onClick={() => {
-                            setSelectedLeagueId(league.id.toString());
-                            setSelectedFixture(null);
-                          }}
-                          data-testid={`button-basketball-league-${league.id}`}
-                        >
-                          {league.logo && (
-                            <img 
-                              src={league.logo} 
-                              alt={league.name} 
-                              className="w-4 h-4 object-contain"
-                              onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                            />
-                          )}
-                          {league.name}
-                        </button>
-                      ))}
+                      {basketballLeagues.map((league) => {
+                        const logoUrl = league.logo || getBasketballLeagueLogo(league.name);
+                        return (
+                          <button 
+                            key={league.id}
+                            className={`w-[199px] text-left h-[36px] py-2 px-3 rounded-md text-[14px] hover-elevate active-elevate-2 flex items-center gap-2 ${selectedLeagueId === league.id.toString() ? 'bg-accent' : ''}`}
+                            onClick={() => {
+                              setSelectedLeagueId(league.id.toString());
+                              setSelectedFixture(null);
+                            }}
+                            data-testid={`button-basketball-league-${league.id}`}
+                          >
+                            {logoUrl && (
+                              <img 
+                                src={logoUrl} 
+                                alt={league.name} 
+                                className="w-4 h-4 object-contain"
+                                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                              />
+                            )}
+                            {league.name}
+                          </button>
+                        );
+                      })}
                     </div>
                   ) : (
                     <div className="space-y-1 pl-4">
