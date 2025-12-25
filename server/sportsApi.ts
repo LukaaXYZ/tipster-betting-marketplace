@@ -766,6 +766,13 @@ export function filterPopularMarkets(odds: TransformedOdds): TransformedOdds {
                lowerName.includes('4.5');
       }
       
+      // Keep ALL card-related markets (booking, sending off, red card, etc.)
+      if (lowerName.includes('card') || lowerName.includes('book') || 
+          lowerName.includes('send') || lowerName.includes('red ') || 
+          lowerName.includes('yellow') || lowerName.includes('dismissal')) {
+        return true;
+      }
+      
       // Keep team total markets (Total - Home/Away X.X patterns, Home Total, Away Total)
       if ((lowerName.startsWith('total - home') || lowerName.startsWith('total - away')) ||
           ((lowerName.includes('home') || lowerName.includes('away')) &&
