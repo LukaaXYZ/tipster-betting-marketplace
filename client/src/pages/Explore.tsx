@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import BetSlipCard, { BetSlip, SportType } from "@/components/BetSlipCard";
+import BetSlipCard, { BetSlip } from "@/components/BetSlipCard";
+import { SportType } from "@/components/SportIcon";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +23,7 @@ import {
 } from "@/components/ui/accordion";
 import { useQuery } from "@tanstack/react-query";
 import type { BetLeg } from "@shared/schema";
+import { useAuth } from "@/hooks/use-auth";
 
 interface DbBetSlip {
   id: number;
@@ -34,7 +36,11 @@ interface DbBetSlip {
   userId: string | null;
 }
 
-function transformDbBetSlipToCard(dbSlip: DbBetSlip): BetSlip {
+interface ExtendedBetSlip extends BetSlip {
+  ownerId?: string | null;
+}
+
+function transformDbBetSlipToCard(dbSlip: DbBetSlip): ExtendedBetSlip {
   const odds = dbSlip.combinedOdds / 100;
   const price = dbSlip.price;
   
@@ -58,6 +64,7 @@ function transformDbBetSlipToCard(dbSlip: DbBetSlip): BetSlip {
       league: "Football",
       startTime: "",
     })),
+    ownerId: dbSlip.userId,
   };
 }
 
@@ -66,7 +73,7 @@ const monthlyLeaderboard = weeklyLeaderboard;
 const ytdLeaderboard = weeklyLeaderboard;
 const allTimeLeaderboard = weeklyLeaderboard;
 
-function CompactSlipCard({ slip }: { slip: BetSlip }) {
+function CompactSlipCard({ slip, isOwnSlip }: { slip: ExtendedBetSlip; isOwnSlip?: boolean }) {
   const getSportPills = (sports: string[]) => {
     const capitalize = (str: string) => str.charAt(0).toUpperCase() + str.slice(1);
     const counts: { [key: string]: number } = {};
@@ -173,13 +180,22 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
           </div>
 
           {/* Purchase Button - styled as button but using div to avoid nesting issues */}
-          <div 
-            className="w-full inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 h-9 px-4 py-2 hover-elevate active-elevate-2"
-            data-testid={`button-buy-${slip.id}`}
-          >
-            <ShoppingCart className="h-4 w-4" />
-            Buy $10
-          </div>
+          {isOwnSlip ? (
+            <div 
+              className="w-full inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors bg-muted text-muted-foreground h-9 px-4 py-2"
+              data-testid={`badge-own-slip-${slip.id}`}
+            >
+              Your Slip
+            </div>
+          ) : (
+            <div 
+              className="w-full inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 h-9 px-4 py-2 hover-elevate active-elevate-2"
+              data-testid={`button-buy-${slip.id}`}
+            >
+              <ShoppingCart className="h-4 w-4" />
+              Buy $10
+            </div>
+          )}
         </div>
       </CardContent>
     </Card>
@@ -187,12 +203,13 @@ function CompactSlipCard({ slip }: { slip: BetSlip }) {
 }
 
 export default function Explore() {
-  const [selectedSlip, setSelectedSlip] = useState<BetSlip | null>(null);
+  const { user } = useAuth();
+  const [selectedSlip, setSelectedSlip] = useState<ExtendedBetSlip | null>(null);
   const [showAllLeaders, setShowAllLeaders] = useState(false);
   const [visibleSlipRows, setVisibleSlipRows] = useState(1);
   const [selectedTipster, setSelectedTipster] = useState<typeof weeklyLeaderboard[0] | null>(null);
   const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false);
-  const [slipBeforeProfile, setSlipBeforeProfile] = useState<BetSlip | null>(null);
+  const [slipBeforeProfile, setSlipBeforeProfile] = useState<ExtendedBetSlip | null>(null);
   const [timePeriod, setTimePeriod] = useState<"weekly" | "monthly" | "ytd" | "all">("weekly");
   const [bottomView, setBottomView] = useState<"trending" | "leaderboard">("trending");
   const scrollPositionRef = useRef<number>(0);
@@ -201,9 +218,14 @@ export default function Explore() {
     queryKey: ['/api/betslips/public'],
   });
   
-  const trendingSlips: BetSlip[] = betSlipsData?.betSlips
+  const trendingSlips: ExtendedBetSlip[] = betSlipsData?.betSlips
     ? betSlipsData.betSlips.map(transformDbBetSlipToCard)
     : [];
+  
+  // Check if a slip belongs to the current user
+  const isOwnSlip = (slip: ExtendedBetSlip): boolean => {
+    return !!(user?.id && slip.ownerId === user.id);
+  };
   
   // Track scroll position continuously
   useEffect(() => {
@@ -395,7 +417,7 @@ export default function Explore() {
                       data-testid={`button-open-slip-${slip.id}`}
                       onClick={() => setSelectedSlip(slip)}
                     >
-                      <CompactSlipCard slip={slip} />
+                      <CompactSlipCard slip={slip} isOwnSlip={isOwnSlip(slip)} />
                     </button>
                   </DialogTrigger>
                   <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0" data-testid="dialog-slip-detail">
@@ -408,7 +430,7 @@ export default function Explore() {
                           const tipsterProfile = tipster || {
                             rank: 999,
                             username: slip.creator.username,
-                            winRate: slip.creator.winRate,
+                            winRate: slip.creator.winRate ?? 0,
                             avgOdds: 0,
                             totalSlips: 0,
                             profit: 0
@@ -487,15 +509,28 @@ export default function Explore() {
 
                     {/* Fixed Purchase Button - Detached and Static */}
                     <div className="shrink-0 border-t bg-card p-6 space-y-2 shadow-lg rounded-b-lg">
-                      <Link href={`/slip/${slip.id}`}>
-                        <Button className="w-full" size="lg" data-testid="button-purchase-dialog">
-                          Purchase for $10
-                          <ArrowRight className="ml-2 h-5 w-5" />
-                        </Button>
-                      </Link>
-                      <p className="text-xs text-center text-muted-foreground">
-                        Auto-refund if bets lose
-                      </p>
+                      {isOwnSlip(slip) ? (
+                        <>
+                          <Button className="w-full" size="lg" variant="outline" disabled data-testid="button-own-slip-dialog">
+                            This is your slip
+                          </Button>
+                          <p className="text-xs text-center text-muted-foreground">
+                            You cannot purchase your own bet slips
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <Link href={`/slip/${slip.id}`}>
+                            <Button className="w-full" size="lg" data-testid="button-purchase-dialog">
+                              Purchase for $10
+                              <ArrowRight className="ml-2 h-5 w-5" />
+                            </Button>
+                          </Link>
+                          <p className="text-xs text-center text-muted-foreground">
+                            Auto-refund if bets lose
+                          </p>
+                        </>
+                      )}
                     </div>
                   </DialogContent>
                 </Dialog>
@@ -925,7 +960,7 @@ export default function Explore() {
                                   }
                                 }}
                               >
-                                <CompactSlipCard slip={slip} />
+                                <CompactSlipCard slip={slip} isOwnSlip={isOwnSlip(slip)} />
                               </div>
                             </DialogTrigger>
                             <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0" data-testid="dialog-slip-detail">
@@ -938,7 +973,7 @@ export default function Explore() {
                                     const tipsterProfile = tipster || {
                                       rank: 999,
                                       username: slip.creator.username,
-                                      winRate: slip.creator.winRate,
+                                      winRate: slip.creator.winRate ?? 0,
                                       avgOdds: 0,
                                       totalSlips: 0,
                                       profit: 0
@@ -1016,15 +1051,28 @@ export default function Explore() {
 
                               {/* Fixed Purchase Button */}
                               <div className="shrink-0 border-t bg-card p-6 space-y-2 shadow-lg rounded-b-lg">
-                                <Link href={`/slip/${slip.id}`}>
-                                  <Button className="w-full" size="lg" data-testid="button-purchase-dialog">
-                                    Purchase for $10
-                                    <ArrowRight className="ml-2 h-5 w-5" />
-                                  </Button>
-                                </Link>
-                                <p className="text-xs text-center text-muted-foreground">
-                                  Auto-refund if bets lose
-                                </p>
+                                {isOwnSlip(slip) ? (
+                                  <>
+                                    <Button className="w-full" size="lg" variant="outline" disabled data-testid="button-own-slip-dialog">
+                                      This is your slip
+                                    </Button>
+                                    <p className="text-xs text-center text-muted-foreground">
+                                      You cannot purchase your own bet slips
+                                    </p>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Link href={`/slip/${slip.id}`}>
+                                      <Button className="w-full" size="lg" data-testid="button-purchase-dialog">
+                                        Purchase for $10
+                                        <ArrowRight className="ml-2 h-5 w-5" />
+                                      </Button>
+                                    </Link>
+                                    <p className="text-xs text-center text-muted-foreground">
+                                      Auto-refund if bets lose
+                                    </p>
+                                  </>
+                                )}
                               </div>
                             </DialogContent>
                           </Dialog>

@@ -929,6 +929,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Missing required fields" });
       }
 
+      // Prevent self-purchase: users cannot buy their own bet slips
+      if (buyerId === sellerId) {
+        console.log(`[Purchase] Self-purchase blocked: user ${buyerId} attempted to buy their own slip ${slipId}`);
+        return res.status(400).json({ 
+          error: "You cannot purchase your own bet slip",
+          code: "SELF_PURCHASE_NOT_ALLOWED"
+        });
+      }
+
       // Get buyer's wallet
       const buyerWallet = await storage.getWalletByUserId(buyerId);
       if (!buyerWallet) {

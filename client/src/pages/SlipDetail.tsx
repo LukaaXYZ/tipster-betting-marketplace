@@ -14,6 +14,7 @@ import { Clock, TrendingUp, Shield, Lock, Unlock, Flame, Trophy, User, Wallet, T
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import type { BetLeg } from "@shared/schema";
+import { useAuth } from "@/hooks/use-auth";
 
 interface DbBetSlip {
   id: number;
@@ -36,6 +37,7 @@ function transformDbBetSlipToDetails(dbSlip: DbBetSlip) {
     price: dbSlip.price,
     potentialPayout: Math.round(dbSlip.price * odds),
     status: dbSlip.status,
+    ownerId: dbSlip.userId,
     creator: {
       username: "Tipster",
       winRate: 0,
@@ -62,6 +64,7 @@ function transformDbBetSlipToDetails(dbSlip: DbBetSlip) {
 }
 
 export default function SlipDetail() {
+  const { user } = useAuth();
   const [, params] = useRoute("/slip/:id");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -81,7 +84,7 @@ export default function SlipDetail() {
   const walletBalance = 25.50;
   
   // Check if user owns this slip (compare with auth user ID)
-  const isOwnSlip = false;
+  const isOwnSlip = !!(user?.id && slipDetails?.ownerId === user.id);
 
   useEffect(() => {
     window.scrollTo(0, 0);
