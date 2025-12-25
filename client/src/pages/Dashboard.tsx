@@ -366,7 +366,11 @@ export default function Dashboard() {
 
       {/* Settings Dialog */}
       <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" data-testid="dialog-dashboard-settings">
+        <DialogContent 
+          className="max-w-2xl max-h-[90vh] overflow-y-auto" 
+          data-testid="dialog-dashboard-settings"
+          onOpenAutoFocus={(e) => e.preventDefault()}
+        >
           <DialogHeader>
             <DialogTitle>Settings</DialogTitle>
           </DialogHeader>
