@@ -83,7 +83,7 @@ const BASKETBALL_LEAGUE_LOGOS: Record<string, string> = {
   'liga acb': 'https://images.seeklogo.com/logo-png/0/1/acb-logo-png_seeklogo-2398.png',
   'acb': 'https://images.seeklogo.com/logo-png/0/1/acb-logo-png_seeklogo-2398.png',
   'basketball champions league': 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cc/Basketball_Champions_League_Logo.svg/200px-Basketball_Champions_League_Logo.svg.png',
-  'fiba europe cup': 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/FIBA_Europe_Cup.svg/200px-FIBA_Europe_Cup.svg.png',
+  'fiba europe cup': 'https://upload.wikimedia.org/wikipedia/en/thumb/7/78/FIBA_Europe_Cup_logo.svg/250px-FIBA_Europe_Cup_logo.svg.png',
 };
 
 function getBasketballLeagueLogo(leagueName: string): string | undefined {
