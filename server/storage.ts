@@ -46,6 +46,7 @@ export interface IStorage {
   updateTransactionStatus(id: string, status: string): Promise<Transaction>;
   updateTransactionConfirmations(id: string, confirmations: number, status: string): Promise<Transaction>;
   updateTransactionWithHash(id: string, txHash: string, status: string): Promise<Transaction>;
+  confirmPendingTransaction(id: string, confirmations: number): Promise<Transaction | null>;
   
   // User-Wallet methods
   getWalletByUserId(userId: string): Promise<Wallet | undefined>;
@@ -267,6 +268,18 @@ export class DbStorage implements IStorage {
       .from(transactions)
       .where(sql`${transactions.type} = ${type} AND ${transactions.status} = 'pending'`)
       .orderBy(transactions.createdAt);
+  }
+
+  async confirmPendingTransaction(id: string, confirmations: number): Promise<Transaction | null> {
+    // Atomic conditional update - only updates if status is still "pending"
+    const result = await db
+      .update(transactions)
+      .set({ confirmations, status: "completed" })
+      .where(and(eq(transactions.id, id), eq(transactions.status, "pending")))
+      .returning();
+    
+    // Returns null if no rows were updated (transaction was already completed)
+    return result.length > 0 ? result[0] : null;
   }
 
   async getWalletByUserId(userId: string): Promise<Wallet | undefined> {

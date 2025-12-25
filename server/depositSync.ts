@@ -6,9 +6,20 @@ interface SyncResult {
   synced: number;
   errors: number;
   details: string[];
+  skipped?: boolean;
 }
 
+// Mutex lock to prevent concurrent sync operations
+let isSyncing = false;
+
 export async function syncDeposits(): Promise<SyncResult> {
+  // Check if sync is already in progress
+  if (isSyncing) {
+    console.log("[DepositSync] Sync already in progress, skipping...");
+    return { synced: 0, errors: 0, details: ["Skipped - sync already in progress"], skipped: true };
+  }
+  
+  isSyncing = true;
   const result: SyncResult = { synced: 0, errors: 0, details: [] };
   
   try {
@@ -40,11 +51,18 @@ export async function syncDeposits(): Promise<SyncResult> {
             const isNowConfirmed = tx.status === "confirm" && tx.confirmations >= minConfirmations;
             
             if (existing.status === "pending" && isNowConfirmed) {
-              await storage.updateTransactionConfirmations(existing.id, tx.confirmations, "completed");
-              await storage.creditWalletBalance(existing.walletId, existing.amount);
-              result.synced++;
-              result.details.push(`Confirmed: ${tx.amount} ${tx.coin_symbol} to wallet ${existing.walletId}`);
-              console.log(`[DepositSync] Confirmed deposit: ${tx.amount} ${tx.coin_symbol}`);
+              // Atomic conditional update - only succeeds if status is still "pending"
+              const confirmed = await storage.confirmPendingTransaction(existing.id, tx.confirmations);
+              if (confirmed) {
+                // Only credit if we successfully updated the status
+                await storage.creditWalletBalance(confirmed.walletId, confirmed.amount);
+                result.synced++;
+                result.details.push(`Confirmed: ${tx.amount} ${tx.coin_symbol} to wallet ${confirmed.walletId}`);
+                console.log(`[DepositSync] Confirmed deposit: ${tx.amount} ${tx.coin_symbol}`);
+              } else {
+                // Transaction was already confirmed by webhook or another sync
+                console.log(`[DepositSync] Transaction ${tx.id} already confirmed, skipping credit`);
+              }
             } else if (tx.confirmations > (existing.confirmations || 0)) {
               await storage.updateTransactionConfirmations(existing.id, tx.confirmations, existing.status);
             }
@@ -96,6 +114,8 @@ export async function syncDeposits(): Promise<SyncResult> {
     console.error("[DepositSync] Fatal error:", error);
     result.errors++;
     return result;
+  } finally {
+    isSyncing = false;
   }
 }
 

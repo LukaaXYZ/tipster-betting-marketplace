@@ -1361,13 +1361,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (existing) {
         // Update confirmations if changed, but don't credit again
         if (payload.confirmations > (existing.confirmations || 0)) {
-          const newStatus = payload.status === "confirm" ? "completed" : "pending";
-          await storage.updateTransactionConfirmations(existing.id, payload.confirmations, newStatus);
+          const shouldConfirm = payload.status === "confirm";
           
-          // Only credit if transaction was pending and now confirmed
-          if (existing.status === "pending" && newStatus === "completed") {
-            await storage.creditWalletBalance(existing.walletId, existing.amount);
-            console.log(`Deposit confirmed (update): ${payload.amount} ${payload.coin_symbol} credited to wallet ${existing.walletId}`);
+          if (existing.status === "pending" && shouldConfirm) {
+            // Use atomic conditional update to prevent double-credit race condition
+            const confirmed = await storage.confirmPendingTransaction(existing.id, payload.confirmations);
+            if (confirmed) {
+              await storage.creditWalletBalance(confirmed.walletId, confirmed.amount);
+              console.log(`Deposit confirmed (update): ${payload.amount} ${payload.coin_symbol} credited to wallet ${confirmed.walletId}`);
+            } else {
+              console.log(`Deposit ${payload.id} already confirmed, skipping credit`);
+            }
+          } else {
+            // Just update confirmations without changing status
+            await storage.updateTransactionConfirmations(existing.id, payload.confirmations, existing.status);
           }
         }
         return res.json({ success: true, message: "Transaction updated" });
