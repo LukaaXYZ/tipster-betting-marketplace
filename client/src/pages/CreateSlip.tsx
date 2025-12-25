@@ -4325,6 +4325,7 @@ export default function CreateSlip() {
   const [selectedLeagueId, setSelectedLeagueId] = useState<string | null>(null);
   const [selectedFixture, setSelectedFixture] = useState<ApiFixture | null>(null);
   const [betCategory, setBetCategory] = useState("main");
+  const [selectedSport, setSelectedSport] = useState<'soccer' | 'tennis' | 'basketball' | 'hockey'>('soccer');
   const [showAllMarkets, setShowAllMarkets] = useState(false);
   
   // Mutation to create bet slip
@@ -4987,8 +4988,13 @@ export default function CreateSlip() {
                   <div className="flex gap-1.5 overflow-x-auto pb-2 px-2 scrollbar-hide">
                     <Button
                       size="sm"
-                      variant="default"
-                      className="flex-shrink-0 gap-1.5 text-xs"
+                      variant={selectedSport === 'soccer' ? 'default' : 'outline'}
+                      className={`flex-shrink-0 gap-1.5 text-xs ${selectedSport !== 'soccer' ? 'opacity-60' : ''}`}
+                      onClick={() => {
+                        setSelectedSport('soccer');
+                        setSelectedLeagueId(null);
+                        setSelectedFixture(null);
+                      }}
                       data-testid="button-mobile-soccer"
                     >
                       <GiSoccerBall className="h-3.5 w-3.5" />
@@ -4996,8 +5002,13 @@ export default function CreateSlip() {
                     </Button>
                     <Button
                       size="sm"
-                      variant="outline"
-                      className="flex-shrink-0 gap-1.5 text-xs opacity-60"
+                      variant={selectedSport === 'tennis' ? 'default' : 'outline'}
+                      className={`flex-shrink-0 gap-1.5 text-xs ${selectedSport !== 'tennis' ? 'opacity-60' : ''}`}
+                      onClick={() => {
+                        setSelectedSport('tennis');
+                        setSelectedLeagueId(null);
+                        setSelectedFixture(null);
+                      }}
                       data-testid="button-mobile-tennis"
                     >
                       <GiTennisBall className="h-3.5 w-3.5" />
@@ -5005,8 +5016,13 @@ export default function CreateSlip() {
                     </Button>
                     <Button
                       size="sm"
-                      variant="outline"
-                      className="flex-shrink-0 gap-1.5 text-xs opacity-60"
+                      variant={selectedSport === 'basketball' ? 'default' : 'outline'}
+                      className={`flex-shrink-0 gap-1.5 text-xs ${selectedSport !== 'basketball' ? 'opacity-60' : ''}`}
+                      onClick={() => {
+                        setSelectedSport('basketball');
+                        setSelectedLeagueId(null);
+                        setSelectedFixture(null);
+                      }}
                       data-testid="button-mobile-basketball"
                     >
                       <GiBasketballBall className="h-3.5 w-3.5" />
@@ -5014,8 +5030,13 @@ export default function CreateSlip() {
                     </Button>
                     <Button
                       size="sm"
-                      variant="outline"
-                      className="flex-shrink-0 gap-1.5 text-xs opacity-60"
+                      variant={selectedSport === 'hockey' ? 'default' : 'outline'}
+                      className={`flex-shrink-0 gap-1.5 text-xs ${selectedSport !== 'hockey' ? 'opacity-60' : ''}`}
+                      onClick={() => {
+                        setSelectedSport('hockey');
+                        setSelectedLeagueId(null);
+                        setSelectedFixture(null);
+                      }}
                       data-testid="button-mobile-hockey"
                     >
                       <GiHockey className="h-3.5 w-3.5" />
@@ -5023,30 +5044,64 @@ export default function CreateSlip() {
                     </Button>
                   </div>
 
-                  {/* League Selector for Soccer */}
+                  {/* League Selector - shows leagues based on selected sport */}
                   <div className="mt-2">
                     <div className="flex gap-1.5 overflow-x-auto pb-2 px-2 scrollbar-hide">
-                      {leaguesLoading ? (
-                        <>
-                          {[1, 2, 3, 4].map((i) => (
-                            <Skeleton key={i} className="h-7 w-24 flex-shrink-0" />
-                          ))}
-                        </>
-                      ) : (
-                        leagues.map((league) => (
-                          <Badge
-                            key={league.id}
-                            variant={selectedLeagueId === league.id.toString() ? 'default' : 'secondary'}
-                            className="flex-shrink-0 cursor-pointer px-2.5 py-1 text-xs"
-                            onClick={() => {
-                              setSelectedLeagueId(league.id.toString());
-                              setSelectedFixture(null);
-                            }}
-                            data-testid={`badge-mobile-league-${league.id}`}
-                          >
-                            {league.name}
-                          </Badge>
-                        ))
+                      {selectedSport === 'soccer' && (
+                        leaguesLoading ? (
+                          <>
+                            {[1, 2, 3, 4].map((i) => (
+                              <Skeleton key={i} className="h-7 w-24 flex-shrink-0" />
+                            ))}
+                          </>
+                        ) : (
+                          leagues.map((league) => (
+                            <Badge
+                              key={league.id}
+                              variant={selectedLeagueId === league.id.toString() ? 'default' : 'secondary'}
+                              className="flex-shrink-0 cursor-pointer px-2.5 py-1 text-xs"
+                              onClick={() => {
+                                setSelectedLeagueId(league.id.toString());
+                                setSelectedFixture(null);
+                              }}
+                              data-testid={`badge-mobile-league-${league.id}`}
+                            >
+                              {league.name}
+                            </Badge>
+                          ))
+                        )
+                      )}
+                      {selectedSport === 'basketball' && (
+                        basketballLeaguesLoading ? (
+                          <>
+                            {[1, 2, 3, 4].map((i) => (
+                              <Skeleton key={i} className="h-7 w-24 flex-shrink-0" />
+                            ))}
+                          </>
+                        ) : basketballLeagues.length > 0 ? (
+                          basketballLeagues.map((league) => (
+                            <Badge
+                              key={league.id}
+                              variant={selectedLeagueId === league.id.toString() ? 'default' : 'secondary'}
+                              className="flex-shrink-0 cursor-pointer px-2.5 py-1 text-xs"
+                              onClick={() => {
+                                setSelectedLeagueId(league.id.toString());
+                                setSelectedFixture(null);
+                              }}
+                              data-testid={`badge-mobile-basketball-league-${league.id}`}
+                            >
+                              {league.name}
+                            </Badge>
+                          ))
+                        ) : (
+                          <span className="text-xs text-muted-foreground px-2">No leagues available</span>
+                        )
+                      )}
+                      {selectedSport === 'tennis' && (
+                        <span className="text-xs text-muted-foreground px-2">Coming soon</span>
+                      )}
+                      {selectedSport === 'hockey' && (
+                        <span className="text-xs text-muted-foreground px-2">Coming soon</span>
                       )}
                     </div>
                   </div>
