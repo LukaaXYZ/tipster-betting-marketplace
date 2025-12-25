@@ -34,6 +34,7 @@ interface DbBetSlip {
   status: string;
   createdAt: Date;
   userId: string | null;
+  creatorUsername?: string;
 }
 
 interface ExtendedBetSlip extends BetSlip {
@@ -52,7 +53,7 @@ function transformDbBetSlipToCard(dbSlip: DbBetSlip): ExtendedBetSlip {
     price: price,
     potentialPayout: Math.round(price * odds),
     creator: {
-      username: "Tipster",
+      username: dbSlip.creatorUsername || "Anonymous",
       winRate: 0,
       rating: 0,
     },

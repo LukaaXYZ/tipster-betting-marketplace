@@ -25,6 +25,7 @@ interface DbBetSlip {
   status: string;
   createdAt: Date;
   userId: string | null;
+  creatorUsername?: string;
 }
 
 function transformDbBetSlipToDetails(dbSlip: DbBetSlip) {
@@ -39,7 +40,7 @@ function transformDbBetSlipToDetails(dbSlip: DbBetSlip) {
     status: dbSlip.status,
     ownerId: dbSlip.userId,
     creator: {
-      username: "Tipster",
+      username: dbSlip.creatorUsername || "Anonymous",
       winRate: 0,
       rating: 0,
       totalSlips: 0,

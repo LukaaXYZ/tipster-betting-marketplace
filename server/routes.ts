@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { insertWaitlistSchema, insertBetSlipSchema } from "@shared/schema";
 import { Resend } from "resend";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
-import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
+import { setupAuth, registerAuthRoutes, isAuthenticated, authStorage } from "./replit_integrations/auth";
 import { createPublicClient, http, parseAbi } from "viem";
 import { polygon, base, arbitrum, mainnet } from "viem/chains";
 import * as sportsApi from "./sportsApi";
@@ -1131,7 +1131,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
       const betSlips = await storage.getPublicBetSlips(limit);
-      return res.json({ betSlips });
+      
+      // Enrich bet slips with creator username
+      const enrichedSlips = await Promise.all(
+        betSlips.map(async (slip) => {
+          const creator = await authStorage.getUser(slip.userId);
+          return {
+            ...slip,
+            creatorUsername: creator?.username || "Anonymous",
+          };
+        })
+      );
+      
+      return res.json({ betSlips: enrichedSlips });
     } catch (error) {
       console.error("Get public bet slips error:", error);
       return res.status(500).json({ error: "Failed to get public bet slips" });
@@ -1148,7 +1160,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Bet slip not found" });
       }
       
-      return res.json({ betSlip });
+      // Enrich with creator username
+      const creator = await authStorage.getUser(betSlip.userId);
+      const enrichedSlip = {
+        ...betSlip,
+        creatorUsername: creator?.username || "Anonymous",
+      };
+      
+      return res.json({ betSlip: enrichedSlip });
     } catch (error) {
       console.error("Get bet slip error:", error);
       return res.status(500).json({ error: "Failed to get bet slip" });
