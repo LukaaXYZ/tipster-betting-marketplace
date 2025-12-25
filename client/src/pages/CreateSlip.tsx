@@ -2655,6 +2655,150 @@ function TotalCardsRenderer({
   );
 }
 
+// Booking 1x2 Renderer - which team gets more bookings (cards)
+function Booking1x2Renderer({ 
+  market, 
+  fixture, 
+  onSelect,
+  selectedLegs
+}: { 
+  market: FormattedMarketType;
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  // Find Home/Draw/Away options
+  const homeOption = market.options.find(o => 
+    o.label.toLowerCase().includes(fixture.homeTeam.name.toLowerCase()) ||
+    o.label.toLowerCase() === 'home' || 
+    o.label === '1'
+  );
+  const drawOption = market.options.find(o => 
+    o.label.toLowerCase() === 'draw' || 
+    o.label.toLowerCase() === 'x' ||
+    o.label.toLowerCase() === 'tie'
+  );
+  const awayOption = market.options.find(o => 
+    o.label.toLowerCase().includes(fixture.awayTeam.name.toLowerCase()) ||
+    o.label.toLowerCase() === 'away' || 
+    o.label === '2'
+  );
+
+  if (!homeOption && !drawOption && !awayOption) return null;
+
+  const homeSelected = homeOption ? isOptionSelected(selectedLegs, fixture, `Booking 1x2: ${fixture.homeTeam.name}`) : false;
+  const drawSelected = drawOption ? isOptionSelected(selectedLegs, fixture, 'Booking 1x2: Draw') : false;
+  const awaySelected = awayOption ? isOptionSelected(selectedLegs, fixture, `Booking 1x2: ${fixture.awayTeam.name}`) : false;
+
+  return (
+    <Accordion type="multiple" defaultValue={["item-booking-1x2"]}>
+      <AccordionItem value="item-booking-1x2" className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          Booking 1x2
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          <div className="space-y-2">
+            {homeOption && (
+              <Button
+                variant="outline"
+                className={`w-full justify-between h-auto py-3 ${homeSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                onClick={() => onSelect(fixture, homeOption.selection, homeOption.odds, `Booking 1x2: ${fixture.homeTeam.name}`)}
+                data-testid="button-booking-home"
+              >
+                <span className={`font-medium ${homeSelected ? 'text-primary-foreground' : ''}`}>{fixture.homeTeam.name}</span>
+                <span className={`font-semibold ${homeSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{homeOption.odds.toFixed(2)}</span>
+              </Button>
+            )}
+            {drawOption && (
+              <Button
+                variant="outline"
+                className={`w-full justify-between h-auto py-3 ${drawSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                onClick={() => onSelect(fixture, drawOption.selection, drawOption.odds, 'Booking 1x2: Draw')}
+                data-testid="button-booking-draw"
+              >
+                <span className={`font-medium ${drawSelected ? 'text-primary-foreground' : ''}`}>Draw</span>
+                <span className={`font-semibold ${drawSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{drawOption.odds.toFixed(2)}</span>
+              </Button>
+            )}
+            {awayOption && (
+              <Button
+                variant="outline"
+                className={`w-full justify-between h-auto py-3 ${awaySelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                onClick={() => onSelect(fixture, awayOption.selection, awayOption.odds, `Booking 1x2: ${fixture.awayTeam.name}`)}
+                data-testid="button-booking-away"
+              >
+                <span className={`font-medium ${awaySelected ? 'text-primary-foreground' : ''}`}>{fixture.awayTeam.name}</span>
+                <span className={`font-semibold ${awaySelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{awayOption.odds.toFixed(2)}</span>
+              </Button>
+            )}
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
+// Sending Off Renderer - Yes/No for red card
+function SendingOffRenderer({ 
+  market, 
+  fixture, 
+  onSelect,
+  selectedLegs
+}: { 
+  market: FormattedMarketType;
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  const yesOption = market.options.find(o => 
+    o.label.toLowerCase() === 'yes' || o.label.toLowerCase() === 'over 0.5'
+  );
+  const noOption = market.options.find(o => 
+    o.label.toLowerCase() === 'no' || o.label.toLowerCase() === 'under 0.5'
+  );
+
+  if (!yesOption && !noOption) return null;
+
+  const yesSelected = yesOption ? isOptionSelected(selectedLegs, fixture, 'Sending Off: Yes') : false;
+  const noSelected = noOption ? isOptionSelected(selectedLegs, fixture, 'Sending Off: No') : false;
+
+  return (
+    <Accordion type="multiple" defaultValue={["item-sending-off"]}>
+      <AccordionItem value="item-sending-off" className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          Sending Off
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          <div className="space-y-2">
+            {yesOption && (
+              <Button
+                variant="outline"
+                className={`w-full justify-between h-auto py-3 ${yesSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                onClick={() => onSelect(fixture, yesOption.selection, yesOption.odds, 'Sending Off: Yes')}
+                data-testid="button-sendingoff-yes"
+              >
+                <span className={`font-medium ${yesSelected ? 'text-primary-foreground' : ''}`}>Yes</span>
+                <span className={`font-semibold ${yesSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{yesOption.odds.toFixed(2)}</span>
+              </Button>
+            )}
+            {noOption && (
+              <Button
+                variant="outline"
+                className={`w-full justify-between h-auto py-3 ${noSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                onClick={() => onSelect(fixture, noOption.selection, noOption.odds, 'Sending Off: No')}
+                data-testid="button-sendingoff-no"
+              >
+                <span className={`font-medium ${noSelected ? 'text-primary-foreground' : ''}`}>No</span>
+                <span className={`font-semibold ${noSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{noOption.odds.toFixed(2)}</span>
+              </Button>
+            )}
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
 // Team Corners Renderer - displays Home/Away team corner over/under in separate sections
 function TeamCornersRenderer({ 
   homeMarkets,
@@ -3938,6 +4082,7 @@ export default function CreateSlip() {
                               <TabsTrigger value="main" data-testid="tab-main">Main</TabsTrigger>
                               <TabsTrigger value="goals" data-testid="tab-goals">Goals</TabsTrigger>
                               <TabsTrigger value="corners" data-testid="tab-corners">Corners</TabsTrigger>
+                              <TabsTrigger value="cards" data-testid="tab-cards">Cards</TabsTrigger>
                               {categorizedMarkets.other.length > 0 && (
                                 <TabsTrigger value="other" data-testid="tab-other">Other</TabsTrigger>
                               )}
