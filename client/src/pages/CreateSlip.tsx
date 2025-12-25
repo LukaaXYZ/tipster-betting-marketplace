@@ -4115,15 +4115,6 @@ export default function CreateSlip() {
                                       selectedLegs={legs}
                                     />
                                   ))}
-                                  {/* Total Cards section at the end of main markets */}
-                                  {categorizedMarkets.cards.length > 0 && (
-                                    <TotalCardsRenderer
-                                      markets={categorizedMarkets.cards}
-                                      fixture={selectedFixture}
-                                      onSelect={handleOddsClick}
-                                      selectedLegs={legs}
-                                    />
-                                  )}
                                 </>
                               ) : (
                                 <div className="text-center py-4 text-muted-foreground text-sm">
@@ -4382,6 +4373,71 @@ export default function CreateSlip() {
                                 })()
                               ) : (
                                 <div className="text-center py-4 text-muted-foreground text-sm">No corner markets available.</div>
+                              )}
+                            </TabsContent>
+
+                            {/* Cards Tab */}
+                            <TabsContent value="cards" className="mt-4 space-y-4">
+                              {categorizedMarkets.cards.length > 0 ? (
+                                (() => {
+                                  // Find Total Bookings/Cards markets (over/under lines)
+                                  const totalBookingsMarkets = categorizedMarkets.cards.filter(m => 
+                                    /cards?\s*(over\s*under|o\s*u)\s*[\d.]+|total\s*cards?|total\s*booking/i.test(m.name)
+                                  );
+                                  
+                                  // Find Booking 1x2 market (which team gets more cards)
+                                  const booking1x2Market = categorizedMarkets.cards.find(m => 
+                                    /booking.*1x2|card.*1x2|card.*match.*bet|booking.*match|cards?\s*(race|winner)/i.test(m.name) ||
+                                    (m.name.toLowerCase().includes('card') && 
+                                     m.options.some(o => o.label.toLowerCase() === 'draw'))
+                                  );
+                                  
+                                  // Find Sending Off/Red Card market
+                                  const sendingOffMarket = categorizedMarkets.cards.find(m => 
+                                    /send.*(off|ing)|red\s*card|dismissal|straight\s*red/i.test(m.name)
+                                  );
+                                  
+                                  const hasContent = totalBookingsMarkets.length > 0 || booking1x2Market || sendingOffMarket;
+                                  
+                                  if (!hasContent) {
+                                    return (
+                                      <div className="text-center py-4 text-muted-foreground text-sm">
+                                        No card markets available for this match.
+                                      </div>
+                                    );
+                                  }
+                                  
+                                  return (
+                                    <>
+                                      {totalBookingsMarkets.length > 0 && (
+                                        <TotalCardsRenderer
+                                          markets={totalBookingsMarkets}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
+                                      {booking1x2Market && (
+                                        <Booking1x2Renderer
+                                          market={booking1x2Market}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
+                                      {sendingOffMarket && (
+                                        <SendingOffRenderer
+                                          market={sendingOffMarket}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
+                                    </>
+                                  );
+                                })()
+                              ) : (
+                                <div className="text-center py-4 text-muted-foreground text-sm">No card markets available.</div>
                               )}
                             </TabsContent>
 
