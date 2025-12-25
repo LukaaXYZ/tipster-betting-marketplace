@@ -131,6 +131,7 @@ export const betLegSchema = z.object({
   selection: z.string(),
   odds: z.number(),
   market: z.string().optional(),
+  startTime: z.string().optional(),
 });
 
 export type BetLeg = z.infer<typeof betLegSchema>;

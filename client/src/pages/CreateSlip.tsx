@@ -74,6 +74,7 @@ interface BetLeg {
   selection: string;
   odds: number;
   market?: string;
+  startTime?: string;
 }
 
 // Basketball league logo mapping (AllSportsAPI basketball doesn't return logos)
@@ -4509,6 +4510,7 @@ export default function CreateSlip() {
         selection: selectionText,
         odds: odds,
         market: selection,
+        startTime: `${fixture.date} ${fixture.time}`,
       };
 
       setLegs([...legs, leg]);

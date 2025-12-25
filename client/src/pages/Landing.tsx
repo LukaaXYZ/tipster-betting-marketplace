@@ -44,7 +44,8 @@ function transformDbBetSlipToCard(dbSlip: DbBetSlip): BetSlip {
     // salesCount omitted - not tracked yet
     matchups: dbSlip.legs.map(leg => ({
       event: leg.event,
-      // league and startTime omitted - not in leg data
+      league: "Football",
+      startTime: leg.startTime || "",
     })),
   };
 }

@@ -239,15 +239,15 @@ export default function SlipDetail() {
                   )}
                 </div>
                 
-                {slipDetails.legs.length > 0 && slipDetails.legs[0].startTime && (
+                {slipDetails.legs.length > 0 && (
                   <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
                     <div className="flex items-center gap-1">
                       <Clock className="h-4 w-4" />
-                      <span>First game: {slipDetails.legs[0].startTime}</span>
+                      <span>First game: {slipDetails.legs[0]?.startTime || "TBD"}</span>
                     </div>
                     <div className="flex items-center gap-1">
                       <Clock className="h-4 w-4" />
-                      <span>Last game: {slipDetails.legs[slipDetails.legs.length - 1]?.startTime}</span>
+                      <span>Last game: {slipDetails.legs[slipDetails.legs.length - 1]?.startTime || "TBD"}</span>
                     </div>
                   </div>
                 )}
