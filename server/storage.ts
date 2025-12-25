@@ -34,6 +34,7 @@ export interface IStorage {
   getDepositAddress(walletId: string, currency: string): Promise<DepositAddress | undefined>;
   getDepositAddressByAddress(address: string): Promise<DepositAddress | undefined>;
   getDepositAddressesByWalletId(walletId: string): Promise<DepositAddress[]>;
+  getAllDepositAddresses(): Promise<DepositAddress[]>;
   
   // Transaction methods
   createTransaction(transaction: InsertTransaction): Promise<Transaction>;
@@ -190,6 +191,10 @@ export class DbStorage implements IStorage {
       .select()
       .from(depositAddresses)
       .where(eq(depositAddresses.walletId, walletId));
+  }
+
+  async getAllDepositAddresses(): Promise<DepositAddress[]> {
+    return await db.select().from(depositAddresses);
   }
 
   async createTransaction(transaction: InsertTransaction): Promise<Transaction> {

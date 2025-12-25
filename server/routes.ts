@@ -1549,6 +1549,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Manual deposit sync endpoint (admin/debug)
+  app.post("/api/admin/sync-deposits", isAuthenticated, async (req: any, res) => {
+    try {
+      const { syncDeposits } = await import('./depositSync');
+      console.log("[Admin] Manual deposit sync triggered");
+      const result = await syncDeposits();
+      return res.json({ 
+        success: true, 
+        synced: result.synced,
+        errors: result.errors,
+        details: result.details,
+      });
+    } catch (error) {
+      console.error("Manual sync error:", error);
+      return res.status(500).json({ error: "Failed to sync deposits" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

@@ -78,6 +78,25 @@ interface EstimateWithdrawResponse {
   };
 }
 
+interface GetTransactionsByAddressResponse {
+  success: boolean;
+  data?: {
+    id: string;
+    txid: string;
+    explorer_url: string;
+    type: string;
+    status: string;
+    status_code: number;
+    coin: string;
+    coin_symbol: string;
+    wallet_id: string;
+    address: string;
+    amount: string;
+    confirmations: number;
+    date: string;
+  }[];
+}
+
 interface WebhookPayload {
   id: string;
   txid: string;
@@ -256,6 +275,26 @@ export class CoinRemitterService {
       return null;
     } catch (error) {
       console.error(`Failed to get ${currency} transaction:`, error);
+      return null;
+    }
+  }
+
+  /**
+   * Get all transactions for a specific address (used for polling fallback)
+   */
+  async getTransactionsByAddress(currency: string, address: string): Promise<GetTransactionsByAddressResponse | null> {
+    const client = this.getClient(currency);
+    if (!client) return null;
+
+    try {
+      const result = await client.getTransactionByAddress({ address });
+      if (result.success) {
+        return { success: true, data: result.data || [] };
+      }
+      console.error(`CoinRemitter ${currency} get-transactions-by-address error:`, result.error || "Unknown error");
+      return null;
+    } catch (error) {
+      console.error(`Failed to get ${currency} transactions for address ${address}:`, error);
       return null;
     }
   }

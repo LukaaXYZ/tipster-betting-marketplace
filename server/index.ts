@@ -4,6 +4,7 @@ import { setupVite, serveStatic, log } from "./vite";
 import { runMigrations } from 'stripe-replit-sync';
 import { getStripeSync } from "./stripeClient";
 import { WebhookHandlers } from "./webhookHandlers";
+import { startDepositSyncScheduler } from "./depositSync";
 
 const app = express();
 
@@ -145,5 +146,8 @@ app.use((req, res, next) => {
     reusePort: true,
   }, () => {
     log(`serving on port ${port}`);
+    
+    // Start deposit sync scheduler (every 5 minutes)
+    startDepositSyncScheduler(5 * 60 * 1000);
   });
 })();
