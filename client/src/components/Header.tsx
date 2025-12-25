@@ -94,12 +94,12 @@ export default function Header() {
                   trigger={
                     <Button 
                       variant="outline" 
-                      size="sm" 
-                      className="text-xs md:text-sm px-2.5 md:px-3 min-h-9"
+                      size="icon"
+                      className="min-h-9 sm:min-w-fit sm:px-2.5 md:px-3"
                       data-testid="button-login"
                     >
-                      <LogIn className="h-4 w-4 mr-1.5" />
-                      <span>Login</span>
+                      <LogIn className="h-4 w-4 sm:mr-1.5" />
+                      <span className="hidden sm:inline text-xs md:text-sm">Login</span>
                     </Button>
                   }
                 />
@@ -108,12 +108,12 @@ export default function Header() {
                   trigger={
                     <Button 
                       variant="default" 
-                      size="sm" 
-                      className="text-xs md:text-sm px-2.5 md:px-3 min-h-9"
+                      size="icon"
+                      className="min-h-9 sm:min-w-fit sm:px-2.5 md:px-3"
                       data-testid="button-register"
                     >
-                      <UserPlus className="h-4 w-4 mr-1.5 hidden md:inline" />
-                      <span>Register</span>
+                      <UserPlus className="h-4 w-4 sm:mr-1.5" />
+                      <span className="hidden sm:inline text-xs md:text-sm">Register</span>
                     </Button>
                   }
                 />
