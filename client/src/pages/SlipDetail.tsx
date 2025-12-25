@@ -58,7 +58,7 @@ function transformDbBetSlipToDetails(dbSlip: DbBetSlip) {
       odds: leg.odds,
       sport: "soccer" as SportType,
       league: "Football",
-      startTime: "",
+      startTime: leg.startTime || "",
     })),
     insight: "",
   };
