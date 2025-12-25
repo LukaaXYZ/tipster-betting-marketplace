@@ -34,6 +34,8 @@ A custom email/password authentication system is implemented, replacing OAuth. I
 
 Multi-cryptocurrency wallet integration via CoinRemitter is active. It supports BTC, ETH, USDT, LTC, and TRX with a custodial wallet model, tracking balances in USD cents. The system handles unique deposit address generation, webhook-based deposit notifications, and user withdrawals. Security measures include webhook payload verification and minimum confirmation requirements. Crypto pricing is obtained from CoinGecko API with caching.
 
+**Deposit Sync System**: A background scheduler (`server/depositSync.ts`) runs every 5 minutes to poll CoinRemitter for missed deposits when webhooks fail. This provides fallback reliability for deposit processing. The system uses atomic conditional database updates (`confirmPendingTransaction`) to prevent double-crediting in race conditions between webhooks and sync jobs. A manual sync endpoint (`POST /api/admin/sync-deposits`) is available for authenticated users.
+
 ### Sports Data Integration
 
 AllSportsAPI provides live football/soccer data for the Create Slip flow. The integration includes endpoints for popular leagues, fixtures, and odds. Data is cached to optimize API usage. Market filtering and outcome sorting are implemented to present relevant betting options, with an option to display all available markets.
