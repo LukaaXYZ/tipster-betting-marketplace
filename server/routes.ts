@@ -1172,13 +1172,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
       const betSlips = await storage.getPublicBetSlips(limit);
       
+      // Helper to get display name with fallbacks
+      const getDisplayName = (user: any): string => {
+        if (user?.username) return user.username;
+        if (user?.firstName && user?.lastName) return `${user.firstName} ${user.lastName}`;
+        if (user?.firstName) return user.firstName;
+        if (user?.email) return user.email.split('@')[0];
+        return "Anonymous";
+      };
+      
       // Enrich bet slips with creator username
       const enrichedSlips = await Promise.all(
         betSlips.map(async (slip) => {
           const creator = await authStorage.getUser(slip.userId);
           return {
             ...slip,
-            creatorUsername: creator?.username || "Anonymous",
+            creatorUsername: getDisplayName(creator),
           };
         })
       );
@@ -1200,11 +1209,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Bet slip not found" });
       }
       
+      // Helper to get display name with fallbacks
+      const getDisplayName = (user: any): string => {
+        if (user?.username) return user.username;
+        if (user?.firstName && user?.lastName) return `${user.firstName} ${user.lastName}`;
+        if (user?.firstName) return user.firstName;
+        if (user?.email) return user.email.split('@')[0];
+        return "Anonymous";
+      };
+      
       // Enrich with creator username
       const creator = await authStorage.getUser(betSlip.userId);
       const enrichedSlip = {
         ...betSlip,
-        creatorUsername: creator?.username || "Anonymous",
+        creatorUsername: getDisplayName(creator),
       };
       
       return res.json({ betSlip: enrichedSlip });
