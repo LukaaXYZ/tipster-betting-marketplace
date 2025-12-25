@@ -175,6 +175,8 @@ export default function Landing() {
   
   const { data: betSlipsData } = useQuery<{ betSlips: DbBetSlip[] }>({
     queryKey: ['/api/betslips/public'],
+    refetchInterval: 30000,
+    refetchOnWindowFocus: true,
   });
   
   const betSlips: BetSlip[] = betSlipsData?.betSlips

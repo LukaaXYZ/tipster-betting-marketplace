@@ -217,6 +217,8 @@ export default function Explore() {
   
   const { data: betSlipsData, isLoading: isLoadingSlips } = useQuery<{ betSlips: DbBetSlip[] }>({
     queryKey: ['/api/betslips/public'],
+    refetchInterval: 30000,
+    refetchOnWindowFocus: true,
   });
   
   const trendingSlips: ExtendedBetSlip[] = betSlipsData?.betSlips
