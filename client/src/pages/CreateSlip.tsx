@@ -4596,19 +4596,19 @@ function FixtureRow({
       data-testid={`game-${fixture.id}`}
     >
       <div className="flex items-start justify-between gap-2 md:gap-6">
-        {/* Left side - Time and Teams (Clickable) */}
-        <div className="flex-1 min-w-0 space-y-1 md:space-y-2">
+        {/* Left side - Time and Teams (Clickable as one button) */}
+        <button
+          onClick={onViewMore}
+          className="flex-1 min-w-0 space-y-1 md:space-y-2 hover-elevate active-elevate-2 rounded-md p-1 -ml-1 text-left"
+          data-testid={`button-teams-${fixture.id}`}
+        >
           <div className="flex items-center gap-2 text-xs md:text-sm text-muted-foreground">
             <span className="hidden md:inline">{fixture.time}</span>
             <span className="md:hidden text-[10px]">{fixture.time}</span>
           </div>
           
-          {/* Home Team - h-[32px], p-[4px], text-[16px] */}
-          <button
-            onClick={onViewMore}
-            className="flex items-center gap-1.5 md:gap-2 hover-elevate active-elevate-2 rounded-md p-1 -ml-1 w-full h-[32px] text-left"
-            data-testid={`button-home-team-${fixture.id}`}
-          >
+          {/* Home Team */}
+          <div className="flex items-center gap-1.5 md:gap-2 h-[32px]">
             <Avatar className="h-5 w-5 md:h-6 md:w-6 shrink-0">
               <AvatarImage src={fixture.homeTeam.logo} alt={fixture.homeTeam.name} />
               <AvatarFallback className="text-[10px] md:text-xs">
@@ -4616,14 +4616,10 @@ function FixtureRow({
               </AvatarFallback>
             </Avatar>
             <span className="text-sm md:text-[16px] font-medium truncate">{fixture.homeTeam.name}</span>
-          </button>
+          </div>
           
-          {/* Away Team - h-[32px], p-[4px], text-[16px] */}
-          <button
-            onClick={onViewMore}
-            className="flex items-center gap-1.5 md:gap-2 hover-elevate active-elevate-2 rounded-md p-1 -ml-1 w-full h-[32px] text-left"
-            data-testid={`button-away-team-${fixture.id}`}
-          >
+          {/* Away Team */}
+          <div className="flex items-center gap-1.5 md:gap-2 h-[32px]">
             <Avatar className="h-5 w-5 md:h-6 md:w-6 shrink-0">
               <AvatarImage src={fixture.awayTeam.logo} alt={fixture.awayTeam.name} />
               <AvatarFallback className="text-[10px] md:text-xs">
@@ -4631,8 +4627,8 @@ function FixtureRow({
               </AvatarFallback>
             </Avatar>
             <span className="text-sm md:text-[16px] font-medium truncate">{fixture.awayTeam.name}</span>
-          </button>
-        </div>
+          </div>
+        </button>
 
         {/* Right side - Odds buttons: w-[150px], h-[58px], p-[8px], text-[12px] */}
         <div className="flex items-center gap-0.5 md:gap-1 shrink-0">
