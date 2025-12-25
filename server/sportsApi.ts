@@ -261,7 +261,7 @@ export function transformLeague(league: League): TransformedLeague {
 }
 
 // Stable machine-readable keys for storage and auditing
-export type MarketKey = 'h2h' | 'double_chance' | 'btts' | 'totals_goals' | 'asian_handicap';
+export type MarketKey = 'h2h' | 'double_chance' | 'btts' | 'totals_goals' | 'asian_handicap' | 'spreads' | 'totals';
 export type OutcomeKey = 'home' | 'draw' | 'away' | 'home_or_draw' | 'home_or_away' | 'draw_or_away' | 'yes' | 'no' | 'over' | 'under';
 export type Side = 'home' | 'away';
 
@@ -1345,4 +1345,303 @@ export async function getAllLeagues(): Promise<TransformedLeague[]> {
   }
 
   return leagues.map(transformLeague);
+}
+
+// ==================== BASKETBALL API ====================
+const BASKETBALL_BASE_URL = 'https://apiv2.allsportsapi.com/basketball';
+
+async function fetchFromBasketballApi(endpoint: string, params: Record<string, string> = {}): Promise<any> {
+  if (!ALLSPORTS_API_KEY) {
+    throw new Error('ALLSPORTS_API_KEY is not configured');
+  }
+
+  const queryParams = new URLSearchParams({
+    APIkey: ALLSPORTS_API_KEY,
+    ...params,
+  });
+
+  const url = `${BASKETBALL_BASE_URL}/?${queryParams.toString()}`;
+  
+  try {
+    const response = await fetch(url);
+    
+    if (!response.ok) {
+      throw new Error(`Basketball API request failed: ${response.status}`);
+    }
+
+    const data = await response.json();
+    
+    if (data.success !== 1) {
+      throw new Error('Basketball API returned unsuccessful response');
+    }
+
+    return data.result;
+  } catch (error) {
+    console.error('AllSportsAPI Basketball error:', error);
+    throw error;
+  }
+}
+
+async function getBasketballLeaguesRaw(): Promise<League[]> {
+  return fetchFromBasketballApi('', { met: 'Leagues' });
+}
+
+async function getBasketballFixturesRaw(from: string, to: string, leagueId?: string): Promise<Fixture[]> {
+  const params: Record<string, string> = { 
+    met: 'Fixtures',
+    from,
+    to,
+    timezone: 'UTC'
+  };
+  if (leagueId) {
+    params.leagueId = leagueId;
+  }
+  return fetchFromBasketballApi('', params);
+}
+
+async function getBasketballOddsRaw(matchId: string): Promise<OddsData> {
+  return fetchFromBasketballApi('', { met: 'Odds', matchId });
+}
+
+export const getBasketballLeagues = memoizee(getBasketballLeaguesRaw, {
+  maxAge: 24 * 60 * 60 * 1000,
+  promise: true,
+});
+
+export const getBasketballFixtures = memoizee(getBasketballFixturesRaw, {
+  maxAge: 5 * 60 * 1000,
+  promise: true,
+});
+
+export const getBasketballOdds = memoizee(getBasketballOddsRaw, {
+  maxAge: 60 * 1000,
+  promise: true,
+});
+
+// Top basketball leagues
+export async function getTopBasketballLeagues(): Promise<TransformedLeague[]> {
+  const leagues = await getBasketballLeagues();
+  
+  if (!leagues || !Array.isArray(leagues)) {
+    return [];
+  }
+
+  // Top basketball leagues by popularity
+  const allowedLeagues = [
+    { name: 'NBA', country: 'USA' },
+    { name: 'NCAA', country: 'USA' },
+    { name: 'Euroleague', country: 'eurocups' },
+    { name: 'EuroLeague', country: 'eurocups' },
+    { name: 'ACB', country: 'Spain' },
+    { name: 'BBL', country: 'Germany' },
+    { name: 'LNB', country: 'France' },
+    { name: 'Serie A', country: 'Italy' },
+    { name: 'NBL', country: 'Australia' },
+  ];
+
+  return leagues
+    .filter((l: League) => 
+      allowedLeagues.some(allowed => 
+        l.league_name.toLowerCase().includes(allowed.name.toLowerCase()) &&
+        l.country_name.toLowerCase() === allowed.country.toLowerCase()
+      )
+    )
+    .map(transformLeague);
+}
+
+// Get basketball fixtures with odds for a league
+export async function getBasketballFixturesWithOdds(leagueId?: string): Promise<{ fixtures: TransformedFixture[], odds: Record<string, TransformedOdds> }> {
+  const { from, to } = getDateRange(14);
+  const fixtures = await getBasketballFixtures(from, to, leagueId);
+  
+  if (!fixtures || !Array.isArray(fixtures)) {
+    return { fixtures: [], odds: {} };
+  }
+
+  // Filter upcoming fixtures and transform
+  const now = new Date();
+  const upcomingFixtures = fixtures
+    .filter((f: Fixture) => {
+      const matchDate = new Date(`${f.event_date}T${f.event_time || '00:00'}:00Z`);
+      return matchDate > now;
+    })
+    .slice(0, 50)
+    .map(transformFixture);
+
+  // Fetch odds for each fixture
+  const oddsMap: Record<string, TransformedOdds> = {};
+  
+  for (const fixture of upcomingFixtures.slice(0, 20)) {
+    try {
+      const oddsData = await getBasketballOdds(fixture.id);
+      if (oddsData && Object.keys(oddsData).length > 0) {
+        oddsMap[fixture.id] = transformBasketballOdds(fixture.id, oddsData);
+      }
+    } catch (error) {
+      // Skip fixtures without odds
+    }
+  }
+
+  return { fixtures: upcomingFixtures, odds: oddsMap };
+}
+
+// Basketball-specific odds transformer
+// Basketball markets: Winner (Moneyline), Point Spread (Handicap), Totals (Over/Under)
+// Dynamically parses all available markets from bookmaker data keys
+export function transformBasketballOdds(matchId: string, oddsData: OddsData | null | undefined): TransformedOdds {
+  if (!oddsData || typeof oddsData !== 'object') {
+    return { matchId, markets: [] };
+  }
+
+  const bookmakerArray = oddsData[matchId];
+  if (!bookmakerArray || !Array.isArray(bookmakerArray) || bookmakerArray.length === 0) {
+    return { matchId, markets: [] };
+  }
+
+  const bookmakerData = bookmakerArray[0];
+  const bookmakerName = bookmakerData.odd_bookmakers || 'Unknown';
+  const markets: TransformedMarket[] = [];
+
+  // Winner/Moneyline (no draw in basketball)
+  const home = bookmakerData['odd_1'];
+  const away = bookmakerData['odd_2'];
+  if (home || away) {
+    const outcomes: TransformedOutcome[] = [];
+    if (home && typeof home === 'number') {
+      outcomes.push({ label: 'Home', odds: home, bookmaker: bookmakerName, marketKey: 'h2h', outcomeKey: 'home' });
+    }
+    if (away && typeof away === 'number') {
+      outcomes.push({ label: 'Away', odds: away, bookmaker: bookmakerName, marketKey: 'h2h', outcomeKey: 'away' });
+    }
+    if (outcomes.length > 0) {
+      markets.push({ name: 'Winner', marketKey: 'h2h', outcomes });
+    }
+  }
+
+  // Dynamically parse Point Spread/Handicap from all keys matching ah patterns
+  // Matches: ah+5.5_1, ah-7_2, ah+10_1, etc.
+  const spreadRegex = /^ah([+-]?\d+(?:\.5)?)_(1|2)$/;
+  const spreadMap = new Map<number, { home?: number; away?: number }>();
+  
+  for (const key of Object.keys(bookmakerData)) {
+    const match = key.match(spreadRegex);
+    if (match) {
+      const line = parseFloat(match[1]);
+      const side = match[2]; // 1 = home, 2 = away
+      const odds = bookmakerData[key];
+      
+      if (typeof odds === 'number') {
+        if (!spreadMap.has(line)) {
+          spreadMap.set(line, {});
+        }
+        const entry = spreadMap.get(line)!;
+        if (side === '1') {
+          entry.home = odds;
+        } else {
+          entry.away = odds;
+        }
+      }
+    }
+  }
+  
+  // Convert spread map to outcomes, sorted by line
+  const spreadOutcomes: TransformedOutcome[] = [];
+  const sortedLines = Array.from(spreadMap.keys()).sort((a, b) => a - b);
+  
+  for (const line of sortedLines) {
+    const entry = spreadMap.get(line)!;
+    const formatLine = (n: number) => n >= 0 ? `+${n}` : `${n}`;
+    
+    if (entry.home !== undefined) {
+      spreadOutcomes.push({
+        label: `Home ${formatLine(line)}`,
+        odds: entry.home,
+        bookmaker: bookmakerName,
+        marketKey: 'spreads',
+        outcomeKey: 'home',
+        line
+      });
+    }
+    if (entry.away !== undefined) {
+      spreadOutcomes.push({
+        label: `Away ${formatLine(-line)}`,
+        odds: entry.away,
+        bookmaker: bookmakerName,
+        marketKey: 'spreads',
+        outcomeKey: 'away',
+        line: -line
+      });
+    }
+  }
+  
+  if (spreadOutcomes.length > 0) {
+    markets.push({ name: 'Point Spread', marketKey: 'spreads', outcomes: spreadOutcomes });
+  }
+
+  // Dynamically parse Totals (Over/Under) from all keys matching o+/u+ patterns
+  // Matches: o+212.5, u+205, o+220.5, etc.
+  const overRegex = /^o\+(\d+(?:\.5)?)$/;
+  const underRegex = /^u\+(\d+(?:\.5)?)$/;
+  const totalMap = new Map<number, { over?: number; under?: number }>();
+  
+  for (const key of Object.keys(bookmakerData)) {
+    let match = key.match(overRegex);
+    if (match) {
+      const line = parseFloat(match[1]);
+      const odds = bookmakerData[key];
+      if (typeof odds === 'number') {
+        if (!totalMap.has(line)) {
+          totalMap.set(line, {});
+        }
+        totalMap.get(line)!.over = odds;
+      }
+    }
+    
+    match = key.match(underRegex);
+    if (match) {
+      const line = parseFloat(match[1]);
+      const odds = bookmakerData[key];
+      if (typeof odds === 'number') {
+        if (!totalMap.has(line)) {
+          totalMap.set(line, {});
+        }
+        totalMap.get(line)!.under = odds;
+      }
+    }
+  }
+  
+  // Convert total map to outcomes, sorted by line
+  const totalOutcomes: TransformedOutcome[] = [];
+  const sortedTotals = Array.from(totalMap.keys()).sort((a, b) => a - b);
+  
+  for (const line of sortedTotals) {
+    const entry = totalMap.get(line)!;
+    
+    if (entry.over !== undefined) {
+      totalOutcomes.push({
+        label: `Over ${line}`,
+        odds: entry.over,
+        bookmaker: bookmakerName,
+        marketKey: 'totals',
+        outcomeKey: 'over',
+        line
+      });
+    }
+    if (entry.under !== undefined) {
+      totalOutcomes.push({
+        label: `Under ${line}`,
+        odds: entry.under,
+        bookmaker: bookmakerName,
+        marketKey: 'totals',
+        outcomeKey: 'under',
+        line
+      });
+    }
+  }
+  
+  if (totalOutcomes.length > 0) {
+    markets.push({ name: 'Total Points', marketKey: 'totals', outcomes: totalOutcomes });
+  }
+
+  return { matchId, markets };
 }

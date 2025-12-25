@@ -3981,25 +3981,44 @@ export default function CreateSlip() {
     queryKey: ['/api/sports/leagues/popular'],
   });
 
-  // Fetch fixtures for selected league
+  // Fetch basketball leagues from API
+  const { data: basketballLeaguesData, isLoading: basketballLeaguesLoading } = useQuery<{ leagues: ApiLeague[] }>({
+    queryKey: ['/api/basketball/leagues'],
+  });
+
+  // Check if current league is basketball (used for routing to correct API)
+  const isBasketballLeagueSelected = selectedLeagueId ? 
+    (basketballLeaguesData?.leagues || []).some(l => l.id.toString() === selectedLeagueId) : false;
+
+  // Fetch fixtures for selected league (supports both soccer and basketball)
   const { data: fixturesData, isLoading: fixturesLoading } = useQuery<{ fixtures: ApiFixture[] }>({
-    queryKey: ['fixtures', selectedLeagueId],
+    queryKey: ['fixtures', selectedLeagueId, isBasketballLeagueSelected],
     queryFn: async () => {
-      const res = await fetch(`/api/sports/fixtures?leagueId=${selectedLeagueId}`);
+      const endpoint = isBasketballLeagueSelected 
+        ? `/api/basketball/fixtures?leagueId=${selectedLeagueId}`
+        : `/api/sports/fixtures?leagueId=${selectedLeagueId}`;
+      const res = await fetch(endpoint);
       if (!res.ok) throw new Error('Failed to fetch fixtures');
       return res.json();
     },
     enabled: !!selectedLeagueId,
   });
 
-  // Fetch odds for selected match with smart line filtering
+  // Fetch odds for selected match with smart line filtering (supports soccer and basketball)
   const { data: oddsData, isLoading: oddsLoading } = useQuery<{ odds: ApiOdds }>({
-    queryKey: ['fullOdds', selectedFixture?.id, showAllMarkets],
+    queryKey: ['fullOdds', selectedFixture?.id, showAllMarkets, isBasketballLeagueSelected],
     queryFn: async () => {
       const matchId = selectedFixture?.id;
       if (!matchId) return { odds: { matchId: "", markets: [] } };
       
-      // First, get basic odds to understand match profile for smart line filtering
+      // Basketball uses simpler odds fetching (no smart line filtering needed)
+      if (isBasketballLeagueSelected) {
+        const res = await fetch(`/api/basketball/odds/${matchId}`);
+        if (!res.ok) throw new Error('Failed to fetch basketball odds');
+        return res.json();
+      }
+      
+      // Soccer: First, get basic odds to understand match profile for smart line filtering
       let matchContext: { homeOdds?: number; awayOdds?: number } = {};
       try {
         const basicRes = await fetch(`/api/sports/odds/${matchId}`);
@@ -4079,8 +4098,11 @@ export default function CreateSlip() {
   }, []);
 
   const leagues = leaguesData?.leagues || [];
+  const basketballLeagues = basketballLeaguesData?.leagues || [];
   const fixtures = fixturesData?.fixtures || [];
-  const selectedLeague = leagues.find(l => l.id.toString() === selectedLeagueId);
+  
+  const selectedLeague = leagues.find(l => l.id.toString() === selectedLeagueId) || 
+                         basketballLeagues.find(l => l.id.toString() === selectedLeagueId);
   const matchOdds = oddsData?.odds;
 
   const handleOddsClick = (fixture: ApiFixture, selection: string, odds: number, customLabel?: string) => {
@@ -4461,14 +4483,41 @@ export default function CreateSlip() {
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-3 pb-0">
-                  <div className="space-y-1 pl-4">
-                    <button className="w-[199px] text-left h-[36px] py-2 px-3 rounded-md text-[14px] hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-nba">
-                      NBA
-                    </button>
-                    <button className="w-[199px] text-left h-[36px] py-2 px-3 rounded-md text-[14px] hover-elevate active-elevate-2 text-muted-foreground" data-testid="button-euroleague">
-                      EuroLeague
-                    </button>
-                  </div>
+                  {basketballLeaguesLoading ? (
+                    <div className="space-y-1 pl-4">
+                      {[1, 2, 3].map((i) => (
+                        <Skeleton key={i} className="h-[36px] w-[199px]" />
+                      ))}
+                    </div>
+                  ) : basketballLeagues.length > 0 ? (
+                    <div className="space-y-1 pl-4">
+                      {basketballLeagues.map((league) => (
+                        <button 
+                          key={league.id}
+                          className={`w-[199px] text-left h-[36px] py-2 px-3 rounded-md text-[14px] hover-elevate active-elevate-2 flex items-center gap-2 ${selectedLeagueId === league.id.toString() ? 'bg-accent' : ''}`}
+                          onClick={() => {
+                            setSelectedLeagueId(league.id.toString());
+                            setSelectedFixture(null);
+                          }}
+                          data-testid={`button-basketball-league-${league.id}`}
+                        >
+                          {league.logo && (
+                            <img 
+                              src={league.logo} 
+                              alt={league.name} 
+                              className="w-4 h-4 object-contain"
+                              onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                            />
+                          )}
+                          {league.name}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="space-y-1 pl-4">
+                      <p className="text-sm text-muted-foreground py-2">No leagues available</p>
+                    </div>
+                  )}
                 </AccordionContent>
               </AccordionItem>
 

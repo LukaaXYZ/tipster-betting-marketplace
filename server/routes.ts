@@ -488,6 +488,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============================================
+  // Basketball API Routes
+  // ============================================
+
+  // Get top basketball leagues
+  app.get("/api/basketball/leagues", async (req, res) => {
+    try {
+      const leagues = await sportsApi.getTopBasketballLeagues();
+      return res.json({ leagues });
+    } catch (error) {
+      console.error("Get basketball leagues error:", error);
+      return res.status(500).json({ error: "Failed to fetch basketball leagues" });
+    }
+  });
+
+  // Get basketball fixtures with odds
+  app.get("/api/basketball/fixtures", async (req, res) => {
+    try {
+      const { leagueId } = req.query;
+      const result = await sportsApi.getBasketballFixturesWithOdds(leagueId as string | undefined);
+      return res.json(result);
+    } catch (error) {
+      console.error("Get basketball fixtures error:", error);
+      return res.status(500).json({ error: "Failed to fetch basketball fixtures" });
+    }
+  });
+
+  // Get basketball odds for a specific match
+  app.get("/api/basketball/odds/:matchId", async (req, res) => {
+    try {
+      const { matchId } = req.params;
+      const oddsData = await sportsApi.getBasketballOdds(matchId);
+      const odds = sportsApi.transformBasketballOdds(matchId, oddsData);
+      return res.json({ odds });
+    } catch (error) {
+      console.error("Get basketball odds error:", error);
+      return res.status(500).json({ error: "Failed to fetch basketball odds" });
+    }
+  });
+
   // Get wallet balance
   app.get("/api/wallet/:visitorId", async (req, res) => {
     try {
