@@ -2738,6 +2738,106 @@ function Booking1x2Renderer({
   );
 }
 
+// Cards Handicap Renderer - displays Cards European Handicap markets (like Stake's booking race with handicap)
+function CardsHandicapRenderer({ 
+  markets, 
+  fixture, 
+  onSelect,
+  selectedLegs
+}: { 
+  markets: FormattedMarketType[];
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  // Sort markets by handicap line
+  const sortedMarkets = [...markets].sort((a, b) => {
+    const getLine = (name: string) => {
+      const match = name.match(/([+-]?\d+)/);
+      return match ? parseInt(match[1]) : 0;
+    };
+    return getLine(a.name) - getLine(b.name);
+  });
+
+  return (
+    <Accordion type="multiple" defaultValue={["item-cards-handicap"]}>
+      <AccordionItem value="item-cards-handicap" className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          Cards Handicap
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          <div className="space-y-4">
+            {sortedMarkets.map((market, mIdx) => {
+              const lineMatch = market.name.match(/([+-]?\d+)/);
+              const line = lineMatch ? lineMatch[1] : '';
+              const displayLine = line.startsWith('-') ? line : `+${line}`;
+              
+              const homeOption = market.options.find(o => 
+                o.label.toLowerCase() === 'home' || o.label === '1'
+              );
+              const drawOption = market.options.find(o => 
+                o.label.toLowerCase() === 'draw' || o.label.toLowerCase() === 'x'
+              );
+              const awayOption = market.options.find(o => 
+                o.label.toLowerCase() === 'away' || o.label === '2'
+              );
+
+              const homeLabel = `Cards Handicap (${displayLine}): ${fixture.homeTeam.name}`;
+              const drawLabel = `Cards Handicap (${displayLine}): Draw`;
+              const awayLabel = `Cards Handicap (${displayLine}): ${fixture.awayTeam.name}`;
+
+              const homeSelected = homeOption ? isOptionSelected(selectedLegs, fixture, homeLabel) : false;
+              const drawSelected = drawOption ? isOptionSelected(selectedLegs, fixture, drawLabel) : false;
+              const awaySelected = awayOption ? isOptionSelected(selectedLegs, fixture, awayLabel) : false;
+
+              return (
+                <div key={mIdx} className="space-y-2">
+                  <div className="text-sm font-medium text-muted-foreground">Handicap {displayLine}</div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {homeOption && (
+                      <Button
+                        variant="outline"
+                        className={`flex flex-col items-center justify-center h-auto py-2 ${homeSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                        onClick={() => onSelect(fixture, homeOption.selection, homeOption.odds, homeLabel)}
+                        data-testid={`button-cards-handicap-home-${mIdx}`}
+                      >
+                        <span className={`text-xs ${homeSelected ? 'text-primary-foreground' : 'text-muted-foreground'}`}>{fixture.homeTeam.name.substring(0, 10)}</span>
+                        <span className={`font-semibold ${homeSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{homeOption.odds.toFixed(2)}</span>
+                      </Button>
+                    )}
+                    {drawOption && (
+                      <Button
+                        variant="outline"
+                        className={`flex flex-col items-center justify-center h-auto py-2 ${drawSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                        onClick={() => onSelect(fixture, drawOption.selection, drawOption.odds, drawLabel)}
+                        data-testid={`button-cards-handicap-draw-${mIdx}`}
+                      >
+                        <span className={`text-xs ${drawSelected ? 'text-primary-foreground' : 'text-muted-foreground'}`}>Draw</span>
+                        <span className={`font-semibold ${drawSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{drawOption.odds.toFixed(2)}</span>
+                      </Button>
+                    )}
+                    {awayOption && (
+                      <Button
+                        variant="outline"
+                        className={`flex flex-col items-center justify-center h-auto py-2 ${awaySelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                        onClick={() => onSelect(fixture, awayOption.selection, awayOption.odds, awayLabel)}
+                        data-testid={`button-cards-handicap-away-${mIdx}`}
+                      >
+                        <span className={`text-xs ${awaySelected ? 'text-primary-foreground' : 'text-muted-foreground'}`}>{fixture.awayTeam.name.substring(0, 10)}</span>
+                        <span className={`font-semibold ${awaySelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{awayOption.odds.toFixed(2)}</span>
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
 // First Booking Renderer - which team gets the first yellow card (like Stake's "1st Booking")
 function FirstBookingRenderer({ 
   market, 
@@ -4887,7 +4987,7 @@ export default function CreateSlip() {
                                   // Find Total Bookings/Cards markets (over/under lines) - exclude 1st/2nd half
                                   const totalBookingsMarkets = categorizedMarkets.cards.filter(m => {
                                     if (/(1st|2nd|first|second)\s*half/i.test(m.name)) return false;
-                                    if (/cards?\s*(over\s*under|o\s*u)\s*[\d.]+|total\s*cards?|total\s*booking/i.test(m.name)) {
+                                    if (/cards?\s*(over[\/\s]*under|o\s*u)\s*[\d.]+|total\s*cards?|total\s*booking/i.test(m.name)) {
                                       usedMarketNames.add(m.name);
                                       return true;
                                     }
@@ -4905,12 +5005,15 @@ export default function CreateSlip() {
                                     return isFirstBooking;
                                   });
                                   
-                                  // Find Booking 1x2 market (which team gets more cards)
-                                  const booking1x2Market = categorizedMarkets.cards.find(m => {
+                                  // Find Booking 1x2 market (which team gets more cards) - includes Cards European Handicap
+                                  const booking1x2Markets = categorizedMarkets.cards.filter(m => {
                                     if (usedMarketNames.has(m.name)) return false;
-                                    const isBooking1x2 = /booking.*1x2|card.*1x2|card.*match.*bet|booking.*match|cards?\s*(race|winner)/i.test(m.name) ||
+                                    if (/(1st|2nd|first|second)\s*half/i.test(m.name)) return false;
+                                    const isBooking1x2 = /booking.*1x2|card.*1x2|card.*match.*bet|booking.*match|cards?\s*(race|winner)|cards?\s*european\s*handicap/i.test(m.name) ||
                                       (m.name.toLowerCase().includes('card') && 
-                                       m.options.some(o => o.label.toLowerCase() === 'draw'));
+                                       m.options.some(o => o.label.toLowerCase() === 'draw') &&
+                                       !m.name.toLowerCase().includes('over') && 
+                                       !m.name.toLowerCase().includes('under'));
                                     if (isBooking1x2) usedMarketNames.add(m.name);
                                     return isBooking1x2;
                                   });
@@ -5020,7 +5123,7 @@ export default function CreateSlip() {
                                   const hasTeamSendingOff = homeSendingOffMarket || awaySendingOffMarket;
                                   const hasFirstHalfTeamSendingOff = firstHalfHomeSendingOffMarket || firstHalfAwaySendingOffMarket;
                                   const hasFirstHalfContent = firstHalfTotalBookingsMarkets.length > 0 || firstHalfSendingOffMarket || firstHalfFirstBookingMarket || hasFirstHalfTeamSendingOff;
-                                  const hasContent = totalBookingsMarkets.length > 0 || firstBookingMarket || booking1x2Market || sendingOffMarket || hasTeamSendingOff || hasFirstHalfContent;
+                                  const hasContent = totalBookingsMarkets.length > 0 || firstBookingMarket || booking1x2Markets.length > 0 || sendingOffMarket || hasTeamSendingOff || hasFirstHalfContent;
                                   
                                   if (!hasContent) {
                                     return (
@@ -5049,9 +5152,9 @@ export default function CreateSlip() {
                                           selectedLegs={legs}
                                         />
                                       )}
-                                      {booking1x2Market && (
-                                        <Booking1x2Renderer
-                                          market={booking1x2Market}
+                                      {booking1x2Markets.length > 0 && (
+                                        <CardsHandicapRenderer
+                                          markets={booking1x2Markets}
                                           fixture={selectedFixture}
                                           onSelect={handleOddsClick}
                                           selectedLegs={legs}
