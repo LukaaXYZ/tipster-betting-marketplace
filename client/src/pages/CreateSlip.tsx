@@ -2738,6 +2738,94 @@ function Booking1x2Renderer({
   );
 }
 
+// First Booking Renderer - which team gets the first yellow card (like Stake's "1st Booking")
+function FirstBookingRenderer({ 
+  market, 
+  fixture, 
+  onSelect,
+  selectedLegs
+}: { 
+  market: FormattedMarketType;
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  // Find Home/None/Away options
+  const homeOption = market.options.find(o => 
+    o.label.toLowerCase().includes(fixture.homeTeam.name.toLowerCase()) ||
+    o.label.toLowerCase() === 'home' || 
+    o.label === '1'
+  );
+  const noneOption = market.options.find(o => 
+    o.label.toLowerCase() === 'none' || 
+    o.label.toLowerCase() === 'no booking' ||
+    o.label.toLowerCase() === 'neither'
+  );
+  const awayOption = market.options.find(o => 
+    o.label.toLowerCase().includes(fixture.awayTeam.name.toLowerCase()) ||
+    o.label.toLowerCase() === 'away' || 
+    o.label === '2'
+  );
+
+  if (!homeOption && !noneOption && !awayOption) return null;
+
+  // Create display labels for bet slip
+  const homeLabel = `1st Booking: ${fixture.homeTeam.name}`;
+  const noneLabel = '1st Booking: None';
+  const awayLabel = `1st Booking: ${fixture.awayTeam.name}`;
+
+  const homeSelected = homeOption ? isOptionSelected(selectedLegs, fixture, homeLabel) : false;
+  const noneSelected = noneOption ? isOptionSelected(selectedLegs, fixture, noneLabel) : false;
+  const awaySelected = awayOption ? isOptionSelected(selectedLegs, fixture, awayLabel) : false;
+
+  return (
+    <Accordion type="multiple" defaultValue={["item-first-booking"]}>
+      <AccordionItem value="item-first-booking" className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          1st Booking
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          <div className="space-y-2">
+            {homeOption && (
+              <Button
+                variant="outline"
+                className={`w-full justify-between h-auto py-3 ${homeSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                onClick={() => onSelect(fixture, homeOption.selection, homeOption.odds, homeLabel)}
+                data-testid="button-first-booking-home"
+              >
+                <span className={`font-medium ${homeSelected ? 'text-primary-foreground' : ''}`}>{fixture.homeTeam.name}</span>
+                <span className={`font-semibold ${homeSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{homeOption.odds.toFixed(2)}</span>
+              </Button>
+            )}
+            {noneOption && (
+              <Button
+                variant="outline"
+                className={`w-full justify-between h-auto py-3 ${noneSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                onClick={() => onSelect(fixture, noneOption.selection, noneOption.odds, noneLabel)}
+                data-testid="button-first-booking-none"
+              >
+                <span className={`font-medium ${noneSelected ? 'text-primary-foreground' : ''}`}>None</span>
+                <span className={`font-semibold ${noneSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{noneOption.odds.toFixed(2)}</span>
+              </Button>
+            )}
+            {awayOption && (
+              <Button
+                variant="outline"
+                className={`w-full justify-between h-auto py-3 ${awaySelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                onClick={() => onSelect(fixture, awayOption.selection, awayOption.odds, awayLabel)}
+                data-testid="button-first-booking-away"
+              >
+                <span className={`font-medium ${awaySelected ? 'text-primary-foreground' : ''}`}>{fixture.awayTeam.name}</span>
+                <span className={`font-semibold ${awaySelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{awayOption.odds.toFixed(2)}</span>
+              </Button>
+            )}
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
 // Sending Off Renderer - Yes/No for red card
 function SendingOffRenderer({ 
   market, 
@@ -2796,6 +2884,82 @@ function SendingOffRenderer({
         </AccordionContent>
       </AccordionItem>
     </Accordion>
+  );
+}
+
+// Team Sending Off Renderer - Yes/No for each team getting a red card (like Stake's team-specific sending off)
+function TeamSendingOffRenderer({ 
+  homeMarket, 
+  awayMarket,
+  fixture, 
+  onSelect,
+  selectedLegs
+}: { 
+  homeMarket?: FormattedMarketType;
+  awayMarket?: FormattedMarketType;
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  const renderTeamSection = (market: FormattedMarketType, teamName: string, isHome: boolean) => {
+    const yesOption = market.options.find(o => 
+      o.label.toLowerCase() === 'yes' || o.label.toLowerCase() === 'over 0.5'
+    );
+    const noOption = market.options.find(o => 
+      o.label.toLowerCase() === 'no' || o.label.toLowerCase() === 'under 0.5'
+    );
+
+    if (!yesOption && !noOption) return null;
+
+    const prefix = isHome ? 'Home' : 'Away';
+    const yesLabel = `${teamName} Sending Off: Yes`;
+    const noLabel = `${teamName} Sending Off: No`;
+    
+    const yesSelected = yesOption ? isOptionSelected(selectedLegs, fixture, yesLabel) : false;
+    const noSelected = noOption ? isOptionSelected(selectedLegs, fixture, noLabel) : false;
+
+    return (
+      <Accordion type="multiple" defaultValue={[`item-${prefix.toLowerCase()}-sending-off`]}>
+        <AccordionItem value={`item-${prefix.toLowerCase()}-sending-off`} className="border rounded-lg mb-3 px-4">
+          <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+            {teamName} Sending Off
+          </AccordionTrigger>
+          <AccordionContent className="pb-4">
+            <div className="space-y-2">
+              {yesOption && (
+                <Button
+                  variant="outline"
+                  className={`w-full justify-between h-auto py-3 ${yesSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                  onClick={() => onSelect(fixture, yesOption.selection, yesOption.odds, yesLabel)}
+                  data-testid={`button-${prefix.toLowerCase()}-sendingoff-yes`}
+                >
+                  <span className={`font-medium ${yesSelected ? 'text-primary-foreground' : ''}`}>Yes</span>
+                  <span className={`font-semibold ${yesSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{yesOption.odds.toFixed(2)}</span>
+                </Button>
+              )}
+              {noOption && (
+                <Button
+                  variant="outline"
+                  className={`w-full justify-between h-auto py-3 ${noSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                  onClick={() => onSelect(fixture, noOption.selection, noOption.odds, noLabel)}
+                  data-testid={`button-${prefix.toLowerCase()}-sendingoff-no`}
+                >
+                  <span className={`font-medium ${noSelected ? 'text-primary-foreground' : ''}`}>No</span>
+                  <span className={`font-semibold ${noSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{noOption.odds.toFixed(2)}</span>
+                </Button>
+              )}
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    );
+  };
+
+  return (
+    <>
+      {homeMarket && renderTeamSection(homeMarket, fixture.homeTeam.name, true)}
+      {awayMarket && renderTeamSection(awayMarket, fixture.awayTeam.name, false)}
+    </>
   );
 }
 
@@ -4380,24 +4544,80 @@ export default function CreateSlip() {
                             <TabsContent value="cards" className="mt-4 space-y-4">
                               {categorizedMarkets.cards.length > 0 ? (
                                 (() => {
+                                  const usedMarketNames = new Set<string>();
+                                  
                                   // Find Total Bookings/Cards markets (over/under lines)
-                                  const totalBookingsMarkets = categorizedMarkets.cards.filter(m => 
-                                    /cards?\s*(over\s*under|o\s*u)\s*[\d.]+|total\s*cards?|total\s*booking/i.test(m.name)
-                                  );
+                                  const totalBookingsMarkets = categorizedMarkets.cards.filter(m => {
+                                    if (/cards?\s*(over\s*under|o\s*u)\s*[\d.]+|total\s*cards?|total\s*booking/i.test(m.name)) {
+                                      usedMarketNames.add(m.name);
+                                      return true;
+                                    }
+                                    return false;
+                                  });
+                                  
+                                  // Find 1st Booking market (first yellow card - Home/None/Away)
+                                  // Must have "1st" or "first" AND "booking" or "card", and contain "none" option
+                                  const firstBookingMarket = categorizedMarkets.cards.find(m => {
+                                    if (usedMarketNames.has(m.name)) return false;
+                                    const isFirstBooking = /(1st|first)\s*(book|card)/i.test(m.name) &&
+                                      !/(send|red|dismissal)/i.test(m.name) &&
+                                      m.options.some(o => /^(none|no\s*book|neither)$/i.test(o.label.toLowerCase().trim()));
+                                    if (isFirstBooking) usedMarketNames.add(m.name);
+                                    return isFirstBooking;
+                                  });
                                   
                                   // Find Booking 1x2 market (which team gets more cards)
-                                  const booking1x2Market = categorizedMarkets.cards.find(m => 
-                                    /booking.*1x2|card.*1x2|card.*match.*bet|booking.*match|cards?\s*(race|winner)/i.test(m.name) ||
-                                    (m.name.toLowerCase().includes('card') && 
-                                     m.options.some(o => o.label.toLowerCase() === 'draw'))
-                                  );
+                                  const booking1x2Market = categorizedMarkets.cards.find(m => {
+                                    if (usedMarketNames.has(m.name)) return false;
+                                    const isBooking1x2 = /booking.*1x2|card.*1x2|card.*match.*bet|booking.*match|cards?\s*(race|winner)/i.test(m.name) ||
+                                      (m.name.toLowerCase().includes('card') && 
+                                       m.options.some(o => o.label.toLowerCase() === 'draw'));
+                                    if (isBooking1x2) usedMarketNames.add(m.name);
+                                    return isBooking1x2;
+                                  });
                                   
-                                  // Find Sending Off/Red Card market
-                                  const sendingOffMarket = categorizedMarkets.cards.find(m => 
-                                    /send.*(off|ing)|red\s*card|dismissal|straight\s*red/i.test(m.name)
-                                  );
+                                  // Find Team-specific Sending Off markets FIRST (more specific)
+                                  const homeTeamLower = selectedFixture.homeTeam.name.toLowerCase();
+                                  const awayTeamLower = selectedFixture.awayTeam.name.toLowerCase();
                                   
-                                  const hasContent = totalBookingsMarkets.length > 0 || booking1x2Market || sendingOffMarket;
+                                  const homeSendingOffMarket = categorizedMarkets.cards.find(m => {
+                                    if (usedMarketNames.has(m.name)) return false;
+                                    const isSendingOff = /send.*(off|ing)|red\s*card|dismissal/i.test(m.name);
+                                    const isHomeTeam = m.name.toLowerCase().includes(homeTeamLower) || 
+                                      (m.name.toLowerCase().includes('home') && !m.name.toLowerCase().includes(awayTeamLower));
+                                    if (isSendingOff && isHomeTeam) {
+                                      usedMarketNames.add(m.name);
+                                      return true;
+                                    }
+                                    return false;
+                                  });
+                                  
+                                  const awaySendingOffMarket = categorizedMarkets.cards.find(m => {
+                                    if (usedMarketNames.has(m.name)) return false;
+                                    const isSendingOff = /send.*(off|ing)|red\s*card|dismissal/i.test(m.name);
+                                    const isAwayTeam = m.name.toLowerCase().includes(awayTeamLower) || 
+                                      (m.name.toLowerCase().includes('away') && !m.name.toLowerCase().includes(homeTeamLower));
+                                    if (isSendingOff && isAwayTeam) {
+                                      usedMarketNames.add(m.name);
+                                      return true;
+                                    }
+                                    return false;
+                                  });
+                                  
+                                  // Find generic Sending Off/Red Card market (for overall match) - LAST
+                                  const sendingOffMarket = categorizedMarkets.cards.find(m => {
+                                    if (usedMarketNames.has(m.name)) return false;
+                                    const isGenericSendingOff = /send.*(off|ing)|red\s*card|dismissal|straight\s*red/i.test(m.name) &&
+                                      !m.name.toLowerCase().includes(homeTeamLower) &&
+                                      !m.name.toLowerCase().includes(awayTeamLower) &&
+                                      !m.name.toLowerCase().includes('home') &&
+                                      !m.name.toLowerCase().includes('away');
+                                    if (isGenericSendingOff) usedMarketNames.add(m.name);
+                                    return isGenericSendingOff;
+                                  });
+                                  
+                                  const hasTeamSendingOff = homeSendingOffMarket || awaySendingOffMarket;
+                                  const hasContent = totalBookingsMarkets.length > 0 || firstBookingMarket || booking1x2Market || sendingOffMarket || hasTeamSendingOff;
                                   
                                   if (!hasContent) {
                                     return (
@@ -4409,6 +4629,14 @@ export default function CreateSlip() {
                                   
                                   return (
                                     <>
+                                      {firstBookingMarket && (
+                                        <FirstBookingRenderer
+                                          market={firstBookingMarket}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
                                       {totalBookingsMarkets.length > 0 && (
                                         <TotalCardsRenderer
                                           markets={totalBookingsMarkets}
@@ -4428,6 +4656,15 @@ export default function CreateSlip() {
                                       {sendingOffMarket && (
                                         <SendingOffRenderer
                                           market={sendingOffMarket}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
+                                      {hasTeamSendingOff && (
+                                        <TeamSendingOffRenderer
+                                          homeMarket={homeSendingOffMarket}
+                                          awayMarket={awaySendingOffMarket}
                                           fixture={selectedFixture}
                                           onSelect={handleOddsClick}
                                           selectedLegs={legs}
