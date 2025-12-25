@@ -4688,11 +4688,11 @@ function FixtureRow({
           {totalMarkets > 1 && (
             <Badge 
               variant="secondary" 
-              className="cursor-pointer hover-elevate active-elevate-2 text-xs md:text-sm py-1 shrink-0 ml-1 mt-3 md:mt-4 w-[40px] md:w-[45px] flex items-center justify-center"
+              className="cursor-pointer hover-elevate active-elevate-2 text-[10px] md:text-xs py-1 shrink-0 ml-1 mt-3 md:mt-4 px-2 flex items-center justify-center whitespace-nowrap"
               onClick={onViewMore}
               data-testid={`badge-additional-bets-${fixture.id}`}
             >
-              +{totalMarkets - 1}
+              view all
             </Badge>
           )}
         </div>
