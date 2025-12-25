@@ -4992,7 +4992,13 @@ export default function CreateSlip() {
                       className={`flex-shrink-0 gap-1.5 text-xs ${selectedSport !== 'soccer' ? 'opacity-60' : ''}`}
                       onClick={() => {
                         setSelectedSport('soccer');
-                        setSelectedLeagueId(null);
+                        // Auto-select first soccer league if available
+                        const firstSoccerLeague = leagues[0];
+                        if (firstSoccerLeague) {
+                          setSelectedLeagueId(firstSoccerLeague.id.toString());
+                        } else {
+                          setSelectedLeagueId(null);
+                        }
                         setSelectedFixture(null);
                       }}
                       data-testid="button-mobile-soccer"
@@ -5020,7 +5026,13 @@ export default function CreateSlip() {
                       className={`flex-shrink-0 gap-1.5 text-xs ${selectedSport !== 'basketball' ? 'opacity-60' : ''}`}
                       onClick={() => {
                         setSelectedSport('basketball');
-                        setSelectedLeagueId(null);
+                        // Auto-select first basketball league if available
+                        const firstBasketballLeague = basketballLeagues[0];
+                        if (firstBasketballLeague) {
+                          setSelectedLeagueId(firstBasketballLeague.id.toString());
+                        } else {
+                          setSelectedLeagueId(null);
+                        }
                         setSelectedFixture(null);
                       }}
                       data-testid="button-mobile-basketball"
