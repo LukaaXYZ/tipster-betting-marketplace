@@ -164,10 +164,9 @@ export function WalletModal() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2 min-h-9" data-testid="button-wallet">
-          <Wallet className="h-4 w-4" />
-          <span className="hidden sm:inline">{formatUSD(balance)}</span>
-          <span className="sm:hidden">{formatUSD(balance)}</span>
+        <Button variant="outline" size="sm" className="gap-1 min-[420px]:gap-2 min-h-9 px-2 min-[420px]:px-2.5" data-testid="button-wallet">
+          <Wallet className="h-4 w-4 flex-shrink-0" />
+          <span className="hidden min-[420px]:inline text-xs min-[420px]:text-sm">{formatUSD(balance)}</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[480px] p-0 overflow-hidden bg-background">

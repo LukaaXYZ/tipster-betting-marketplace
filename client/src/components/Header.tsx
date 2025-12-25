@@ -32,22 +32,22 @@ export default function Header() {
           {/* Logo */}
           <Link href="/landing" data-testid="link-home">
             <div 
-              className="flex items-center gap-3"
+              className="flex items-center gap-2 sm:gap-3"
               onClick={() => {
                 if (location === '/landing') {
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }
               }}
             >
-              <div className="h-10 w-10 rounded-lg bg-primary flex items-center justify-center">
-                <TrendingUp className="h-6 w-6" style={{ color: 'rgba(24, 24, 27, 0.8)' }} />
+              <div className="h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-primary flex items-center justify-center flex-shrink-0">
+                <TrendingUp className="h-5 w-5 sm:h-6 sm:w-6" style={{ color: 'rgba(24, 24, 27, 0.8)' }} />
               </div>
-              <span className="text-2xl font-bold">Tipster</span>
+              <span className="text-xl sm:text-2xl font-bold hidden min-[420px]:inline">Tipster</span>
             </div>
           </Link>
 
           {/* Navigation - Always visible */}
-          <nav className="flex items-center gap-1 md:gap-1 flex-1 justify-end">
+          <nav className="flex items-center gap-0.5 min-[420px]:gap-1 flex-1 justify-end min-w-0 flex-nowrap">
             {navItems.map((item) => {
               // Check if this item is active (including root path for Explore)
               const isActive = location === item.path || (item.path === '/explore' && location === '/');
@@ -57,7 +57,7 @@ export default function Header() {
                   <Button
                     variant={isActive ? "default" : "outline"}
                     size="sm"
-                    className="text-xs md:text-sm px-2.5 md:px-3 min-h-9"
+                    className="text-[11px] min-[420px]:text-xs md:text-sm px-1.5 min-[420px]:px-2.5 md:px-3 min-h-9"
                     onClick={() => {
                       if (isActive) {
                         window.scrollTo({ top: 0, behavior: 'smooth' });
