@@ -5147,9 +5147,17 @@ export default function CreateSlip() {
                                     ))}
                                   </div>
                                 ) : (() => {
-                                  const basketballMarkets = fullOddsData?.odds?.markets || [];
-                                  const winnerMarket = basketballMarkets.find((m: FormattedMarketType) => /winner/i.test(m.name));
-                                  const spreadMarket = basketballMarkets.find((m: FormattedMarketType) => /spread|handicap/i.test(m.name));
+                                  const rawMarkets = oddsData?.odds?.markets || [];
+                                  // Transform outcomes to options format for basketball markets
+                                  const transformMarket = (m: { name: string; outcomes: { label: string; odds: number; bookmaker: string }[] }): FormattedMarketType => ({
+                                    name: m.name,
+                                    options: m.outcomes.map(o => ({ ...o, selection: `${m.name}: ${o.label}` }))
+                                  });
+                                  
+                                  const winnerRaw = rawMarkets.find(m => /winner/i.test(m.name));
+                                  const spreadRaw = rawMarkets.find(m => /spread|handicap/i.test(m.name));
+                                  const winnerMarket = winnerRaw ? transformMarket(winnerRaw) : null;
+                                  const spreadMarket = spreadRaw ? transformMarket(spreadRaw) : null;
                                   
                                   if (!winnerMarket && !spreadMarket) {
                                     return (
@@ -5197,8 +5205,15 @@ export default function CreateSlip() {
                                     ))}
                                   </div>
                                 ) : (() => {
-                                  const basketballMarkets = fullOddsData?.odds?.markets || [];
-                                  const totalsMarket = basketballMarkets.find((m: FormattedMarketType) => /total.*point/i.test(m.name));
+                                  const rawMarkets = oddsData?.odds?.markets || [];
+                                  // Transform outcomes to options format
+                                  const transformMarket = (m: { name: string; outcomes: { label: string; odds: number; bookmaker: string }[] }): FormattedMarketType => ({
+                                    name: m.name,
+                                    options: m.outcomes.map(o => ({ ...o, selection: `${m.name}: ${o.label}` }))
+                                  });
+                                  
+                                  const totalsRaw = rawMarkets.find(m => /total.*point/i.test(m.name));
+                                  const totalsMarket = totalsRaw ? transformMarket(totalsRaw) : null;
                                   
                                   if (!totalsMarket) {
                                     return (
@@ -5815,13 +5830,23 @@ export default function CreateSlip() {
                               <h3 className="text-xs md:text-sm font-medium text-muted-foreground">{date}</h3>
                               
                               {dateFixtures.map((fixture) => (
-                                <FixtureRow 
-                                  key={fixture.id} 
-                                  fixture={fixture} 
-                                  onOddsClick={handleOddsClick}
-                                  onViewMore={() => handleFixtureClick(fixture)}
-                                  selectedLegs={legs}
-                                />
+                                isBasketballLeagueSelected ? (
+                                  <BasketballFixtureRow 
+                                    key={fixture.id} 
+                                    fixture={fixture} 
+                                    onOddsClick={handleOddsClick}
+                                    onViewMore={() => handleFixtureClick(fixture)}
+                                    selectedLegs={legs}
+                                  />
+                                ) : (
+                                  <FixtureRow 
+                                    key={fixture.id} 
+                                    fixture={fixture} 
+                                    onOddsClick={handleOddsClick}
+                                    onViewMore={() => handleFixtureClick(fixture)}
+                                    selectedLegs={legs}
+                                  />
+                                )
                               ))}
                             </div>
                           ))
@@ -6210,6 +6235,146 @@ function FixtureRow({
               view all
             </Badge>
           )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Basketball Fixture Row Component - Stake.com style with Winner (Incl. Overtime)
+function BasketballFixtureRow({ 
+  fixture, 
+  onOddsClick, 
+  onViewMore,
+  selectedLegs = []
+}: { 
+  fixture: ApiFixture; 
+  onOddsClick: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  onViewMore: () => void;
+  selectedLegs?: BetLeg[];
+}) {
+  // Fetch basketball odds for this fixture
+  const { data: oddsData } = useQuery<{ odds: { matchId: string; markets: { name: string; outcomes: { label: string; odds: number }[] }[] } }>({
+    queryKey: ['basketballOdds', fixture.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/basketball/odds/${fixture.id}`);
+      if (!res.ok) return { odds: { matchId: fixture.id, markets: [] } };
+      return res.json();
+    },
+    staleTime: 60000,
+  });
+
+  // Extract Winner market
+  const winnerMarket = oddsData?.odds?.markets?.find(m => 
+    /winner/i.test(m.name)
+  );
+
+  const homeOdds = winnerMarket?.outcomes?.find(o => /home/i.test(o.label));
+  const awayOdds = winnerMarket?.outcomes?.find(o => /away/i.test(o.label));
+
+  const totalMarkets = oddsData?.odds?.markets?.length || 0;
+
+  // Check if each bet is selected
+  const homeLabel = `Winner: ${fixture.homeTeam.name}`;
+  const awayLabel = `Winner: ${fixture.awayTeam.name}`;
+  const isHomeSelected = isOptionSelected(selectedLegs, fixture, homeLabel);
+  const isAwaySelected = isOptionSelected(selectedLegs, fixture, awayLabel);
+
+  // Helper to get button classes for basketball fixture row
+  const getBasketballButtonClasses = (isSelected: boolean) => {
+    const base = "flex-1 min-w-[100px] md:min-w-[150px] flex flex-col items-start justify-center gap-0.5 h-auto py-2 px-3 font-medium";
+    if (isSelected) {
+      return `${base} bg-primary hover:bg-primary/90 border-primary`;
+    }
+    return base;
+  };
+
+  return (
+    <div 
+      className="pb-4"
+      data-testid={`basketball-game-${fixture.id}`}
+    >
+      <div className="flex items-start justify-between gap-2 md:gap-4">
+        {/* Left side - Time and Teams (Clickable as one button) */}
+        <button
+          onClick={onViewMore}
+          className="flex-shrink-0 w-[140px] md:w-[200px] space-y-1 md:space-y-2 hover-elevate active-elevate-2 rounded-md p-1 -ml-1 text-left"
+          data-testid={`button-teams-${fixture.id}`}
+        >
+          <div className="flex items-center gap-2 text-xs md:text-sm text-muted-foreground">
+            <span className="hidden md:inline">{fixture.date} {fixture.time}</span>
+            <span className="md:hidden text-[10px]">{fixture.time}</span>
+          </div>
+          
+          {/* Home Team */}
+          <div className="flex items-center gap-1.5 md:gap-2">
+            <Avatar className="h-5 w-5 md:h-6 md:w-6 shrink-0">
+              <AvatarImage src={fixture.homeTeam.logo} alt={fixture.homeTeam.name} />
+              <AvatarFallback className="text-[10px] md:text-xs">
+                {fixture.homeTeam.abbr}
+              </AvatarFallback>
+            </Avatar>
+            <span className="text-sm md:text-base font-medium truncate">{fixture.homeTeam.name}</span>
+          </div>
+          
+          {/* Away Team */}
+          <div className="flex items-center gap-1.5 md:gap-2">
+            <Avatar className="h-5 w-5 md:h-6 md:w-6 shrink-0">
+              <AvatarImage src={fixture.awayTeam.logo} alt={fixture.awayTeam.name} />
+              <AvatarFallback className="text-[10px] md:text-xs">
+                {fixture.awayTeam.abbr}
+              </AvatarFallback>
+            </Avatar>
+            <span className="text-sm md:text-base font-medium truncate">{fixture.awayTeam.name}</span>
+          </div>
+        </button>
+
+        {/* Right side - Winner odds with label */}
+        <div className="flex-1 flex flex-col items-end">
+          {/* Winner (Incl. Overtime) label */}
+          <div className="text-[10px] md:text-xs text-muted-foreground mb-1 md:mb-2">
+            Winner (Incl. Overtime)
+          </div>
+          
+          <div className="flex items-center gap-1 md:gap-2">
+            {/* Home Win */}
+            <Button
+              variant="outline"
+              size="sm"
+              className={getBasketballButtonClasses(isHomeSelected)}
+              onClick={() => homeOdds && onOddsClick(fixture, `${fixture.homeTeam.name} to win`, homeOdds.odds, homeLabel)}
+              disabled={!homeOdds}
+              data-testid={`button-basketball-home-${fixture.id}`}
+            >
+              <span className={`text-[10px] md:text-xs truncate w-full ${isHomeSelected ? 'text-primary-foreground' : ''}`}>{fixture.homeTeam.name}</span>
+              <span className={`text-sm md:text-base font-semibold ${isHomeSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{homeOdds?.odds?.toFixed(2) || '-'}</span>
+            </Button>
+
+            {/* Away Win */}
+            <Button
+              variant="outline"
+              size="sm"
+              className={getBasketballButtonClasses(isAwaySelected)}
+              onClick={() => awayOdds && onOddsClick(fixture, `${fixture.awayTeam.name} to win`, awayOdds.odds, awayLabel)}
+              disabled={!awayOdds}
+              data-testid={`button-basketball-away-${fixture.id}`}
+            >
+              <span className={`text-[10px] md:text-xs truncate w-full ${isAwaySelected ? 'text-primary-foreground' : ''}`}>{fixture.awayTeam.name}</span>
+              <span className={`text-sm md:text-base font-semibold ${isAwaySelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{awayOdds?.odds?.toFixed(2) || '-'}</span>
+            </Button>
+
+            {/* Additional Markets Badge */}
+            {totalMarkets > 1 && (
+              <Badge 
+                variant="secondary" 
+                className="cursor-pointer hover-elevate active-elevate-2 text-[10px] md:text-xs py-2 px-2 shrink-0 flex items-center justify-center whitespace-nowrap"
+                onClick={onViewMore}
+                data-testid={`badge-basketball-markets-${fixture.id}`}
+              >
+                +{totalMarkets}
+              </Badge>
+            )}
+          </div>
         </div>
       </div>
     </div>
