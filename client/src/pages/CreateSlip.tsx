@@ -79,7 +79,7 @@ interface BetLeg {
 // Basketball league logo mapping (AllSportsAPI basketball doesn't return logos)
 const BASKETBALL_LEAGUE_LOGOS: Record<string, string> = {
   'nba': 'https://upload.wikimedia.org/wikipedia/en/thumb/0/03/National_Basketball_Association_logo.svg/105px-National_Basketball_Association_logo.svg.png',
-  'euroleague': 'https://www.euroleaguebasketball.net/wp-content/uploads/2024/04/turkish-airlines-euroleague-stacked.png',
+  'euroleague': 'https://brandcenter.euroleague.net/uploads/2/brand_center_web/492/99//2025-10-01-16-35-9728.jpg',
   'liga acb': 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Liga_Endesa_logo.svg/200px-Liga_Endesa_logo.svg.png',
   'acb': 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Liga_Endesa_logo.svg/200px-Liga_Endesa_logo.svg.png',
   'basketball champions league': 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cc/Basketball_Champions_League_Logo.svg/200px-Basketball_Champions_League_Logo.svg.png',
