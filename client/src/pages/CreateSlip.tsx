@@ -2963,6 +2963,265 @@ function TeamSendingOffRenderer({
   );
 }
 
+// 1st Half - Total Bookings Renderer (Over/Under for first half)
+function FirstHalfTotalBookingsRenderer({ 
+  markets, 
+  fixture, 
+  onSelect,
+  selectedLegs
+}: { 
+  markets: FormattedMarketType[];
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  // Parse markets into Over/Under pairs grouped by line number
+  const parsedOptions = useMemo(() => {
+    const pairs: { line: string; over?: MarketOption; under?: MarketOption }[] = [];
+    const lineMap = new Map<string, { over?: MarketOption; under?: MarketOption }>();
+    
+    markets.forEach(market => {
+      // Extract line from market name
+      const lineMatch = market.name.match(/([\d.]+)\s*$/);
+      if (!lineMatch) {
+        // Try to extract from options
+        market.options.forEach((opt: MarketOption) => {
+          const optLineMatch = opt.label.match(/([\d.]+)/);
+          if (optLineMatch) {
+            const line = optLineMatch[1];
+            if (!lineMap.has(line)) lineMap.set(line, {});
+            const label = opt.label.toLowerCase().trim();
+            if (label.includes('over')) {
+              lineMap.get(line)!.over = { ...opt, label: `1H Over ${line}` };
+            } else if (label.includes('under')) {
+              lineMap.get(line)!.under = { ...opt, label: `1H Under ${line}` };
+            }
+          }
+        });
+        return;
+      }
+      
+      const line = lineMatch[1];
+      if (!lineMap.has(line)) lineMap.set(line, {});
+      
+      market.options.forEach((opt: MarketOption) => {
+        const label = opt.label.toLowerCase().trim();
+        if (label === 'over' || label.includes('over')) {
+          lineMap.get(line)!.over = { ...opt, label: `1H Over ${line}` };
+        } else if (label === 'under' || label.includes('under')) {
+          lineMap.get(line)!.under = { ...opt, label: `1H Under ${line}` };
+        }
+      });
+    });
+    
+    const sortedLines = Array.from(lineMap.keys()).sort((a, b) => parseFloat(a) - parseFloat(b));
+    sortedLines.forEach(line => {
+      const entry = lineMap.get(line)!;
+      if (entry.over || entry.under) {
+        pairs.push({ line, ...entry });
+      }
+    });
+    
+    return pairs;
+  }, [markets]);
+
+  if (parsedOptions.length === 0) return null;
+
+  return (
+    <Accordion type="multiple" defaultValue={["item-1h-total-bookings"]}>
+      <AccordionItem value="item-1h-total-bookings" className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          1st Half - Total Bookings
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+            {parsedOptions.map((pair, idx) => {
+              const overSelected = pair.over ? isOptionSelected(selectedLegs, fixture, pair.over.label) : false;
+              const underSelected = pair.under ? isOptionSelected(selectedLegs, fixture, pair.under.label) : false;
+              
+              return (
+                <div key={idx} className="contents">
+                  {pair.over && (
+                    <Button
+                      variant="outline"
+                      className={getOddsButtonClasses(overSelected)}
+                      onClick={() => onSelect(fixture, pair.over!.selection, pair.over!.odds, pair.over!.label)}
+                      data-testid={`button-1h-bookings-over-${pair.line}`}
+                    >
+                      <span className={`font-medium ${overSelected ? 'text-primary-foreground' : ''}`}>Over {pair.line}</span>
+                      <span className={`font-semibold ${overSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.over.odds.toFixed(2)}</span>
+                    </Button>
+                  )}
+                  {pair.under && (
+                    <Button
+                      variant="outline"
+                      className={getOddsButtonClasses(underSelected)}
+                      onClick={() => onSelect(fixture, pair.under!.selection, pair.under!.odds, pair.under!.label)}
+                      data-testid={`button-1h-bookings-under-${pair.line}`}
+                    >
+                      <span className={`font-medium ${underSelected ? 'text-primary-foreground' : ''}`}>Under {pair.line}</span>
+                      <span className={`font-semibold ${underSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{pair.under.odds.toFixed(2)}</span>
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
+// 1st Half - Sending Off Renderer (Yes/No)
+function FirstHalfSendingOffRenderer({ 
+  market, 
+  fixture, 
+  onSelect,
+  selectedLegs
+}: { 
+  market: FormattedMarketType;
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  const yesOption = market.options.find(o => 
+    o.label.toLowerCase() === 'yes' || o.label.toLowerCase() === 'over 0.5'
+  );
+  const noOption = market.options.find(o => 
+    o.label.toLowerCase() === 'no' || o.label.toLowerCase() === 'under 0.5'
+  );
+
+  if (!yesOption && !noOption) return null;
+
+  const yesLabel = '1st Half Sending Off: Yes';
+  const noLabel = '1st Half Sending Off: No';
+  const yesSelected = yesOption ? isOptionSelected(selectedLegs, fixture, yesLabel) : false;
+  const noSelected = noOption ? isOptionSelected(selectedLegs, fixture, noLabel) : false;
+
+  return (
+    <Accordion type="multiple" defaultValue={["item-1h-sending-off"]}>
+      <AccordionItem value="item-1h-sending-off" className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          1st Half - Sending Off
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          <div className="space-y-2">
+            {yesOption && (
+              <Button
+                variant="outline"
+                className={`w-full justify-between h-auto py-3 ${yesSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                onClick={() => onSelect(fixture, yesOption.selection, yesOption.odds, yesLabel)}
+                data-testid="button-1h-sendingoff-yes"
+              >
+                <span className={`font-medium ${yesSelected ? 'text-primary-foreground' : ''}`}>Yes</span>
+                <span className={`font-semibold ${yesSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{yesOption.odds.toFixed(2)}</span>
+              </Button>
+            )}
+            {noOption && (
+              <Button
+                variant="outline"
+                className={`w-full justify-between h-auto py-3 ${noSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                onClick={() => onSelect(fixture, noOption.selection, noOption.odds, noLabel)}
+                data-testid="button-1h-sendingoff-no"
+              >
+                <span className={`font-medium ${noSelected ? 'text-primary-foreground' : ''}`}>No</span>
+                <span className={`font-semibold ${noSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{noOption.odds.toFixed(2)}</span>
+              </Button>
+            )}
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
+// 1st Half - 1st Booking Renderer (Home/None/Away)
+function FirstHalfFirstBookingRenderer({ 
+  market, 
+  fixture, 
+  onSelect,
+  selectedLegs
+}: { 
+  market: FormattedMarketType;
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  const homeOption = market.options.find(o => 
+    o.label.toLowerCase().includes(fixture.homeTeam.name.toLowerCase()) ||
+    o.label.toLowerCase() === 'home' || 
+    o.label === '1'
+  );
+  const noneOption = market.options.find(o => 
+    o.label.toLowerCase() === 'none' || 
+    o.label.toLowerCase() === 'no booking' ||
+    o.label.toLowerCase() === 'neither'
+  );
+  const awayOption = market.options.find(o => 
+    o.label.toLowerCase().includes(fixture.awayTeam.name.toLowerCase()) ||
+    o.label.toLowerCase() === 'away' || 
+    o.label === '2'
+  );
+
+  if (!homeOption && !noneOption && !awayOption) return null;
+
+  const homeLabel = `1st Half 1st Booking: ${fixture.homeTeam.name}`;
+  const noneLabel = '1st Half 1st Booking: None';
+  const awayLabel = `1st Half 1st Booking: ${fixture.awayTeam.name}`;
+
+  const homeSelected = homeOption ? isOptionSelected(selectedLegs, fixture, homeLabel) : false;
+  const noneSelected = noneOption ? isOptionSelected(selectedLegs, fixture, noneLabel) : false;
+  const awaySelected = awayOption ? isOptionSelected(selectedLegs, fixture, awayLabel) : false;
+
+  return (
+    <Accordion type="multiple" defaultValue={["item-1h-first-booking"]}>
+      <AccordionItem value="item-1h-first-booking" className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          1st Half - 1st Booking
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          <div className="space-y-2">
+            {homeOption && (
+              <Button
+                variant="outline"
+                className={`w-full justify-between h-auto py-3 ${homeSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                onClick={() => onSelect(fixture, homeOption.selection, homeOption.odds, homeLabel)}
+                data-testid="button-1h-first-booking-home"
+              >
+                <span className={`font-medium ${homeSelected ? 'text-primary-foreground' : ''}`}>{fixture.homeTeam.name}</span>
+                <span className={`font-semibold ${homeSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{homeOption.odds.toFixed(2)}</span>
+              </Button>
+            )}
+            {noneOption && (
+              <Button
+                variant="outline"
+                className={`w-full justify-between h-auto py-3 ${noneSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                onClick={() => onSelect(fixture, noneOption.selection, noneOption.odds, noneLabel)}
+                data-testid="button-1h-first-booking-none"
+              >
+                <span className={`font-medium ${noneSelected ? 'text-primary-foreground' : ''}`}>None</span>
+                <span className={`font-semibold ${noneSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{noneOption.odds.toFixed(2)}</span>
+              </Button>
+            )}
+            {awayOption && (
+              <Button
+                variant="outline"
+                className={`w-full justify-between h-auto py-3 ${awaySelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                onClick={() => onSelect(fixture, awayOption.selection, awayOption.odds, awayLabel)}
+                data-testid="button-1h-first-booking-away"
+              >
+                <span className={`font-medium ${awaySelected ? 'text-primary-foreground' : ''}`}>{fixture.awayTeam.name}</span>
+                <span className={`font-semibold ${awaySelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{awayOption.odds.toFixed(2)}</span>
+              </Button>
+            )}
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
 // Team Corners Renderer - displays Home/Away team corner over/under in separate sections
 function TeamCornersRenderer({ 
   homeMarkets,
@@ -4545,9 +4804,14 @@ export default function CreateSlip() {
                               {categorizedMarkets.cards.length > 0 ? (
                                 (() => {
                                   const usedMarketNames = new Set<string>();
+                                  const homeTeamLower = selectedFixture.homeTeam.name.toLowerCase();
+                                  const awayTeamLower = selectedFixture.awayTeam.name.toLowerCase();
                                   
-                                  // Find Total Bookings/Cards markets (over/under lines)
+                                  // === FULL MATCH MARKETS ===
+                                  
+                                  // Find Total Bookings/Cards markets (over/under lines) - exclude 1st/2nd half
                                   const totalBookingsMarkets = categorizedMarkets.cards.filter(m => {
+                                    if (/(1st|2nd|first|second)\s*half/i.test(m.name)) return false;
                                     if (/cards?\s*(over\s*under|o\s*u)\s*[\d.]+|total\s*cards?|total\s*booking/i.test(m.name)) {
                                       usedMarketNames.add(m.name);
                                       return true;
@@ -4555,10 +4819,10 @@ export default function CreateSlip() {
                                     return false;
                                   });
                                   
-                                  // Find 1st Booking market (first yellow card - Home/None/Away)
-                                  // Must have "1st" or "first" AND "booking" or "card", and contain "none" option
+                                  // Find 1st Booking market (first yellow card - Home/None/Away) - exclude 1st/2nd half
                                   const firstBookingMarket = categorizedMarkets.cards.find(m => {
                                     if (usedMarketNames.has(m.name)) return false;
+                                    if (/(1st|2nd|first|second)\s*half/i.test(m.name)) return false;
                                     const isFirstBooking = /(1st|first)\s*(book|card)/i.test(m.name) &&
                                       !/(send|red|dismissal)/i.test(m.name) &&
                                       m.options.some(o => /^(none|no\s*book|neither)$/i.test(o.label.toLowerCase().trim()));
@@ -4576,12 +4840,10 @@ export default function CreateSlip() {
                                     return isBooking1x2;
                                   });
                                   
-                                  // Find Team-specific Sending Off markets FIRST (more specific)
-                                  const homeTeamLower = selectedFixture.homeTeam.name.toLowerCase();
-                                  const awayTeamLower = selectedFixture.awayTeam.name.toLowerCase();
-                                  
+                                  // Find Team-specific Sending Off markets FIRST (more specific) - exclude 1st/2nd half
                                   const homeSendingOffMarket = categorizedMarkets.cards.find(m => {
                                     if (usedMarketNames.has(m.name)) return false;
+                                    if (/(1st|2nd|first|second)\s*half/i.test(m.name)) return false;
                                     const isSendingOff = /send.*(off|ing)|red\s*card|dismissal/i.test(m.name);
                                     const isHomeTeam = m.name.toLowerCase().includes(homeTeamLower) || 
                                       (m.name.toLowerCase().includes('home') && !m.name.toLowerCase().includes(awayTeamLower));
@@ -4594,6 +4856,7 @@ export default function CreateSlip() {
                                   
                                   const awaySendingOffMarket = categorizedMarkets.cards.find(m => {
                                     if (usedMarketNames.has(m.name)) return false;
+                                    if (/(1st|2nd|first|second)\s*half/i.test(m.name)) return false;
                                     const isSendingOff = /send.*(off|ing)|red\s*card|dismissal/i.test(m.name);
                                     const isAwayTeam = m.name.toLowerCase().includes(awayTeamLower) || 
                                       (m.name.toLowerCase().includes('away') && !m.name.toLowerCase().includes(homeTeamLower));
@@ -4604,9 +4867,10 @@ export default function CreateSlip() {
                                     return false;
                                   });
                                   
-                                  // Find generic Sending Off/Red Card market (for overall match) - LAST
+                                  // Find generic Sending Off/Red Card market (for overall match) - exclude 1st/2nd half
                                   const sendingOffMarket = categorizedMarkets.cards.find(m => {
                                     if (usedMarketNames.has(m.name)) return false;
+                                    if (/(1st|2nd|first|second)\s*half/i.test(m.name)) return false;
                                     const isGenericSendingOff = /send.*(off|ing)|red\s*card|dismissal|straight\s*red/i.test(m.name) &&
                                       !m.name.toLowerCase().includes(homeTeamLower) &&
                                       !m.name.toLowerCase().includes(awayTeamLower) &&
@@ -4616,8 +4880,43 @@ export default function CreateSlip() {
                                     return isGenericSendingOff;
                                   });
                                   
+                                  // === 1ST HALF MARKETS ===
+                                  
+                                  // Find 1st Half - Total Bookings (over/under)
+                                  const firstHalfTotalBookingsMarkets = categorizedMarkets.cards.filter(m => {
+                                    if (usedMarketNames.has(m.name)) return false;
+                                    if (/(1st|first)\s*half/i.test(m.name) && /total\s*book|book.*total|cards?\s*(over|under)/i.test(m.name)) {
+                                      usedMarketNames.add(m.name);
+                                      return true;
+                                    }
+                                    return false;
+                                  });
+                                  
+                                  // Find 1st Half - Sending Off (Yes/No)
+                                  const firstHalfSendingOffMarket = categorizedMarkets.cards.find(m => {
+                                    if (usedMarketNames.has(m.name)) return false;
+                                    const isFirstHalfSendingOff = /(1st|first)\s*half/i.test(m.name) && 
+                                      /send.*(off|ing)|red\s*card|dismissal/i.test(m.name) &&
+                                      !m.name.toLowerCase().includes(homeTeamLower) &&
+                                      !m.name.toLowerCase().includes(awayTeamLower);
+                                    if (isFirstHalfSendingOff) usedMarketNames.add(m.name);
+                                    return isFirstHalfSendingOff;
+                                  });
+                                  
+                                  // Find 1st Half - 1st Booking (Home/None/Away)
+                                  const firstHalfFirstBookingMarket = categorizedMarkets.cards.find(m => {
+                                    if (usedMarketNames.has(m.name)) return false;
+                                    const isFirstHalfFirstBooking = /(1st|first)\s*half/i.test(m.name) && 
+                                      /(1st|first)\s*(book|card)/i.test(m.name) &&
+                                      !/(send|red|dismissal)/i.test(m.name) &&
+                                      m.options.some(o => /^(none|no\s*book|neither)$/i.test(o.label.toLowerCase().trim()));
+                                    if (isFirstHalfFirstBooking) usedMarketNames.add(m.name);
+                                    return isFirstHalfFirstBooking;
+                                  });
+                                  
                                   const hasTeamSendingOff = homeSendingOffMarket || awaySendingOffMarket;
-                                  const hasContent = totalBookingsMarkets.length > 0 || firstBookingMarket || booking1x2Market || sendingOffMarket || hasTeamSendingOff;
+                                  const hasFirstHalfContent = firstHalfTotalBookingsMarkets.length > 0 || firstHalfSendingOffMarket || firstHalfFirstBookingMarket;
+                                  const hasContent = totalBookingsMarkets.length > 0 || firstBookingMarket || booking1x2Market || sendingOffMarket || hasTeamSendingOff || hasFirstHalfContent;
                                   
                                   if (!hasContent) {
                                     return (
@@ -4629,6 +4928,7 @@ export default function CreateSlip() {
                                   
                                   return (
                                     <>
+                                      {/* Full Match Markets */}
                                       {firstBookingMarket && (
                                         <FirstBookingRenderer
                                           market={firstBookingMarket}
@@ -4665,6 +4965,32 @@ export default function CreateSlip() {
                                         <TeamSendingOffRenderer
                                           homeMarket={homeSendingOffMarket}
                                           awayMarket={awaySendingOffMarket}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
+                                      
+                                      {/* 1st Half Markets */}
+                                      {firstHalfTotalBookingsMarkets.length > 0 && (
+                                        <FirstHalfTotalBookingsRenderer
+                                          markets={firstHalfTotalBookingsMarkets}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
+                                      {firstHalfSendingOffMarket && (
+                                        <FirstHalfSendingOffRenderer
+                                          market={firstHalfSendingOffMarket}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
+                                      {firstHalfFirstBookingMarket && (
+                                        <FirstHalfFirstBookingRenderer
+                                          market={firstHalfFirstBookingMarket}
                                           fixture={selectedFixture}
                                           onSelect={handleOddsClick}
                                           selectedLegs={legs}
