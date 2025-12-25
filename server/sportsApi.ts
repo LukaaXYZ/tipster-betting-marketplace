@@ -1426,17 +1426,17 @@ export async function getTopBasketballLeagues(): Promise<TransformedLeague[]> {
     return [];
   }
 
-  // Top basketball leagues by popularity
+  // Top basketball leagues by popularity (curated list)
   const allowedLeagues = [
     { name: 'NBA', country: 'USA' },
-    { name: 'NCAA', country: 'USA' },
     { name: 'Euroleague', country: 'eurocups' },
     { name: 'EuroLeague', country: 'eurocups' },
     { name: 'ACB', country: 'Spain' },
-    { name: 'BBL', country: 'Germany' },
-    { name: 'LNB', country: 'France' },
-    { name: 'Serie A', country: 'Italy' },
-    { name: 'NBL', country: 'Australia' },
+    { name: 'Liga ACB', country: 'Spain' },
+    { name: 'Basketball Champions League', country: 'eurocups' },
+    { name: 'BCL', country: 'eurocups' },
+    { name: 'FIBA Europe Cup', country: 'eurocups' },
+    { name: 'Europe Cup', country: 'eurocups' },
   ];
 
   return leagues
