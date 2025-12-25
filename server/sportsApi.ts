@@ -40,6 +40,9 @@ interface Fixture {
   event_stadium: string;
   home_team_logo: string;
   away_team_logo: string;
+  // Basketball uses different field names for logos
+  event_home_team_logo?: string;
+  event_away_team_logo?: string;
   event_country_key: string;
   league_logo: string;
   country_logo: string;
@@ -219,6 +222,10 @@ function getTeamAbbr(name: string): string {
 export function transformFixture(fixture: Fixture): TransformedFixture {
   const eventDate = new Date(`${fixture.event_date}T${fixture.event_time}:00Z`);
   
+  // Handle both soccer (home_team_logo) and basketball (event_home_team_logo) field names
+  const homeLogo = fixture.home_team_logo || fixture.event_home_team_logo || '';
+  const awayLogo = fixture.away_team_logo || fixture.event_away_team_logo || '';
+  
   return {
     id: String(fixture.event_key),
     date: eventDate.toLocaleDateString('en-US', { 
@@ -234,12 +241,12 @@ export function transformFixture(fixture: Fixture): TransformedFixture {
     }),
     homeTeam: {
       name: fixture.event_home_team,
-      logo: fixture.home_team_logo || '',
+      logo: homeLogo,
       abbr: getTeamAbbr(fixture.event_home_team),
     },
     awayTeam: {
       name: fixture.event_away_team,
-      logo: fixture.away_team_logo || '',
+      logo: awayLogo,
       abbr: getTeamAbbr(fixture.event_away_team),
     },
     league: fixture.league_name,
