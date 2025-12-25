@@ -3412,6 +3412,373 @@ function FirstHalfTeamSendingOffRenderer({
   );
 }
 
+// Basketball Winner (Incl. Overtime) Renderer - Stake.com style
+function BasketballWinnerRenderer({
+  market,
+  fixture,
+  onSelect,
+  selectedLegs
+}: {
+  market: FormattedMarketType;
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  const homeOption = market.options.find(o => /home/i.test(o.label));
+  const awayOption = market.options.find(o => /away/i.test(o.label));
+
+  if (!homeOption && !awayOption) return null;
+
+  const homeLabel = `Winner: ${fixture.homeTeam.name}`;
+  const awayLabel = `Winner: ${fixture.awayTeam.name}`;
+  const homeSelected = homeOption ? isOptionSelected(selectedLegs, fixture, homeLabel) : false;
+  const awaySelected = awayOption ? isOptionSelected(selectedLegs, fixture, awayLabel) : false;
+
+  return (
+    <Accordion type="multiple" defaultValue={["item-basketball-winner"]}>
+      <AccordionItem value="item-basketball-winner" className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          Winner (Incl. Overtime)
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          <div className="grid grid-cols-2 gap-2">
+            {homeOption && (
+              <Button
+                variant="outline"
+                className={`w-full justify-between h-auto py-4 px-4 ${homeSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                onClick={() => onSelect(fixture, homeOption.selection, homeOption.odds, homeLabel)}
+                data-testid="button-basketball-winner-home"
+              >
+                <span className={`font-medium text-sm truncate mr-2 ${homeSelected ? 'text-primary-foreground' : ''}`}>{fixture.homeTeam.name}</span>
+                <span className={`font-semibold ${homeSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{homeOption.odds.toFixed(2)}</span>
+              </Button>
+            )}
+            {awayOption && (
+              <Button
+                variant="outline"
+                className={`w-full justify-between h-auto py-4 px-4 ${awaySelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                onClick={() => onSelect(fixture, awayOption.selection, awayOption.odds, awayLabel)}
+                data-testid="button-basketball-winner-away"
+              >
+                <span className={`font-medium text-sm truncate mr-2 ${awaySelected ? 'text-primary-foreground' : ''}`}>{fixture.awayTeam.name}</span>
+                <span className={`font-semibold ${awaySelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{awayOption.odds.toFixed(2)}</span>
+              </Button>
+            )}
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
+// Basketball Handicap (Incl. Overtime) Renderer - Stake.com table style
+function BasketballHandicapRenderer({
+  market,
+  fixture,
+  onSelect,
+  selectedLegs
+}: {
+  market: FormattedMarketType;
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  const [viewMode, setViewMode] = useState<'table' | 'all'>('table');
+
+  // Parse handicap options into home/away pairs by line
+  const lineMap = useMemo(() => {
+    const map = new Map<number, { home?: MarketOption; away?: MarketOption }>();
+    
+    market.options.forEach(opt => {
+      const isHome = /home/i.test(opt.label);
+      const isAway = /away/i.test(opt.label);
+      const lineMatch = opt.label.match(/([+-]?\d+(?:\.5)?)/);
+      
+      if (lineMatch) {
+        const line = parseFloat(lineMatch[1]);
+        if (!map.has(line)) {
+          map.set(line, {});
+        }
+        const entry = map.get(line)!;
+        if (isHome) {
+          entry.home = opt;
+        } else if (isAway) {
+          entry.away = opt;
+        }
+      }
+    });
+
+    return map;
+  }, [market.options]);
+
+  // Sort lines - negative lines first (home favorites), then positive
+  const sortedLines = useMemo(() => {
+    return Array.from(lineMap.keys()).sort((a, b) => a - b);
+  }, [lineMap]);
+
+  // Separate home lines (negative) and away lines (positive)
+  const homeLines = sortedLines.filter(line => line <= 0);
+  const awayLines = sortedLines.filter(line => line > 0);
+
+  if (sortedLines.length === 0) return null;
+
+  const formatLine = (line: number) => (line >= 0 ? `+${line}` : `${line}`);
+
+  return (
+    <Accordion type="multiple" defaultValue={["item-basketball-handicap"]}>
+      <AccordionItem value="item-basketball-handicap" className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          <div className="flex items-center justify-between w-full pr-2">
+            <span>Handicap (Incl. Overtime)</span>
+            <div className="flex items-center gap-2 text-sm" onClick={(e) => e.stopPropagation()}>
+              <button
+                className={`px-2 py-1 rounded ${viewMode === 'table' ? 'text-foreground' : 'text-muted-foreground'}`}
+                onClick={() => setViewMode('table')}
+              >
+                Table
+              </button>
+              <button
+                className={`px-2 py-1 rounded ${viewMode === 'all' ? 'text-foreground' : 'text-muted-foreground'}`}
+                onClick={() => setViewMode('all')}
+              >
+                All
+              </button>
+            </div>
+          </div>
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          {viewMode === 'table' ? (
+            <div className="grid grid-cols-2 gap-4">
+              {/* Home Team Column */}
+              <div className="space-y-2">
+                <div className="text-center text-sm font-medium text-muted-foreground pb-2">
+                  {fixture.homeTeam.name}
+                </div>
+                {homeLines.map(line => {
+                  const entry = lineMap.get(line);
+                  if (!entry?.home) return null;
+                  const label = `Handicap: ${fixture.homeTeam.name} ${formatLine(line)}`;
+                  const isSelected = isOptionSelected(selectedLegs, fixture, label);
+                  return (
+                    <Button
+                      key={line}
+                      variant="outline"
+                      className={`w-full justify-between h-auto py-3 ${isSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                      onClick={() => onSelect(fixture, entry.home!.selection, entry.home!.odds, label)}
+                      data-testid={`button-handicap-home-${line}`}
+                    >
+                      <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{formatLine(line)}</span>
+                      <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{entry.home.odds.toFixed(2)}</span>
+                    </Button>
+                  );
+                })}
+              </div>
+              {/* Away Team Column */}
+              <div className="space-y-2">
+                <div className="text-center text-sm font-medium text-muted-foreground pb-2">
+                  {fixture.awayTeam.name}
+                </div>
+                {awayLines.map(line => {
+                  const entry = lineMap.get(line);
+                  if (!entry?.away) return null;
+                  const awayLine = -line; // Display opposite line for away
+                  const label = `Handicap: ${fixture.awayTeam.name} ${formatLine(awayLine)}`;
+                  const isSelected = isOptionSelected(selectedLegs, fixture, label);
+                  return (
+                    <Button
+                      key={line}
+                      variant="outline"
+                      className={`w-full justify-between h-auto py-3 ${isSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                      onClick={() => onSelect(fixture, entry.away!.selection, entry.away!.odds, label)}
+                      data-testid={`button-handicap-away-${line}`}
+                    >
+                      <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{formatLine(awayLine)}</span>
+                      <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{entry.away.odds.toFixed(2)}</span>
+                    </Button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+              {market.options.map((opt, idx) => {
+                const lineMatch = opt.label.match(/([+-]?\d+(?:\.5)?)/);
+                const line = lineMatch ? lineMatch[1] : '';
+                const isHome = /home/i.test(opt.label);
+                const teamName = isHome ? fixture.homeTeam.name : fixture.awayTeam.name;
+                const label = `Handicap: ${teamName} ${line}`;
+                const isSelected = isOptionSelected(selectedLegs, fixture, label);
+                return (
+                  <Button
+                    key={idx}
+                    variant="outline"
+                    className={getOddsButtonClasses(isSelected)}
+                    onClick={() => onSelect(fixture, opt.selection, opt.odds, label)}
+                    data-testid={`button-handicap-all-${idx}`}
+                  >
+                    <span className="font-medium text-sm">{teamName.split(' ').pop()} {line}</span>
+                    <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
+// Basketball Total Points Renderer - Over/Under totals
+function BasketballTotalsRenderer({
+  market,
+  fixture,
+  onSelect,
+  selectedLegs
+}: {
+  market: FormattedMarketType;
+  fixture: ApiFixture;
+  onSelect: (fixture: ApiFixture, selection: string, odds: number, label: string) => void;
+  selectedLegs: BetLeg[];
+}) {
+  const [viewMode, setViewMode] = useState<'table' | 'all'>('table');
+
+  // Parse over/under options into pairs by line
+  const lineMap = useMemo(() => {
+    const map = new Map<number, { over?: MarketOption; under?: MarketOption }>();
+    
+    market.options.forEach(opt => {
+      const isOver = /over/i.test(opt.label);
+      const isUnder = /under/i.test(opt.label);
+      const lineMatch = opt.label.match(/(\d+(?:\.5)?)/);
+      
+      if (lineMatch) {
+        const line = parseFloat(lineMatch[1]);
+        if (!map.has(line)) {
+          map.set(line, {});
+        }
+        const entry = map.get(line)!;
+        if (isOver) {
+          entry.over = opt;
+        } else if (isUnder) {
+          entry.under = opt;
+        }
+      }
+    });
+
+    return map;
+  }, [market.options]);
+
+  // Sort lines by value
+  const sortedLines = useMemo(() => {
+    return Array.from(lineMap.keys()).sort((a, b) => a - b);
+  }, [lineMap]);
+
+  if (sortedLines.length === 0) return null;
+
+  return (
+    <Accordion type="multiple" defaultValue={["item-basketball-totals"]}>
+      <AccordionItem value="item-basketball-totals" className="border rounded-lg mb-3 px-4">
+        <AccordionTrigger className="text-base font-semibold hover:no-underline py-4">
+          <div className="flex items-center justify-between w-full pr-2">
+            <span>Total Points (Incl. Overtime)</span>
+            <div className="flex items-center gap-2 text-sm" onClick={(e) => e.stopPropagation()}>
+              <button
+                className={`px-2 py-1 rounded ${viewMode === 'table' ? 'text-foreground' : 'text-muted-foreground'}`}
+                onClick={() => setViewMode('table')}
+              >
+                Table
+              </button>
+              <button
+                className={`px-2 py-1 rounded ${viewMode === 'all' ? 'text-foreground' : 'text-muted-foreground'}`}
+                onClick={() => setViewMode('all')}
+              >
+                All
+              </button>
+            </div>
+          </div>
+        </AccordionTrigger>
+        <AccordionContent className="pb-4">
+          {viewMode === 'table' ? (
+            <div className="grid grid-cols-2 gap-4">
+              {/* Over Column */}
+              <div className="space-y-2">
+                <div className="text-center text-sm font-medium text-muted-foreground pb-2">
+                  Over
+                </div>
+                {sortedLines.map(line => {
+                  const entry = lineMap.get(line);
+                  if (!entry?.over) return null;
+                  const label = `Total Points: Over ${line}`;
+                  const isSelected = isOptionSelected(selectedLegs, fixture, label);
+                  return (
+                    <Button
+                      key={`over-${line}`}
+                      variant="outline"
+                      className={`w-full justify-between h-auto py-3 ${isSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                      onClick={() => onSelect(fixture, entry.over!.selection, entry.over!.odds, label)}
+                      data-testid={`button-totals-over-${line}`}
+                    >
+                      <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{line}</span>
+                      <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{entry.over.odds.toFixed(2)}</span>
+                    </Button>
+                  );
+                })}
+              </div>
+              {/* Under Column */}
+              <div className="space-y-2">
+                <div className="text-center text-sm font-medium text-muted-foreground pb-2">
+                  Under
+                </div>
+                {sortedLines.map(line => {
+                  const entry = lineMap.get(line);
+                  if (!entry?.under) return null;
+                  const label = `Total Points: Under ${line}`;
+                  const isSelected = isOptionSelected(selectedLegs, fixture, label);
+                  return (
+                    <Button
+                      key={`under-${line}`}
+                      variant="outline"
+                      className={`w-full justify-between h-auto py-3 ${isSelected ? 'bg-primary text-primary-foreground border-primary' : ''}`}
+                      onClick={() => onSelect(fixture, entry.under!.selection, entry.under!.odds, label)}
+                      data-testid={`button-totals-under-${line}`}
+                    >
+                      <span className={`font-medium ${isSelected ? 'text-primary-foreground' : ''}`}>{line}</span>
+                      <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{entry.under.odds.toFixed(2)}</span>
+                    </Button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+              {market.options.map((opt, idx) => {
+                const lineMatch = opt.label.match(/(\d+(?:\.5)?)/);
+                const line = lineMatch ? lineMatch[1] : '';
+                const isOver = /over/i.test(opt.label);
+                const label = `Total Points: ${isOver ? 'Over' : 'Under'} ${line}`;
+                const isSelected = isOptionSelected(selectedLegs, fixture, label);
+                return (
+                  <Button
+                    key={idx}
+                    variant="outline"
+                    className={getOddsButtonClasses(isSelected)}
+                    onClick={() => onSelect(fixture, opt.selection, opt.odds, label)}
+                    data-testid={`button-totals-all-${idx}`}
+                  >
+                    <span className="font-medium text-sm">{isOver ? 'O' : 'U'} {line}</span>
+                    <span className={`font-semibold ${isSelected ? 'text-primary-foreground' : 'text-black dark:text-primary'}`}>{opt.odds.toFixed(2)}</span>
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  );
+}
+
 // Team Corners Renderer - displays Home/Away team corner over/under in separate sections
 function TeamCornersRenderer({ 
   homeMarkets,
@@ -4752,16 +5119,112 @@ export default function CreateSlip() {
                           {/* Tabs for bet categories */}
                           <Tabs value={betCategory} onValueChange={setBetCategory}>
                             <TabsList className="w-full justify-start overflow-x-auto flex-wrap h-auto gap-1">
-                              <TabsTrigger value="main" data-testid="tab-main">Main</TabsTrigger>
-                              <TabsTrigger value="goals" data-testid="tab-goals">Goals</TabsTrigger>
-                              <TabsTrigger value="corners" data-testid="tab-corners">Corners</TabsTrigger>
-                              <TabsTrigger value="cards" data-testid="tab-cards">Cards</TabsTrigger>
-                              {categorizedMarkets.other.length > 0 && (
-                                <TabsTrigger value="other" data-testid="tab-other">Other</TabsTrigger>
+                              {isBasketballLeagueSelected ? (
+                                <>
+                                  <TabsTrigger value="main" data-testid="tab-main">Main</TabsTrigger>
+                                  <TabsTrigger value="points" data-testid="tab-points">Points</TabsTrigger>
+                                </>
+                              ) : (
+                                <>
+                                  <TabsTrigger value="main" data-testid="tab-main">Main</TabsTrigger>
+                                  <TabsTrigger value="goals" data-testid="tab-goals">Goals</TabsTrigger>
+                                  <TabsTrigger value="corners" data-testid="tab-corners">Corners</TabsTrigger>
+                                  <TabsTrigger value="cards" data-testid="tab-cards">Cards</TabsTrigger>
+                                  {categorizedMarkets.other.length > 0 && (
+                                    <TabsTrigger value="other" data-testid="tab-other">Other</TabsTrigger>
+                                  )}
+                                </>
                               )}
                             </TabsList>
 
-                            {/* Main Markets Tab - Stake-like layout */}
+                            {/* Basketball Main Tab */}
+                            {isBasketballLeagueSelected && (
+                              <TabsContent value="main" className="mt-4 space-y-2">
+                                {oddsLoading ? (
+                                  <div className="space-y-4">
+                                    {[1, 2, 3].map((i) => (
+                                      <Skeleton key={i} className="h-24 w-full" />
+                                    ))}
+                                  </div>
+                                ) : (() => {
+                                  const basketballMarkets = fullOddsData?.odds?.markets || [];
+                                  const winnerMarket = basketballMarkets.find((m: FormattedMarketType) => /winner/i.test(m.name));
+                                  const spreadMarket = basketballMarkets.find((m: FormattedMarketType) => /spread|handicap/i.test(m.name));
+                                  
+                                  if (!winnerMarket && !spreadMarket) {
+                                    return (
+                                      <div className="text-center py-8 space-y-3" data-testid="no-odds-message">
+                                        <div className="text-muted-foreground">
+                                          <Loader2 className="h-8 w-8 mx-auto mb-3 opacity-50" />
+                                          <p className="font-medium">Odds Not Available</p>
+                                          <p className="text-sm mt-1">Live odds for this match are not yet published.</p>
+                                        </div>
+                                      </div>
+                                    );
+                                  }
+                                  
+                                  return (
+                                    <>
+                                      {winnerMarket && (
+                                        <BasketballWinnerRenderer
+                                          market={winnerMarket}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
+                                      {spreadMarket && (
+                                        <BasketballHandicapRenderer
+                                          market={spreadMarket}
+                                          fixture={selectedFixture}
+                                          onSelect={handleOddsClick}
+                                          selectedLegs={legs}
+                                        />
+                                      )}
+                                    </>
+                                  );
+                                })()}
+                              </TabsContent>
+                            )}
+
+                            {/* Basketball Points Tab */}
+                            {isBasketballLeagueSelected && (
+                              <TabsContent value="points" className="mt-4 space-y-2">
+                                {oddsLoading ? (
+                                  <div className="space-y-4">
+                                    {[1, 2, 3].map((i) => (
+                                      <Skeleton key={i} className="h-24 w-full" />
+                                    ))}
+                                  </div>
+                                ) : (() => {
+                                  const basketballMarkets = fullOddsData?.odds?.markets || [];
+                                  const totalsMarket = basketballMarkets.find((m: FormattedMarketType) => /total.*point/i.test(m.name));
+                                  
+                                  if (!totalsMarket) {
+                                    return (
+                                      <div className="text-center py-8 space-y-3" data-testid="no-points-message">
+                                        <div className="text-muted-foreground">
+                                          <p className="font-medium">No Points Markets Available</p>
+                                          <p className="text-sm mt-1">Total points markets are not yet published for this match.</p>
+                                        </div>
+                                      </div>
+                                    );
+                                  }
+                                  
+                                  return (
+                                    <BasketballTotalsRenderer
+                                      market={totalsMarket}
+                                      fixture={selectedFixture}
+                                      onSelect={handleOddsClick}
+                                      selectedLegs={legs}
+                                    />
+                                  );
+                                })()}
+                              </TabsContent>
+                            )}
+
+                            {/* Soccer Main Markets Tab - Stake-like layout */}
+                            {!isBasketballLeagueSelected && (
                             <TabsContent value="main" className="mt-4 space-y-2">
                               {oddsLoading ? (
                                 <div className="space-y-4">
@@ -4795,6 +5258,7 @@ export default function CreateSlip() {
                                 </div>
                               )}
                             </TabsContent>
+                            )}
 
                             {/* Goals Markets Tab - Stake.com style layouts */}
                             <TabsContent value="goals" className="mt-4 space-y-0">
