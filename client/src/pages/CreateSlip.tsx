@@ -80,8 +80,8 @@ interface BetLeg {
 const BASKETBALL_LEAGUE_LOGOS: Record<string, string> = {
   'nba': 'https://upload.wikimedia.org/wikipedia/en/thumb/0/03/National_Basketball_Association_logo.svg/105px-National_Basketball_Association_logo.svg.png',
   'euroleague': 'https://brandcenter.euroleague.net/uploads/2/brand_center_web/492/99//2025-10-01-16-35-9728.jpg',
-  'liga acb': 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Liga_Endesa_logo.svg/200px-Liga_Endesa_logo.svg.png',
-  'acb': 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Liga_Endesa_logo.svg/200px-Liga_Endesa_logo.svg.png',
+  'liga acb': 'https://images.seeklogo.com/logo-png/0/1/acb-logo-png_seeklogo-2398.png',
+  'acb': 'https://images.seeklogo.com/logo-png/0/1/acb-logo-png_seeklogo-2398.png',
   'basketball champions league': 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cc/Basketball_Champions_League_Logo.svg/200px-Basketball_Champions_League_Logo.svg.png',
   'fiba europe cup': 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/FIBA_Europe_Cup.svg/200px-FIBA_Europe_Cup.svg.png',
 };
