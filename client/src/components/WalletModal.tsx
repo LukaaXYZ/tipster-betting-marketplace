@@ -58,9 +58,10 @@ export function WalletModal() {
   const [withdrawAddress, setWithdrawAddress] = useState("");
   const [copied, setCopied] = useState(false);
 
+  // Always fetch balance for the header button display
   const { data: walletData, isLoading: walletLoading } = useQuery<{ wallet: { balance: number; cryptoBalances?: Record<string, number> } }>({
     queryKey: ["/api/user/wallet"],
-    enabled: open,
+    refetchInterval: 30000, // Refresh every 30 seconds
   });
 
   const { data: currenciesData } = useQuery<{ currencies: Currency[]; configuredCount: number }>({

@@ -41,7 +41,11 @@ export async function syncDeposits(): Promise<SyncResult> {
           continue;
         }
         
-        for (const tx of txResponse.data) {
+        // Handle both array and object responses
+        const txList = Array.isArray(txResponse.data) ? txResponse.data : [];
+        if (txList.length === 0) continue;
+        
+        for (const tx of txList) {
           if (tx.type !== "receive") continue;
           
           const existing = await storage.getTransactionByCoinremitterId(tx.id);
