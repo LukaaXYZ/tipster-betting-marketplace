@@ -894,6 +894,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // === AUTHENTICATED ENDPOINTS ===
 
+  // Update username
+  app.patch("/api/user/username", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { username } = req.body;
+      
+      // Validate username
+      if (!username || typeof username !== 'string') {
+        return res.status(400).json({ error: "Username is required" });
+      }
+      
+      const trimmedUsername = username.trim();
+      
+      // Username validation rules
+      if (trimmedUsername.length < 3) {
+        return res.status(400).json({ error: "Username must be at least 3 characters" });
+      }
+      if (trimmedUsername.length > 20) {
+        return res.status(400).json({ error: "Username must be at most 20 characters" });
+      }
+      if (!/^[a-zA-Z0-9_]+$/.test(trimmedUsername)) {
+        return res.status(400).json({ error: "Username can only contain letters, numbers, and underscores" });
+      }
+      
+      // Check if username is already taken
+      const existingUser = await authStorage.getUserByUsername(trimmedUsername);
+      if (existingUser && existingUser.id !== userId) {
+        return res.status(400).json({ error: "Username is already taken" });
+      }
+      
+      // Update username
+      const updatedUser = await authStorage.updateUsername(userId, trimmedUsername);
+      
+      if (!updatedUser) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      return res.json({ 
+        success: true, 
+        username: updatedUser.username,
+        message: "Username updated successfully" 
+      });
+    } catch (error) {
+      console.error("Update username error:", error);
+      return res.status(500).json({ error: "Failed to update username" });
+    }
+  });
+
   // Get authenticated user's wallet (links visitor wallet to user account)
   app.get("/api/user/wallet", isAuthenticated, async (req: any, res) => {
     try {
@@ -1129,6 +1177,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user.claims.sub;
       
+      // Check if user has a username set
+      const user = await authStorage.getUser(userId);
+      if (!user?.username) {
+        return res.status(400).json({ 
+          error: "Username required",
+          message: "Please set a username in your profile settings before creating bet slips."
+        });
+      }
+      
       const result = insertBetSlipSchema.safeParse({
         ...req.body,
         userId,
@@ -1172,22 +1229,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
       const betSlips = await storage.getPublicBetSlips(limit);
       
-      // Helper to get display name with fallbacks
-      const getDisplayName = (user: any): string => {
-        if (user?.username) return user.username;
-        if (user?.firstName && user?.lastName) return `${user.firstName} ${user.lastName}`;
-        if (user?.firstName) return user.firstName;
-        if (user?.email) return user.email.split('@')[0];
-        return "Anonymous";
-      };
-      
       // Enrich bet slips with creator username
       const enrichedSlips = await Promise.all(
         betSlips.map(async (slip) => {
           const creator = await authStorage.getUser(slip.userId);
           return {
             ...slip,
-            creatorUsername: getDisplayName(creator),
+            creatorUsername: creator?.username || "Anonymous",
           };
         })
       );
@@ -1209,20 +1257,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Bet slip not found" });
       }
       
-      // Helper to get display name with fallbacks
-      const getDisplayName = (user: any): string => {
-        if (user?.username) return user.username;
-        if (user?.firstName && user?.lastName) return `${user.firstName} ${user.lastName}`;
-        if (user?.firstName) return user.firstName;
-        if (user?.email) return user.email.split('@')[0];
-        return "Anonymous";
-      };
-      
       // Enrich with creator username
       const creator = await authStorage.getUser(betSlip.userId);
       const enrichedSlip = {
         ...betSlip,
-        creatorUsername: getDisplayName(creator),
+        creatorUsername: creator?.username || "Anonymous",
       };
       
       return res.json({ betSlip: enrichedSlip });

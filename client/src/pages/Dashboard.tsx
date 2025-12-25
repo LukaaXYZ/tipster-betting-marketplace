@@ -26,6 +26,7 @@ export default function Dashboard() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [deleteSlipId, setDeleteSlipId] = useState<string | null>(null);
+  const [editableUsername, setEditableUsername] = useState("");
   const getInitialTab = () => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -70,12 +71,40 @@ export default function Dashboard() {
     ? (user?.username || `${user?.firstName}${user?.lastName ? ` ${user?.lastName}` : ''}`)
     : 'User';
 
+  // Update username mutation
+  const updateUsernameMutation = useMutation({
+    mutationFn: async (newUsername: string) => {
+      const response = await apiRequest('PATCH', '/api/user/username', { username: newUsername });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+      toast({
+        title: "Username updated",
+        description: "Your username has been saved successfully",
+      });
+      setIsSettingsOpen(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to update username",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSaveSettings = () => {
-    toast({
-      title: "Settings Saved",
-      description: "Your settings have been updated successfully",
-    });
-    setIsSettingsOpen(false);
+    const trimmedUsername = editableUsername.trim();
+    if (trimmedUsername && trimmedUsername !== user?.username) {
+      updateUsernameMutation.mutate(trimmedUsername);
+    } else {
+      toast({
+        title: "Settings Saved",
+        description: "Your settings have been updated successfully",
+      });
+      setIsSettingsOpen(false);
+    }
   };
   
   // Redirect to login if not authenticated
@@ -365,7 +394,12 @@ export default function Dashboard() {
 
 
       {/* Settings Dialog */}
-      <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
+      <Dialog open={isSettingsOpen} onOpenChange={(open) => {
+        setIsSettingsOpen(open);
+        if (open) {
+          setEditableUsername(user?.username || "");
+        }
+      }}>
         <DialogContent 
           className="max-w-2xl max-h-[90vh] overflow-y-auto" 
           data-testid="dialog-dashboard-settings"
@@ -396,7 +430,9 @@ export default function Dashboard() {
                   <Label htmlFor="dashboard-settings-username">Username</Label>
                   <Input
                     id="dashboard-settings-username"
-                    defaultValue={username}
+                    value={editableUsername}
+                    onChange={(e) => setEditableUsername(e.target.value)}
+                    placeholder="Enter your username"
                     data-testid="input-dashboard-settings-username"
                   />
                 </div>
@@ -479,8 +515,19 @@ export default function Dashboard() {
               <Button variant="outline" onClick={() => setIsSettingsOpen(false)} data-testid="button-dashboard-cancel-settings">
                 Cancel
               </Button>
-              <Button onClick={handleSaveSettings} data-testid="button-dashboard-save-settings">
-                Save Changes
+              <Button 
+                onClick={handleSaveSettings} 
+                disabled={updateUsernameMutation.isPending}
+                data-testid="button-dashboard-save-settings"
+              >
+                {updateUsernameMutation.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Changes"
+                )}
               </Button>
             </div>
           </div>

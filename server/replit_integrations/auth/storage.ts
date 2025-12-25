@@ -9,6 +9,7 @@ export interface IAuthStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
   createUser(userData: { email: string; username: string; passwordHash: string; dateOfBirth?: string }): Promise<User>;
+  updateUsername(userId: string, username: string): Promise<User | undefined>;
 }
 
 class AuthStorage implements IAuthStorage {
@@ -46,6 +47,15 @@ class AuthStorage implements IAuthStorage {
     const [user] = await db
       .insert(users)
       .values(userData)
+      .returning();
+    return user;
+  }
+
+  async updateUsername(userId: string, username: string): Promise<User | undefined> {
+    const [user] = await db
+      .update(users)
+      .set({ username, updatedAt: new Date() })
+      .where(eq(users.id, userId))
       .returning();
     return user;
   }
