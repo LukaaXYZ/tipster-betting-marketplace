@@ -278,6 +278,13 @@ export default function Explore() {
     return status?.status === 'live';
   };
   
+  // Helper function to format date without day name (e.g., "Mon, Dec 30, 2024 8:00 PM" -> "Dec 30, 2024 8:00 PM")
+  const formatGameTime = (dateStr: string | undefined) => {
+    if (!dateStr) return '';
+    // Remove day name and comma (e.g., "Mon, " or "Monday, ")
+    return dateStr.replace(/^[A-Za-z]+,\s*/, '');
+  };
+  
   // Helper function to get match status badge
   const getMatchStatusBadge = (fixtureId: string) => {
     const status = fixtureStatusMap[fixtureId];
@@ -557,11 +564,11 @@ export default function Explore() {
                         <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap pb-2">
                           <div className="flex items-center gap-1">
                             <Clock className="h-4 w-4" />
-                            <span>First game: {slip.matchups[0].startTime}</span>
+                            <span>First game: {formatGameTime(slip.matchups[0].startTime)}</span>
                           </div>
                           <div className="flex items-center gap-1">
                             <Clock className="h-4 w-4" />
-                            <span>Last game: {slip.matchups[slip.matchups.length - 1].startTime}</span>
+                            <span>Last game: {formatGameTime(slip.matchups[slip.matchups.length - 1].startTime)}</span>
                           </div>
                         </div>
                       )}
@@ -1107,11 +1114,11 @@ export default function Explore() {
                                   <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap pb-2">
                                     <div className="flex items-center gap-1">
                                       <Clock className="h-4 w-4" />
-                                      <span>First game: {slip.matchups[0].startTime}</span>
+                                      <span>First game: {formatGameTime(slip.matchups[0].startTime)}</span>
                                     </div>
                                     <div className="flex items-center gap-1">
                                       <Clock className="h-4 w-4" />
-                                      <span>Last game: {slip.matchups[slip.matchups.length - 1].startTime}</span>
+                                      <span>Last game: {formatGameTime(slip.matchups[slip.matchups.length - 1].startTime)}</span>
                                     </div>
                                   </div>
                                 )}
@@ -1250,11 +1257,11 @@ export default function Explore() {
                 <div className="flex items-center justify-between text-sm text-muted-foreground gap-4 flex-wrap">
                   <div className="flex items-center gap-1">
                     <Clock className="h-4 w-4" />
-                    <span>First game: {selectedSlip.matchups[0]?.startTime || "TBD"}</span>
+                    <span>First game: {formatGameTime(selectedSlip.matchups[0]?.startTime) || "TBD"}</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <Clock className="h-4 w-4" />
-                    <span>Last game: {selectedSlip.matchups[selectedSlip.matchups.length - 1]?.startTime || "TBD"}</span>
+                    <span>Last game: {formatGameTime(selectedSlip.matchups[selectedSlip.matchups.length - 1]?.startTime) || "TBD"}</span>
                   </div>
                 </div>
               )}
