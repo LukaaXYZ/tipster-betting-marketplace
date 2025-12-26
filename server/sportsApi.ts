@@ -232,12 +232,14 @@ export function transformFixture(fixture: Fixture): TransformedFixture {
       weekday: 'short', 
       month: 'short', 
       day: 'numeric',
-      year: 'numeric'
+      year: 'numeric',
+      timeZone: 'UTC'
     }),
     time: eventDate.toLocaleTimeString('en-US', { 
       hour: 'numeric', 
       minute: '2-digit',
-      hour12: true 
+      hour12: true,
+      timeZone: 'UTC'
     }),
     homeTeam: {
       name: fixture.event_home_team,
