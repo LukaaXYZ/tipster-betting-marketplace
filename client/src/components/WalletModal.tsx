@@ -153,8 +153,22 @@ export function WalletModal() {
       setSelectedCurrency(currencies[0].symbol);
     }
   }, [viewMode, currencies, selectedCurrency]);
-  const balance = walletData?.wallet?.balance || 0;
+  const storedBalance = walletData?.wallet?.balance || 0;
   const transactions = transactionsData?.transactions || [];
+  
+  const cryptoBalances = walletData?.wallet?.cryptoBalances || {};
+  const currenciesWithBalance = currencies.filter(c => {
+    const bal = cryptoBalances[c.symbol] || 0;
+    return bal > 0;
+  });
+  
+  const totalCryptoValue = currenciesWithBalance.reduce((sum, currency) => {
+    const price = pricesData?.prices?.[currency.symbol] || 0;
+    const cryptoBalance = cryptoBalances[currency.symbol] || 0;
+    return sum + (cryptoBalance * price);
+  }, 0);
+  
+  const displayBalance = currenciesWithBalance.length > 0 ? Math.round(totalCryptoValue * 100) : storedBalance;
 
   const handleBack = () => {
     setViewMode("overview");
@@ -166,7 +180,7 @@ export function WalletModal() {
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="gap-1 min-[420px]:gap-2 min-h-9 px-2 min-[420px]:px-2.5" data-testid="button-wallet">
           <Wallet className="h-4 w-4 flex-shrink-0" />
-          <span className="hidden min-[420px]:inline text-xs min-[420px]:text-sm">{formatUSD(balance)}</span>
+          <span className="hidden min-[420px]:inline text-xs min-[420px]:text-sm">{formatUSD(displayBalance)}</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[480px] p-0 overflow-hidden bg-background">
@@ -194,78 +208,57 @@ export function WalletModal() {
           {/* Overview View */}
           {viewMode === "overview" && (
             <>
-              {/* Balance and Currency List */}
-              {(() => {
-                const cryptoBalances = walletData?.wallet?.cryptoBalances || {};
-                const currenciesWithBalance = currencies.filter(c => {
-                  const bal = cryptoBalances[c.symbol] || 0;
-                  return bal > 0;
-                });
-                
-                const totalUsdValue = currenciesWithBalance.reduce((sum, currency) => {
-                  const price = pricesData?.prices?.[currency.symbol] || 0;
-                  const cryptoBalance = cryptoBalances[currency.symbol] || 0;
-                  return sum + (cryptoBalance * price);
-                }, 0);
-                
-                const displayBalance = currenciesWithBalance.length > 0 ? Math.round(totalUsdValue * 100) : balance;
-                
-                return (
-                  <>
-                    {/* Balance */}
-                    <div className="rounded-lg bg-card border p-4">
-                      <p className="text-sm text-muted-foreground mb-1">Balance</p>
-                      {walletLoading ? (
-                        <div className="h-8 w-32 bg-muted animate-pulse rounded" />
-                      ) : (
-                        <p className="text-3xl font-bold text-primary" data-testid="text-balance">
-                          {formatUSD(displayBalance)}
-                        </p>
-                      )}
-                    </div>
-                    
-                    {/* Currency List */}
-                    {currenciesWithBalance.length > 0 && (
-                      <div className="rounded-lg bg-card border overflow-hidden">
-                        <div className="flex items-center justify-between px-4 py-2 border-b bg-muted/30">
-                          <span className="text-sm font-medium text-muted-foreground">Currency</span>
-                          <span className="text-sm font-medium text-muted-foreground">Value</span>
+              {/* Balance */}
+              <div className="rounded-lg bg-card border p-4">
+                <p className="text-sm text-muted-foreground mb-1">Balance</p>
+                {walletLoading ? (
+                  <div className="h-8 w-32 bg-muted animate-pulse rounded" />
+                ) : (
+                  <p className="text-3xl font-bold text-primary" data-testid="text-balance">
+                    {formatUSD(displayBalance)}
+                  </p>
+                )}
+              </div>
+              
+              {/* Currency List */}
+              {currenciesWithBalance.length > 0 && (
+                <div className="rounded-lg bg-card border overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-2 border-b bg-muted/30">
+                    <span className="text-sm font-medium text-muted-foreground">Currency</span>
+                    <span className="text-sm font-medium text-muted-foreground">Value</span>
+                  </div>
+                  <div className="divide-y">
+                    {currenciesWithBalance.map((currency) => {
+                      const price = pricesData?.prices?.[currency.symbol] || 0;
+                      const cryptoBalance = cryptoBalances[currency.symbol] || 0;
+                      const usdValue = cryptoBalance * price;
+                      return (
+                        <div
+                          key={currency.symbol}
+                          className="flex items-center justify-between p-4"
+                          data-testid={`currency-row-${currency.symbol}`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center">
+                              <CurrencyIcon symbol={currency.symbol} className="h-6 w-6" />
+                            </div>
+                            <div>
+                              <p className="font-medium">{currency.symbol}</p>
+                              <p className="text-xs text-muted-foreground">{currency.name}</p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-medium">{cryptoBalance.toFixed(8)}</p>
+                            <p className="text-xs text-muted-foreground">
+                              ${usdValue.toFixed(2)} USD
+                            </p>
+                          </div>
                         </div>
-                        <div className="divide-y">
-                          {currenciesWithBalance.map((currency) => {
-                            const price = pricesData?.prices?.[currency.symbol] || 0;
-                            const cryptoBalance = cryptoBalances[currency.symbol] || 0;
-                            const usdValue = cryptoBalance * price;
-                            return (
-                              <div
-                                key={currency.symbol}
-                                className="flex items-center justify-between p-4"
-                                data-testid={`currency-row-${currency.symbol}`}
-                              >
-                                <div className="flex items-center gap-3">
-                                  <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center">
-                                    <CurrencyIcon symbol={currency.symbol} className="h-6 w-6" />
-                                  </div>
-                                  <div>
-                                    <p className="font-medium">{currency.symbol}</p>
-                                    <p className="text-xs text-muted-foreground">{currency.name}</p>
-                                  </div>
-                                </div>
-                                <div className="text-right">
-                                  <p className="font-medium">{cryptoBalance.toFixed(8)}</p>
-                                  <p className="text-xs text-muted-foreground">
-                                    ${usdValue.toFixed(2)} USD
-                                  </p>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </>
-                );
-              })()}
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Deposit / Withdraw Buttons */}
               <div className="grid grid-cols-2 gap-3">
@@ -478,7 +471,7 @@ export function WalletModal() {
             <>
               <div className="rounded-lg bg-card border p-3">
                 <p className="text-xs text-muted-foreground mb-1">Available to withdraw</p>
-                <p className="text-xl font-bold text-primary">{formatUSD(balance)}</p>
+                <p className="text-xl font-bold text-primary">{formatUSD(displayBalance)}</p>
               </div>
 
               {currencies.length === 0 ? (
@@ -540,8 +533,8 @@ export function WalletModal() {
                             variant="outline"
                             size="default"
                             onClick={() => {
-                              if (selectedCurrency && walletData?.wallet?.balance && pricesData?.prices) {
-                                const usdBalance = walletData.wallet.balance / 100;
+                              if (selectedCurrency && displayBalance > 0 && pricesData?.prices) {
+                                const usdBalance = displayBalance / 100;
                                 const cryptoPrice = pricesData.prices[selectedCurrency];
                                 if (cryptoPrice && cryptoPrice > 0) {
                                   const maxCrypto = usdBalance / cryptoPrice;
