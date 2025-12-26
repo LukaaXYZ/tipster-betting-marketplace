@@ -577,23 +577,26 @@ export default function Explore() {
                             </div>
                           </div>
                           <div className="space-y-2">
-                            {slip.matchups.map((matchup, idx) => (
-                              <div key={idx} className="bg-muted/50 rounded-lg p-3">
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="flex items-center gap-2 flex-1 min-w-0">
-                                    <span className={`font-medium truncate ${isMatchFinished(matchup.fixtureId) ? 'line-through decoration-primary decoration-2' : ''}`}>
-                                      {matchup.event}
-                                    </span>
-                                    {matchup.fixtureId && getMatchStatusBadge(matchup.fixtureId)}
+                            {slip.matchups.map((matchup, idx) => {
+                              const cleanEventName = matchup.event.replace(/\s*\((FINISHED|LIVE)\)\s*/gi, '');
+                              return (
+                                <div key={idx} className="bg-muted/50 rounded-lg p-3">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                                      <span className={`font-medium truncate ${isMatchFinished(matchup.fixtureId) ? 'line-through decoration-primary decoration-2' : ''}`}>
+                                        {cleanEventName}
+                                      </span>
+                                      {matchup.fixtureId && getMatchStatusBadge(matchup.fixtureId)}
+                                    </div>
+                                    {matchup.league && (
+                                      <Badge variant="outline" className="shrink-0">
+                                        {matchup.league}
+                                      </Badge>
+                                    )}
                                   </div>
-                                  {matchup.league && (
-                                    <Badge variant="outline" className="shrink-0">
-                                      {matchup.league}
-                                    </Badge>
-                                  )}
                                 </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         </div>
                       )}
@@ -1124,23 +1127,26 @@ export default function Explore() {
                                       </div>
                                     </div>
                                     <div className="space-y-2">
-                                      {slip.matchups.map((matchup, idx) => (
-                                        <div key={idx} className="bg-muted/50 rounded-lg p-3">
-                                          <div className="flex items-center justify-between gap-2">
-                                            <div className="flex items-center gap-2 flex-1 min-w-0">
-                                              <span className={`font-medium truncate ${isMatchFinished(matchup.fixtureId) ? 'line-through decoration-primary decoration-2' : ''}`}>
-                                                {matchup.event}
-                                              </span>
-                                              {matchup.fixtureId && getMatchStatusBadge(matchup.fixtureId)}
+                                      {slip.matchups.map((matchup, idx) => {
+                                        const cleanEventName = matchup.event.replace(/\s*\((FINISHED|LIVE)\)\s*/gi, '');
+                                        return (
+                                          <div key={idx} className="bg-muted/50 rounded-lg p-3">
+                                            <div className="flex items-center justify-between gap-2">
+                                              <div className="flex items-center gap-2 flex-1 min-w-0">
+                                                <span className={`font-medium truncate ${isMatchFinished(matchup.fixtureId) ? 'line-through decoration-primary decoration-2' : ''}`}>
+                                                  {cleanEventName}
+                                                </span>
+                                                {matchup.fixtureId && getMatchStatusBadge(matchup.fixtureId)}
+                                              </div>
+                                              {matchup.league && (
+                                                <Badge variant="outline" className="shrink-0">
+                                                  {matchup.league}
+                                                </Badge>
+                                              )}
                                             </div>
-                                            {matchup.league && (
-                                              <Badge variant="outline" className="shrink-0">
-                                                {matchup.league}
-                                              </Badge>
-                                            )}
                                           </div>
-                                        </div>
-                                      ))}
+                                        );
+                                      })}
                                     </div>
                                   </div>
                                 )}
