@@ -194,19 +194,7 @@ export function WalletModal() {
           {/* Overview View */}
           {viewMode === "overview" && (
             <>
-              {/* Balance */}
-              <div className="rounded-lg bg-card border p-4">
-                <p className="text-sm text-muted-foreground mb-1">Balance</p>
-                {walletLoading ? (
-                  <div className="h-8 w-32 bg-muted animate-pulse rounded" />
-                ) : (
-                  <p className="text-3xl font-bold text-primary" data-testid="text-balance">
-                    {formatUSD(balance)}
-                  </p>
-                )}
-              </div>
-
-              {/* Currency List - Only show currencies with non-zero balance */}
+              {/* Balance and Currency List */}
               {(() => {
                 const cryptoBalances = walletData?.wallet?.cryptoBalances || {};
                 const currenciesWithBalance = currencies.filter(c => {
@@ -214,45 +202,68 @@ export function WalletModal() {
                   return bal > 0;
                 });
                 
-                if (currenciesWithBalance.length === 0) return null;
+                const totalUsdValue = currenciesWithBalance.reduce((sum, currency) => {
+                  const price = pricesData?.prices?.[currency.symbol] || 0;
+                  const cryptoBalance = cryptoBalances[currency.symbol] || 0;
+                  return sum + (cryptoBalance * price);
+                }, 0);
+                
+                const displayBalance = currenciesWithBalance.length > 0 ? Math.round(totalUsdValue * 100) : balance;
                 
                 return (
-                  <div className="rounded-lg bg-card border overflow-hidden">
-                    <div className="flex items-center justify-between px-4 py-2 border-b bg-muted/30">
-                      <span className="text-sm font-medium text-muted-foreground">Currency</span>
-                      <span className="text-sm font-medium text-muted-foreground">Value</span>
+                  <>
+                    {/* Balance */}
+                    <div className="rounded-lg bg-card border p-4">
+                      <p className="text-sm text-muted-foreground mb-1">Balance</p>
+                      {walletLoading ? (
+                        <div className="h-8 w-32 bg-muted animate-pulse rounded" />
+                      ) : (
+                        <p className="text-3xl font-bold text-primary" data-testid="text-balance">
+                          {formatUSD(displayBalance)}
+                        </p>
+                      )}
                     </div>
-                    <div className="divide-y">
-                      {currenciesWithBalance.map((currency) => {
-                        const price = pricesData?.prices?.[currency.symbol] || 0;
-                        const cryptoBalance = cryptoBalances[currency.symbol] || 0;
-                        const usdValue = cryptoBalance * price;
-                        return (
-                          <div
-                            key={currency.symbol}
-                            className="flex items-center justify-between p-4"
-                            data-testid={`currency-row-${currency.symbol}`}
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center">
-                                <CurrencyIcon symbol={currency.symbol} className="h-6 w-6" />
+                    
+                    {/* Currency List */}
+                    {currenciesWithBalance.length > 0 && (
+                      <div className="rounded-lg bg-card border overflow-hidden">
+                        <div className="flex items-center justify-between px-4 py-2 border-b bg-muted/30">
+                          <span className="text-sm font-medium text-muted-foreground">Currency</span>
+                          <span className="text-sm font-medium text-muted-foreground">Value</span>
+                        </div>
+                        <div className="divide-y">
+                          {currenciesWithBalance.map((currency) => {
+                            const price = pricesData?.prices?.[currency.symbol] || 0;
+                            const cryptoBalance = cryptoBalances[currency.symbol] || 0;
+                            const usdValue = cryptoBalance * price;
+                            return (
+                              <div
+                                key={currency.symbol}
+                                className="flex items-center justify-between p-4"
+                                data-testid={`currency-row-${currency.symbol}`}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center">
+                                    <CurrencyIcon symbol={currency.symbol} className="h-6 w-6" />
+                                  </div>
+                                  <div>
+                                    <p className="font-medium">{currency.symbol}</p>
+                                    <p className="text-xs text-muted-foreground">{currency.name}</p>
+                                  </div>
+                                </div>
+                                <div className="text-right">
+                                  <p className="font-medium">{cryptoBalance.toFixed(8)}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    ${usdValue.toFixed(2)} USD
+                                  </p>
+                                </div>
                               </div>
-                              <div>
-                                <p className="font-medium">{currency.symbol}</p>
-                                <p className="text-xs text-muted-foreground">{currency.name}</p>
-                              </div>
-                            </div>
-                            <div className="text-right">
-                              <p className="font-medium">{cryptoBalance.toFixed(8)}</p>
-                              <p className="text-xs text-muted-foreground">
-                                ${usdValue.toFixed(2)} USD
-                              </p>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </>
                 );
               })()}
 
