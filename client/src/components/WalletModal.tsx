@@ -519,9 +519,12 @@ export function WalletModal() {
                             variant="outline"
                             size="default"
                             onClick={() => {
-                              const cryptoBalance = walletData?.wallet?.cryptoBalances?.[selectedCurrency] || 0;
-                              setWithdrawAmount(cryptoBalance.toString());
+                              if (selectedCurrency && walletData?.wallet?.cryptoBalances) {
+                                const cryptoBalance = walletData.wallet.cryptoBalances[selectedCurrency] || 0;
+                                setWithdrawAmount(cryptoBalance.toString());
+                              }
                             }}
+                            disabled={!selectedCurrency}
                             data-testid="button-max-amount"
                           >
                             Max
