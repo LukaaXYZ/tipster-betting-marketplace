@@ -11,6 +11,7 @@ export interface Matchup {
   event: string;
   league?: string;
   startTime?: string;
+  fixtureId?: string;
 }
 
 export interface BetSlip {

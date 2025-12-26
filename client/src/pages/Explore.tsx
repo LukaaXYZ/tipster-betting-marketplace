@@ -22,8 +22,18 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import type { BetLeg } from "@shared/schema";
 import { useAuth } from "@/hooks/use-auth";
+
+// Fixture status from the sports API
+interface FixtureStatus {
+  fixtureId: string;
+  status: 'upcoming' | 'live' | 'finished';
+  eventStatus: string;
+  finalResult?: string;
+  isLive: boolean;
+}
 
 interface DbBetSlip {
   id: number;
@@ -64,6 +74,7 @@ function transformDbBetSlipToCard(dbSlip: DbBetSlip): ExtendedBetSlip {
       event: leg.event,
       league: "Football",
       startTime: leg.startTime || "",
+      fixtureId: leg.fixtureId,
     })),
     ownerId: dbSlip.userId,
   };
@@ -224,6 +235,65 @@ export default function Explore() {
   const trendingSlips: ExtendedBetSlip[] = betSlipsData?.betSlips
     ? betSlipsData.betSlips.map(transformDbBetSlipToCard)
     : [];
+  
+  // Extract all unique fixture IDs from bet slips (filter out undefined/empty IDs)
+  const allFixtureIds = betSlipsData?.betSlips
+    ? [...new Set(
+        betSlipsData.betSlips.flatMap(slip => slip.legs.map(leg => leg.fixtureId))
+          .filter((id): id is string => !!id && id.trim() !== '')
+      )]
+    : [];
+  
+  // Fetch fixture statuses for all fixtures in bet slips
+  const { data: fixtureStatusData } = useQuery<{ statuses: FixtureStatus[] }>({
+    queryKey: ['/api/sports/fixtures/status', allFixtureIds],
+    queryFn: async (): Promise<{ statuses: FixtureStatus[] }> => {
+      if (allFixtureIds.length === 0) return { statuses: [] };
+      const response = await apiRequest('POST', '/api/sports/fixtures/status', { fixtureIds: allFixtureIds });
+      return response.json() as Promise<{ statuses: FixtureStatus[] }>;
+    },
+    enabled: allFixtureIds.length > 0,
+    refetchInterval: 60000, // Refresh every minute for live updates
+  });
+  
+  // Create a map for quick lookup
+  const fixtureStatusMap: Record<string, FixtureStatus> = {};
+  if (fixtureStatusData?.statuses) {
+    fixtureStatusData.statuses.forEach(status => {
+      fixtureStatusMap[status.fixtureId] = status;
+    });
+  }
+  
+  // Helper function to get match status badge
+  const getMatchStatusBadge = (fixtureId: string) => {
+    const status = fixtureStatusMap[fixtureId];
+    if (!status) return null;
+    
+    if (status.status === 'live') {
+      return (
+        <Badge variant="destructive" className="text-[10px] px-1.5 py-0.5 animate-pulse">
+          LIVE
+        </Badge>
+      );
+    }
+    if (status.status === 'finished') {
+      return (
+        <Badge variant="secondary" className="text-[10px] px-1.5 py-0.5">
+          FT {status.finalResult || ''}
+        </Badge>
+      );
+    }
+    return null;
+  };
+  
+  // Check if all matches in a slip are finished
+  const areAllMatchesFinished = (slip: DbBetSlip): boolean => {
+    if (!fixtureStatusData?.statuses || fixtureStatusData.statuses.length === 0) return false;
+    return slip.legs.every(leg => {
+      const status = fixtureStatusMap[leg.fixtureId];
+      return status?.status === 'finished';
+    });
+  };
   
   // Check if a slip belongs to the current user
   const isOwnSlip = (slip: ExtendedBetSlip): boolean => {
@@ -496,7 +566,10 @@ export default function Explore() {
                             {slip.matchups.map((matchup, idx) => (
                               <div key={idx} className="bg-muted/50 rounded-lg p-3">
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="font-medium">{matchup.event}</span>
+                                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                                    <span className="font-medium truncate">{matchup.event}</span>
+                                    {matchup.fixtureId && getMatchStatusBadge(matchup.fixtureId)}
+                                  </div>
                                   {matchup.league && (
                                     <Badge variant="outline" className="shrink-0">
                                       {matchup.league}
@@ -1038,7 +1111,10 @@ export default function Explore() {
                                       {slip.matchups.map((matchup, idx) => (
                                         <div key={idx} className="bg-muted/50 rounded-lg p-3">
                                           <div className="flex items-center justify-between gap-2">
-                                            <span className="font-medium">{matchup.event}</span>
+                                            <div className="flex items-center gap-2 flex-1 min-w-0">
+                                              <span className="font-medium truncate">{matchup.event}</span>
+                                              {matchup.fixtureId && getMatchStatusBadge(matchup.fixtureId)}
+                                            </div>
                                             {matchup.league && (
                                               <Badge variant="outline" className="shrink-0">
                                                 {matchup.league}

@@ -13,8 +13,18 @@ import SportIcon, { SportType } from "@/components/SportIcon";
 import { Clock, TrendingUp, Shield, Lock, Unlock, Flame, Trophy, User, Wallet, Trash2, ArrowLeft, AlertCircle, Loader2 } from "lucide-react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import type { BetLeg } from "@shared/schema";
 import { useAuth } from "@/hooks/use-auth";
+
+// Fixture status from the sports API
+interface FixtureStatus {
+  fixtureId: string;
+  status: 'upcoming' | 'live' | 'finished';
+  eventStatus: string;
+  finalResult?: string;
+  isLive: boolean;
+}
 
 interface DbBetSlip {
   id: number;
@@ -59,6 +69,7 @@ function transformDbBetSlipToDetails(dbSlip: DbBetSlip) {
       sport: "soccer" as SportType,
       league: "Football",
       startTime: leg.startTime || "",
+      fixtureId: leg.fixtureId,
     })),
     insight: "",
   };
@@ -80,6 +91,53 @@ export default function SlipDetail() {
   });
   
   const slipDetails = slipData?.betSlip ? transformDbBetSlipToDetails(slipData.betSlip) : null;
+  
+  // Extract fixture IDs from the bet slip legs (filter out undefined/empty IDs)
+  const fixtureIds = slipData?.betSlip?.legs
+    .map(leg => leg.fixtureId)
+    .filter((id): id is string => !!id && id.trim() !== '') || [];
+  
+  // Fetch fixture statuses for status badges
+  const { data: fixtureStatusData } = useQuery<{ statuses: FixtureStatus[] }>({
+    queryKey: ['/api/sports/fixtures/status', fixtureIds],
+    queryFn: async (): Promise<{ statuses: FixtureStatus[] }> => {
+      if (fixtureIds.length === 0) return { statuses: [] };
+      const response = await apiRequest('POST', '/api/sports/fixtures/status', { fixtureIds });
+      return response.json() as Promise<{ statuses: FixtureStatus[] }>;
+    },
+    enabled: fixtureIds.length > 0,
+    refetchInterval: 60000, // Refresh every minute for live updates
+  });
+  
+  // Create a map for quick lookup
+  const fixtureStatusMap: Record<string, FixtureStatus> = {};
+  if (fixtureStatusData?.statuses) {
+    fixtureStatusData.statuses.forEach(status => {
+      fixtureStatusMap[status.fixtureId] = status;
+    });
+  }
+  
+  // Helper function to get match status badge
+  const getMatchStatusBadge = (fixtureId: string) => {
+    const status = fixtureStatusMap[fixtureId];
+    if (!status) return null;
+    
+    if (status.status === 'live') {
+      return (
+        <Badge variant="destructive" className="text-[10px] px-1.5 py-0.5 animate-pulse">
+          LIVE
+        </Badge>
+      );
+    }
+    if (status.status === 'finished') {
+      return (
+        <Badge variant="secondary" className="text-[10px] px-1.5 py-0.5">
+          FT {status.finalResult || ''}
+        </Badge>
+      );
+    }
+    return null;
+  };
   
   // Mock wallet balance - in real app this would come from user data
   const walletBalance = 25.50;
@@ -261,7 +319,10 @@ export default function SlipDetail() {
                           <SportIcon sport={leg.sport} size="sm" />
                           <Badge variant="outline" className="text-xs">{leg.league}</Badge>
                         </div>
-                        <p className="font-medium mb-2">{leg.event}</p>
+                        <div className="flex items-center gap-2 mb-2">
+                          <p className="font-medium">{leg.event}</p>
+                          {leg.fixtureId && getMatchStatusBadge(leg.fixtureId)}
+                        </div>
                         
                         {isPurchased || isOwnSlip ? (
                           <div className="bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-md px-3 py-2">

@@ -1647,3 +1647,106 @@ export function transformBasketballOdds(matchId: string, oddsData: OddsData | nu
 
   return { matchId, markets };
 }
+
+// Get fixture status by ID - used for checking live/finished state
+export interface FixtureStatus {
+  fixtureId: string;
+  status: 'upcoming' | 'live' | 'finished';
+  eventStatus: string;
+  finalResult?: string;
+  isLive: boolean;
+}
+
+// Fetch fixture by ID to check its status
+async function getFixtureByIdRaw(fixtureId: string): Promise<Fixture | null> {
+  try {
+    const result = await fetchFromApi('', { 
+      met: 'Fixtures',
+      matchId: fixtureId
+    });
+    
+    if (result && Array.isArray(result) && result.length > 0) {
+      return result[0];
+    }
+    return null;
+  } catch (error) {
+    console.error(`Error fetching fixture ${fixtureId}:`, error);
+    return null;
+  }
+}
+
+export const getFixtureById = memoizee(getFixtureByIdRaw, {
+  maxAge: 60 * 1000, // 1 minute cache for status checks
+  promise: true,
+});
+
+// Determine fixture status from API response
+export function determineFixtureStatus(fixture: Fixture): FixtureStatus {
+  const eventStatus = fixture.event_status || '';
+  const isLive = fixture.event_live === '1';
+  
+  // Common finished statuses from AllSportsAPI
+  const finishedStatuses = ['Finished', 'FT', 'AET', 'PEN', 'Cancelled', 'Postponed', 'Abandoned', 'After Pen.', 'After Extra Time'];
+  const liveStatuses = ['1H', '2H', 'HT', 'ET', 'Break', 'P', 'Live'];
+  
+  let status: 'upcoming' | 'live' | 'finished' = 'upcoming';
+  
+  if (finishedStatuses.some(s => eventStatus.toLowerCase().includes(s.toLowerCase()))) {
+    status = 'finished';
+  } else if (isLive || liveStatuses.some(s => eventStatus.toLowerCase().includes(s.toLowerCase()))) {
+    status = 'live';
+  } else if (eventStatus === '' || eventStatus === '-') {
+    // Check if match date/time has passed
+    const matchDateTime = new Date(`${fixture.event_date}T${fixture.event_time}:00Z`);
+    const now = new Date();
+    if (matchDateTime <= now) {
+      // Match should have started, treat as live until we get proper status
+      status = 'live';
+    }
+  }
+  
+  return {
+    fixtureId: String(fixture.event_key),
+    status,
+    eventStatus,
+    finalResult: fixture.event_final_result || undefined,
+    isLive: status === 'live',
+  };
+}
+
+// Get status for multiple fixtures (used for bet slip status checking)
+export async function getFixturesStatus(fixtureIds: string[]): Promise<FixtureStatus[]> {
+  const results: FixtureStatus[] = [];
+  
+  // Filter out undefined/empty fixture IDs
+  const validFixtureIds = fixtureIds.filter(id => id && id.trim() !== '');
+  
+  for (const fixtureId of validFixtureIds) {
+    try {
+      const fixture = await getFixtureById(fixtureId);
+      if (fixture) {
+        results.push(determineFixtureStatus(fixture));
+      } else {
+        // If we can't fetch the fixture, return 'unknown' - NOT 'finished'
+        // This prevents premature deactivation due to API issues
+        results.push({
+          fixtureId,
+          status: 'upcoming', // Treat as upcoming when unknown to be safe
+          eventStatus: 'Unknown',
+          isLive: false,
+        });
+      }
+    } catch (error) {
+      console.error(`Error fetching fixture ${fixtureId}:`, error);
+      // On error, treat as upcoming to be safe (don't deactivate prematurely)
+      results.push({
+        fixtureId,
+        status: 'upcoming',
+        eventStatus: 'Error',
+        isLive: false,
+      });
+    }
+  }
+  
+  return results;
+}

@@ -528,6 +528,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============================================
+  // Fixture Status API (for live/finished tracking)
+  // ============================================
+
+  // Get status for multiple fixtures (for bet slip status checking)
+  app.post("/api/sports/fixtures/status", async (req, res) => {
+    try {
+      const { fixtureIds } = req.body;
+      if (!fixtureIds || !Array.isArray(fixtureIds)) {
+        return res.status(400).json({ error: "fixtureIds array is required" });
+      }
+      
+      const statuses = await sportsApi.getFixturesStatus(fixtureIds);
+      return res.json({ statuses });
+    } catch (error) {
+      console.error("Get fixture statuses error:", error);
+      return res.status(500).json({ error: "Failed to fetch fixture statuses" });
+    }
+  });
+
   // Get wallet balance
   app.get("/api/wallet/:visitorId", async (req, res) => {
     try {
@@ -1229,9 +1249,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
       const betSlips = await storage.getPublicBetSlips(limit);
       
+      // Check fixture statuses for all bet slips and auto-deactivate finished ones
+      // Filter out undefined/empty fixture IDs to prevent API errors
+      const allFixtureIds = [...new Set(
+        betSlips.flatMap(slip => slip.legs.map(leg => leg.fixtureId))
+          .filter((id): id is string => !!id && id.trim() !== '')
+      )];
+      let fixtureStatusMap: Record<string, { status: string }> = {};
+      
+      if (allFixtureIds.length > 0) {
+        try {
+          const statuses = await sportsApi.getFixturesStatus(allFixtureIds);
+          statuses.forEach(s => {
+            fixtureStatusMap[s.fixtureId] = { status: s.status };
+          });
+        } catch (statusError) {
+          console.error("Error fetching fixture statuses:", statusError);
+          // Continue without status checking if API fails
+        }
+      }
+      
+      // Check each bet slip and deactivate if all matches are finished
+      // Only deactivate if ALL legs have explicit 'finished' status - not unknown/error
+      const activeSlips: typeof betSlips = [];
+      for (const slip of betSlips) {
+        // Only check legs that have valid fixture IDs
+        const legsWithFixtureIds = slip.legs.filter(leg => leg.fixtureId && leg.fixtureId.trim() !== '');
+        
+        // If no legs have fixture IDs, keep the slip active
+        if (legsWithFixtureIds.length === 0) {
+          activeSlips.push(slip);
+          continue;
+        }
+        
+        const allMatchesFinished = legsWithFixtureIds.every(leg => {
+          const status = fixtureStatusMap[leg.fixtureId];
+          // Only count as finished if we have explicit 'finished' status
+          return status?.status === 'finished';
+        });
+        
+        if (allMatchesFinished && Object.keys(fixtureStatusMap).length > 0) {
+          // Auto-deactivate the bet slip
+          if (slip.status === 'active') {
+            await storage.updateBetSlipStatus(slip.id, 'finished');
+            console.log(`Auto-deactivated bet slip ${slip.id} - all matches finished`);
+          }
+          // Don't include finished slips in the response
+        } else {
+          activeSlips.push(slip);
+        }
+      }
+      
       // Enrich bet slips with creator username
       const enrichedSlips = await Promise.all(
-        betSlips.map(async (slip) => {
+        activeSlips.map(async (slip) => {
           const creator = await authStorage.getUser(slip.userId);
           return {
             ...slip,
