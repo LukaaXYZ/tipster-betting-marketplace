@@ -519,12 +519,17 @@ export function WalletModal() {
                             variant="outline"
                             size="default"
                             onClick={() => {
-                              if (selectedCurrency && walletData?.wallet?.cryptoBalances) {
-                                const cryptoBalance = walletData.wallet.cryptoBalances[selectedCurrency] || 0;
-                                setWithdrawAmount(cryptoBalance.toString());
+                              if (selectedCurrency && walletData?.wallet?.balance && pricesData?.prices) {
+                                const usdBalance = walletData.wallet.balance / 100;
+                                const cryptoPrice = pricesData.prices[selectedCurrency];
+                                if (cryptoPrice && cryptoPrice > 0) {
+                                  const maxCrypto = usdBalance / cryptoPrice;
+                                  const decimals = selectedCurrency === 'BTC' ? 8 : selectedCurrency === 'ETH' ? 6 : 4;
+                                  setWithdrawAmount(maxCrypto.toFixed(decimals));
+                                }
                               }
                             }}
-                            disabled={!selectedCurrency}
+                            disabled={!selectedCurrency || !pricesData?.prices}
                             data-testid="button-max-amount"
                           >
                             Max
