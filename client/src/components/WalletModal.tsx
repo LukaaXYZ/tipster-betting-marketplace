@@ -500,13 +500,33 @@ export function WalletModal() {
                     <div className="space-y-4">
                       <div>
                         <label className="text-sm font-medium mb-2 block">Amount ({selectedCurrency})</label>
-                        <Input
-                          type="number"
-                          placeholder="0.00"
-                          value={withdrawAmount}
-                          onChange={(e) => setWithdrawAmount(e.target.value)}
-                          data-testid="input-withdraw-amount"
-                        />
+                        <div className="flex gap-2">
+                          <Input
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="0.00"
+                            value={withdrawAmount}
+                            onChange={(e) => {
+                              const value = e.target.value;
+                              if (value === '' || /^\d*\.?\d*$/.test(value)) {
+                                setWithdrawAmount(value);
+                              }
+                            }}
+                            className="flex-1"
+                            data-testid="input-withdraw-amount"
+                          />
+                          <Button
+                            variant="outline"
+                            size="default"
+                            onClick={() => {
+                              const cryptoBalance = walletData?.wallet?.cryptoBalances?.[selectedCurrency] || 0;
+                              setWithdrawAmount(cryptoBalance.toString());
+                            }}
+                            data-testid="button-max-amount"
+                          >
+                            Max
+                          </Button>
+                        </div>
                       </div>
                       <div>
                         <label className="text-sm font-medium mb-2 block">{selectedCurrency} Address</label>
