@@ -28,6 +28,8 @@ export interface IStorage {
   updateWalletCryptoBalances(walletId: string, balances: CurrencyBalances): Promise<Wallet>;
   creditWalletBalance(walletId: string, amount: number): Promise<Wallet>;
   debitWalletBalance(walletId: string, amount: number): Promise<Wallet>;
+  creditWalletCryptoBalance(walletId: string, currency: string, cryptoAmount: number): Promise<Wallet>;
+  debitWalletCryptoBalance(walletId: string, currency: string, cryptoAmount: number): Promise<Wallet>;
   
   // Deposit address methods
   createDepositAddress(address: InsertDepositAddress): Promise<DepositAddress>;
@@ -161,6 +163,38 @@ export class DbStorage implements IStorage {
         balance: sql`${wallets.balance} - ${amount}`,
         updatedAt: new Date() 
       })
+      .where(eq(wallets.id, walletId))
+      .returning();
+    return result[0];
+  }
+
+  async creditWalletCryptoBalance(walletId: string, currency: string, cryptoAmount: number): Promise<Wallet> {
+    const wallet = await this.getWalletById(walletId);
+    if (!wallet) throw new Error("Wallet not found");
+    
+    const currentBalances = (wallet.cryptoBalances || {}) as CurrencyBalances;
+    const currentAmount = currentBalances[currency] || 0;
+    const newBalances = { ...currentBalances, [currency]: currentAmount + cryptoAmount };
+    
+    const result = await db
+      .update(wallets)
+      .set({ cryptoBalances: newBalances, updatedAt: new Date() })
+      .where(eq(wallets.id, walletId))
+      .returning();
+    return result[0];
+  }
+
+  async debitWalletCryptoBalance(walletId: string, currency: string, cryptoAmount: number): Promise<Wallet> {
+    const wallet = await this.getWalletById(walletId);
+    if (!wallet) throw new Error("Wallet not found");
+    
+    const currentBalances = (wallet.cryptoBalances || {}) as CurrencyBalances;
+    const currentAmount = currentBalances[currency] || 0;
+    const newBalances = { ...currentBalances, [currency]: Math.max(0, currentAmount - cryptoAmount) };
+    
+    const result = await db
+      .update(wallets)
+      .set({ cryptoBalances: newBalances, updatedAt: new Date() })
       .where(eq(wallets.id, walletId))
       .returning();
     return result[0];

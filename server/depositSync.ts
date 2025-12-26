@@ -60,6 +60,9 @@ export async function syncDeposits(): Promise<SyncResult> {
               if (confirmed) {
                 // Only credit if we successfully updated the status
                 await storage.creditWalletBalance(confirmed.walletId, confirmed.amount);
+                // Also credit crypto balance
+                const cryptoAmt = parseFloat(tx.amount);
+                await storage.creditWalletCryptoBalance(confirmed.walletId, tx.coin_symbol, cryptoAmt);
                 result.synced++;
                 result.details.push(`Confirmed: ${tx.amount} ${tx.coin_symbol} to wallet ${confirmed.walletId}`);
                 console.log(`[DepositSync] Confirmed deposit: ${tx.amount} ${tx.coin_symbol}`);
@@ -99,6 +102,8 @@ export async function syncDeposits(): Promise<SyncResult> {
           
           if (isConfirmed) {
             await storage.creditWalletBalance(depositAddress.walletId, usdAmount);
+            // Also credit crypto balance
+            await storage.creditWalletCryptoBalance(depositAddress.walletId, tx.coin_symbol, cryptoAmount);
             result.synced++;
             result.details.push(`New deposit: ${tx.amount} ${tx.coin_symbol} ($${(usdAmount / 100).toFixed(2)})`);
             console.log(`[DepositSync] New deposit credited: ${tx.amount} ${tx.coin_symbol}`);

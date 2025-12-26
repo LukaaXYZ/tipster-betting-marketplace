@@ -1637,6 +1637,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Credit wallet only if confirmed (using verified status)
       if (isConfirmed) {
         await storage.creditWalletBalance(depositAddress.walletId, usdAmount);
+        // Also credit crypto balance
+        await storage.creditWalletCryptoBalance(depositAddress.walletId, verifiedTx.coin_symbol, cryptoAmount);
         console.log(`Deposit confirmed: ${payload.amount} ${payload.coin_symbol} credited to wallet ${depositAddress.walletId}`);
       }
 
