@@ -326,7 +326,9 @@ export function WalletModal() {
                             )}
                           </div>
                           <div>
-                            <p className="text-sm font-medium capitalize">{tx.type}</p>
+                            <p className="text-sm font-medium capitalize">
+                              {tx.type}{tx.currency ? ` ${tx.currency}` : ''}
+                            </p>
                             <p className="text-xs text-muted-foreground">{formatDate(tx.createdAt)}</p>
                           </div>
                         </div>
@@ -335,9 +337,18 @@ export function WalletModal() {
                             "text-sm font-medium",
                             tx.type === "deposit" ? "text-green-500" : "text-red-500"
                           )}>
-                            {tx.type === "deposit" ? "+" : "-"}{formatUSD(tx.amount)}
+                            {tx.type === "deposit" ? "+" : "-"}
+                            {tx.cryptoAmount && tx.currency 
+                              ? `${tx.cryptoAmount} ${tx.currency}`
+                              : formatUSD(tx.amount)
+                            }
                           </p>
-                          <p className="text-xs text-muted-foreground">{tx.status}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {tx.cryptoAmount && tx.currency 
+                              ? `≈ ${formatUSD(tx.amount)}`
+                              : tx.status
+                            }
+                          </p>
                         </div>
                       </div>
                     ))
