@@ -264,6 +264,20 @@ export default function Explore() {
     });
   }
   
+  // Helper function to check if a match is finished
+  const isMatchFinished = (fixtureId: string | undefined) => {
+    if (!fixtureId) return false;
+    const status = fixtureStatusMap[fixtureId];
+    return status?.status === 'finished';
+  };
+  
+  // Helper function to check if a match is live
+  const isMatchLive = (fixtureId: string | undefined) => {
+    if (!fixtureId) return false;
+    const status = fixtureStatusMap[fixtureId];
+    return status?.status === 'live';
+  };
+  
   // Helper function to get match status badge
   const getMatchStatusBadge = (fixtureId: string) => {
     const status = fixtureStatusMap[fixtureId];
@@ -278,8 +292,8 @@ export default function Explore() {
     }
     if (status.status === 'finished') {
       return (
-        <Badge variant="secondary" className="text-[10px] px-1.5 py-0.5">
-          FT {status.finalResult || ''}
+        <Badge variant="default" className="text-[10px] px-1.5 py-0.5">
+          FINISHED {status.finalResult || ''}
         </Badge>
       );
     }
@@ -567,7 +581,9 @@ export default function Explore() {
                               <div key={idx} className="bg-muted/50 rounded-lg p-3">
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex items-center gap-2 flex-1 min-w-0">
-                                    <span className="font-medium truncate">{matchup.event}</span>
+                                    <span className={`font-medium truncate ${isMatchFinished(matchup.fixtureId) ? 'line-through decoration-primary decoration-2' : ''}`}>
+                                      {matchup.event}
+                                    </span>
                                     {matchup.fixtureId && getMatchStatusBadge(matchup.fixtureId)}
                                   </div>
                                   {matchup.league && (
@@ -1112,7 +1128,9 @@ export default function Explore() {
                                         <div key={idx} className="bg-muted/50 rounded-lg p-3">
                                           <div className="flex items-center justify-between gap-2">
                                             <div className="flex items-center gap-2 flex-1 min-w-0">
-                                              <span className="font-medium truncate">{matchup.event}</span>
+                                              <span className={`font-medium truncate ${isMatchFinished(matchup.fixtureId) ? 'line-through decoration-primary decoration-2' : ''}`}>
+                                                {matchup.event}
+                                              </span>
                                               {matchup.fixtureId && getMatchStatusBadge(matchup.fixtureId)}
                                             </div>
                                             {matchup.league && (
