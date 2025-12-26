@@ -128,7 +128,7 @@ async function getFixturesRaw(from: string, to: string, leagueId?: string): Prom
     met: 'Fixtures',
     from,
     to,
-    timezone: 'UTC'
+    timezone: '+00:00'
   };
   if (leagueId) {
     params.leagueId = leagueId;
@@ -186,6 +186,7 @@ export interface TransformedFixture {
   id: string;
   date: string;
   time: string;
+  utcTimestamp: string;
   homeTeam: {
     name: string;
     logo: string;
@@ -241,6 +242,7 @@ export function transformFixture(fixture: Fixture): TransformedFixture {
       hour12: true,
       timeZone: 'UTC'
     }),
+    utcTimestamp: eventDate.toISOString(),
     homeTeam: {
       name: fixture.event_home_team,
       logo: homeLogo,

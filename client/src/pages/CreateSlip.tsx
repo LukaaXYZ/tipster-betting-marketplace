@@ -38,6 +38,7 @@ interface ApiFixture {
   id: string;
   date: string;
   time: string;
+  utcTimestamp?: string;
   homeTeam: {
     name: string;
     logo: string;
@@ -53,6 +54,31 @@ interface ApiFixture {
   country: string;
   status: string;
   isLive: boolean;
+}
+
+function formatLocalDate(utcTimestamp?: string, fallbackDate?: string): string {
+  if (utcTimestamp) {
+    const date = new Date(utcTimestamp);
+    return date.toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    });
+  }
+  return fallbackDate || '';
+}
+
+function formatLocalTime(utcTimestamp?: string, fallbackTime?: string): string {
+  if (utcTimestamp) {
+    const date = new Date(utcTimestamp);
+    return date.toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    });
+  }
+  return fallbackTime || '';
 }
 
 interface ApiOdds {
@@ -4510,7 +4536,7 @@ export default function CreateSlip() {
         selection: selectionText,
         odds: odds,
         market: selection,
-        startTime: `${fixture.date} ${fixture.time}`,
+        startTime: `${formatLocalDate(fixture.utcTimestamp, fixture.date)} ${formatLocalTime(fixture.utcTimestamp, fixture.time)}`,
       };
 
       setLegs([...legs, leg]);
@@ -5887,11 +5913,12 @@ export default function CreateSlip() {
                             <p className="text-sm mt-2">Try selecting a different league.</p>
                           </div>
                         ) : (
-                          /* Group games by date */
+                          /* Group games by date (in user's local timezone) */
                           Object.entries(
                             fixtures.reduce((acc, fixture) => {
-                              if (!acc[fixture.date]) acc[fixture.date] = [];
-                              acc[fixture.date].push(fixture);
+                              const localDate = formatLocalDate(fixture.utcTimestamp, fixture.date);
+                              if (!acc[localDate]) acc[localDate] = [];
+                              acc[localDate].push(fixture);
                               return acc;
                             }, {} as Record<string, ApiFixture[]>)
                           ).map(([date, dateFixtures]) => (
@@ -6216,8 +6243,8 @@ function FixtureRow({
           data-testid={`button-teams-${fixture.id}`}
         >
           <div className="flex items-center gap-2 text-xs md:text-sm text-muted-foreground">
-            <span className="hidden md:inline">{fixture.time}</span>
-            <span className="md:hidden text-[10px]">{fixture.time}</span>
+            <span className="hidden md:inline">{formatLocalTime(fixture.utcTimestamp, fixture.time)}</span>
+            <span className="md:hidden text-[10px]">{formatLocalTime(fixture.utcTimestamp, fixture.time)}</span>
           </div>
           
           {/* Home Team */}
@@ -6371,8 +6398,8 @@ function BasketballFixtureRow({
           data-testid={`button-teams-${fixture.id}`}
         >
           <div className="flex items-center gap-2 text-xs md:text-sm text-muted-foreground">
-            <span className="hidden md:inline">{fixture.date} {fixture.time}</span>
-            <span className="md:hidden text-[10px]">{fixture.time}</span>
+            <span className="hidden md:inline">{formatLocalDate(fixture.utcTimestamp, fixture.date)} {formatLocalTime(fixture.utcTimestamp, fixture.time)}</span>
+            <span className="md:hidden text-[10px]">{formatLocalTime(fixture.utcTimestamp, fixture.time)}</span>
           </div>
           
           {/* Home Team */}
