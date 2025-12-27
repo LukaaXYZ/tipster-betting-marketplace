@@ -1053,34 +1053,77 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const priceInCents = Math.round(price * 100);
+      
+      // Get crypto balances and current prices to calculate actual available balance
+      const cryptoBalances = (buyerWallet.cryptoBalances as Record<string, number>) || {};
+      const { getAllPrices } = await import('./cryptoPrices');
+      const prices = await getAllPrices();
+      
+      // Calculate total available balance from crypto holdings at current market prices
+      let totalAvailableCents = 0;
+      for (const [symbol, amount] of Object.entries(cryptoBalances)) {
+        if (amount > 0 && prices[symbol]) {
+          totalAvailableCents += Math.round(amount * prices[symbol] * 100);
+        }
+      }
+      
+      // Use the higher of stored balance or crypto market value for backwards compatibility
+      const effectiveBalance = Math.max(buyerWallet.balance, totalAvailableCents);
 
       // Check sufficient balance
-      if (buyerWallet.balance < priceInCents) {
+      if (effectiveBalance < priceInCents) {
         return res.status(400).json({ 
           error: "Insufficient balance",
           required: priceInCents,
-          available: buyerWallet.balance
+          available: effectiveBalance
         });
       }
 
-      // Create the order
+      // Deduct from buyer's USD balance (funds held until settlement)
+      const newBalance = Math.max(0, buyerWallet.balance - priceInCents);
+      await storage.updateWalletBalance(buyerWallet.id, newBalance);
+      
+      // Also deduct equivalent crypto from holdings (use first currency with sufficient balance)
+      let remainingToDeduct = priceInCents;
+      let cryptoDeducted: { symbol: string; amount: number } | null = null;
+      
+      for (const [symbol, cryptoAmount] of Object.entries(cryptoBalances)) {
+        if (remainingToDeduct <= 0) break;
+        if (cryptoAmount <= 0 || !prices[symbol]) continue;
+        
+        const cryptoValueCents = Math.round(cryptoAmount * prices[symbol] * 100);
+        
+        if (cryptoValueCents >= remainingToDeduct) {
+          // This currency can cover the remaining cost
+          const cryptoToDeduct = remainingToDeduct / (prices[symbol] * 100);
+          await storage.debitWalletCryptoBalance(buyerWallet.id, symbol, cryptoToDeduct);
+          cryptoDeducted = { symbol, amount: cryptoToDeduct };
+          remainingToDeduct = 0;
+        } else {
+          // Use all of this currency and continue to next
+          await storage.debitWalletCryptoBalance(buyerWallet.id, symbol, cryptoAmount);
+          remainingToDeduct -= cryptoValueCents;
+        }
+      }
+
+      // Create the order with crypto details for proper settlement/refund
       const order = await storage.createOrder({
         buyerId,
         sellerId,
         slipId,
         amount: priceInCents,
+        cryptoCurrency: cryptoDeducted?.symbol,
+        cryptoAmount: cryptoDeducted?.amount?.toFixed(8),
         status: 'active',
       });
 
-      // Deduct from buyer's balance (funds held until settlement)
-      const newBalance = buyerWallet.balance - priceInCents;
-      await storage.updateWalletBalance(buyerWallet.id, newBalance);
-
-      // Record the transaction
+      // Record the transaction with crypto details
       await storage.createTransaction({
         walletId: buyerWallet.id,
         type: 'purchase',
         amount: priceInCents,
+        currency: cryptoDeducted?.symbol,
+        cryptoAmount: cryptoDeducted?.amount?.toFixed(8),
         description: `Purchase: Bet slip ${slipId}`,
         status: 'completed',
       });
@@ -1117,16 +1160,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       if (result === 'win') {
-        // Bet won - credit the seller (full amount, no platform fee)
+        // Bet won - credit the seller with the crypto (or USD equivalent)
         const sellerWallet = await storage.getWalletByUserId(order.sellerId);
         if (sellerWallet) {
+          // Credit USD balance
           const newSellerBalance = sellerWallet.balance + order.amount;
           await storage.updateWalletBalance(sellerWallet.id, newSellerBalance);
+          
+          // Also credit crypto balance if order has crypto details
+          if (order.cryptoCurrency && order.cryptoAmount) {
+            const cryptoAmt = parseFloat(order.cryptoAmount);
+            if (cryptoAmt > 0) {
+              await storage.creditWalletCryptoBalance(sellerWallet.id, order.cryptoCurrency, cryptoAmt);
+            }
+          }
 
           await storage.createTransaction({
             walletId: sellerWallet.id,
             type: 'sale',
             amount: order.amount,
+            currency: order.cryptoCurrency || undefined,
+            cryptoAmount: order.cryptoAmount || undefined,
             description: `Sale: Bet slip ${order.slipId} (winning tip)`,
             status: 'completed',
           });
@@ -1134,16 +1188,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         await storage.updateOrderStatus(orderId, 'settled', 'win');
       } else {
-        // Bet lost - refund the buyer
+        // Bet lost - refund the buyer with original crypto
         const buyerWallet = await storage.getWalletByUserId(order.buyerId);
         if (buyerWallet) {
+          // Credit USD balance
           const newBuyerBalance = buyerWallet.balance + order.amount;
           await storage.updateWalletBalance(buyerWallet.id, newBuyerBalance);
+          
+          // Also credit back the crypto that was deducted
+          if (order.cryptoCurrency && order.cryptoAmount) {
+            const cryptoAmt = parseFloat(order.cryptoAmount);
+            if (cryptoAmt > 0) {
+              await storage.creditWalletCryptoBalance(buyerWallet.id, order.cryptoCurrency, cryptoAmt);
+            }
+          }
 
           await storage.createTransaction({
             walletId: buyerWallet.id,
             type: 'refund',
             amount: order.amount,
+            currency: order.cryptoCurrency || undefined,
+            cryptoAmount: order.cryptoAmount || undefined,
             description: `Refund: Bet slip ${order.slipId} (losing tip)`,
             status: 'completed',
           });

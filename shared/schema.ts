@@ -108,6 +108,8 @@ export const orders = pgTable("orders", {
   sellerId: varchar("seller_id").notNull(),
   slipId: varchar("slip_id").notNull(),
   amount: integer("amount").notNull(),
+  cryptoCurrency: text("crypto_currency"),
+  cryptoAmount: text("crypto_amount"),
   status: text("status").notNull().default("pending"),
   result: text("result"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
