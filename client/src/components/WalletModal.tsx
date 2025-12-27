@@ -69,9 +69,9 @@ export function WalletModal() {
     enabled: open,
   });
 
+  // Always fetch prices so the button can display correct market value
   const { data: pricesData, refetch: refetchPrices } = useQuery<{ prices: Record<string, number>; timestamp: string }>({
     queryKey: ["/api/crypto/prices"],
-    enabled: open,
     refetchInterval: 60000,
   });
 
@@ -157,18 +157,25 @@ export function WalletModal() {
   const transactions = transactionsData?.transactions || [];
   
   const cryptoBalances = walletData?.wallet?.cryptoBalances || {};
+  
+  // Calculate total crypto value directly from cryptoBalances keys (doesn't need currencies API)
+  const cryptoSymbols = Object.keys(cryptoBalances).filter(symbol => cryptoBalances[symbol] > 0);
+  const totalCryptoValue = cryptoSymbols.reduce((sum, symbol) => {
+    const price = pricesData?.prices?.[symbol] || 0;
+    const cryptoBalance = cryptoBalances[symbol] || 0;
+    return sum + (cryptoBalance * price);
+  }, 0);
+  
+  // Show market value if we have crypto holdings and prices, otherwise show stored balance
+  const displayBalance = (cryptoSymbols.length > 0 && pricesData?.prices) 
+    ? Math.round(totalCryptoValue * 100) 
+    : storedBalance;
+  
+  // For the modal list, filter currencies that have balance
   const currenciesWithBalance = currencies.filter(c => {
     const bal = cryptoBalances[c.symbol] || 0;
     return bal > 0;
   });
-  
-  const totalCryptoValue = currenciesWithBalance.reduce((sum, currency) => {
-    const price = pricesData?.prices?.[currency.symbol] || 0;
-    const cryptoBalance = cryptoBalances[currency.symbol] || 0;
-    return sum + (cryptoBalance * price);
-  }, 0);
-  
-  const displayBalance = currenciesWithBalance.length > 0 ? Math.round(totalCryptoValue * 100) : storedBalance;
 
   const handleBack = () => {
     setViewMode("overview");
