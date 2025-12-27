@@ -42,8 +42,25 @@ export default function Dashboard() {
     enabled: isAuthenticated,
   });
   
+  // Fetch user's purchased orders
+  const { data: ordersData, isLoading: ordersLoading } = useQuery<{ orders: Array<{
+    id: string;
+    slipId: string;
+    amount: number;
+    status: string;
+    result: string | null;
+    createdAt: string;
+    betSlip?: BetSlip;
+  }> }>({
+    queryKey: ['/api/user/orders/details'],
+    enabled: isAuthenticated,
+  });
+  
   const createdSlips = userSlipsData?.betSlips || [];
   const hasCreatedSlips = createdSlips.length > 0;
+  
+  const purchasedOrders = ordersData?.orders || [];
+  const hasPurchasedSlips = purchasedOrders.length > 0;
   
   // Delete mutation
   const deleteMutation = useMutation({
@@ -226,27 +243,110 @@ export default function Dashboard() {
           </TabsList>
 
           <TabsContent value="purchased" className="space-y-4">
-            <Card className="border-2 border-dashed">
-              <CardContent className="flex flex-col items-center justify-center py-16 px-4 text-center">
-                <div className="rounded-full bg-primary/10 p-6 mb-6">
-                  <ShoppingCart className="h-12 w-12 text-primary" />
-                </div>
-                
-                <h3 className="text-2xl font-bold mb-3" data-testid="text-purchased-coming-soon">
-                  Purchase History Coming Soon
-                </h3>
-                
-                <p className="text-muted-foreground text-lg mb-8 max-w-md">
-                  Your purchased bet slips will appear here once the purchase tracking system is fully implemented.
-                </p>
-                
-                <Link href="/explore">
-                  <Button size="lg" className="text-lg px-8" data-testid="button-browse-slips">
-                    Browse Available Slips
-                  </Button>
-                </Link>
-              </CardContent>
-            </Card>
+            {!hasPurchasedSlips ? (
+              <Card className="border-2 border-dashed">
+                <CardContent className="flex flex-col items-center justify-center py-16 px-4 text-center">
+                  <div className="rounded-full bg-primary/10 p-6 mb-6">
+                    <ShoppingCart className="h-12 w-12 text-primary" />
+                  </div>
+                  
+                  <h3 className="text-2xl font-bold mb-3" data-testid="text-no-purchases">
+                    No Purchased Slips Yet
+                  </h3>
+                  
+                  <p className="text-muted-foreground text-lg mb-8 max-w-md">
+                    Browse trending bet slips and purchase winning tips from top tipsters.
+                  </p>
+                  
+                  <Link href="/explore">
+                    <Button size="lg" className="text-lg px-8" data-testid="button-browse-slips">
+                      Browse Available Slips
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            ) : ordersLoading ? (
+              <div className="space-y-4">
+                {[1, 2, 3].map((i) => (
+                  <Card key={i}>
+                    <CardContent className="p-6">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1 space-y-2">
+                          <Skeleton className="h-5 w-48" />
+                          <Skeleton className="h-4 w-32" />
+                        </div>
+                        <Skeleton className="h-9 w-16" />
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {purchasedOrders.map((order) => (
+                  <Card key={order.id} className="hover-elevate">
+                    <CardContent className="p-6">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-2 flex-wrap">
+                            <h3 className="font-semibold" data-testid={`text-purchased-title-${order.id}`}>
+                              {order.betSlip?.title || `${(order.betSlip?.legs as BetLeg[] || []).length} Leg Parlay`}
+                            </h3>
+                            <Badge variant={order.status === "active" ? "default" : order.result === "win" ? "default" : "secondary"} className={order.result === "win" ? "bg-green-600" : order.result === "lose" ? "bg-red-600" : ""}>
+                              {order.result ? (order.result === "win" ? "Won" : "Lost") : order.status === "active" ? "Active" : order.status}
+                            </Badge>
+                            {order.betSlip && (
+                              <Badge variant="outline">
+                                {(order.betSlip.legs as BetLeg[]).length} leg{(order.betSlip.legs as BetLeg[]).length > 1 ? 's' : ''}
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="flex gap-4 text-sm flex-wrap">
+                            <div>
+                              <span className="text-muted-foreground">Paid: </span>
+                              <span className="font-semibold">${(order.amount / 100).toFixed(2)}</span>
+                            </div>
+                            {order.betSlip && (
+                              <div>
+                                <span className="text-muted-foreground">Odds: </span>
+                                <span className="font-semibold">{(order.betSlip.combinedOdds / 100).toFixed(2)}x</span>
+                              </div>
+                            )}
+                            <div>
+                              <span className="text-muted-foreground">Purchased: </span>
+                              <span className="font-semibold">
+                                {new Date(order.createdAt).toLocaleDateString()}
+                              </span>
+                            </div>
+                          </div>
+                          
+                          {/* Show legs preview */}
+                          {order.betSlip && (
+                            <div className="mt-3 space-y-1">
+                              {(order.betSlip.legs as BetLeg[]).slice(0, 2).map((leg, idx) => (
+                                <div key={idx} className="text-sm text-muted-foreground">
+                                  {leg.event}: <span className="font-medium text-foreground">{leg.selection}</span> @ {leg.odds.toFixed(2)}
+                                </div>
+                              ))}
+                              {(order.betSlip.legs as BetLeg[]).length > 2 && (
+                                <div className="text-sm text-muted-foreground">
+                                  +{(order.betSlip.legs as BetLeg[]).length - 2} more selection{(order.betSlip.legs as BetLeg[]).length - 2 > 1 ? 's' : ''}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        <Link href={`/slip/${order.slipId}`}>
+                          <Button variant="outline" data-testid={`button-view-purchased-${order.id}`}>
+                            View Details
+                          </Button>
+                        </Link>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="created" className="space-y-4">

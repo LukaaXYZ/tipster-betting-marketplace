@@ -1259,6 +1259,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get user's orders with bet slip details (for dashboard)
+  app.get("/api/user/orders/details", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const orders = await storage.getOrdersByBuyerId(userId);
+      
+      // Fetch bet slip details for each order
+      const ordersWithSlips = await Promise.all(
+        orders.map(async (order) => {
+          const betSlip = await storage.getBetSlipById(order.slipId);
+          return {
+            ...order,
+            betSlip: betSlip || null
+          };
+        })
+      );
+      
+      return res.json({ orders: ordersWithSlips });
+    } catch (error) {
+      console.error("Get orders with details error:", error);
+      return res.status(500).json({ error: "Failed to get orders" });
+    }
+  });
+
   // Get user's sales (as seller)
   app.get("/api/user/sales", isAuthenticated, async (req: any, res) => {
     try {
