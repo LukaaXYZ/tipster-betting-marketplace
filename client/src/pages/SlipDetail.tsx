@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import SportIcon, { SportType } from "@/components/SportIcon";
-import { Clock, TrendingUp, Shield, Lock, Unlock, Flame, Trophy, User, Wallet, Trash2, ArrowLeft, AlertCircle, Loader2 } from "lucide-react";
+import { Clock, TrendingUp, Shield, Lock, Unlock, Flame, Trophy, User, Wallet, Trash2, ArrowLeft, AlertCircle, Loader2, Share2 } from "lucide-react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -214,6 +214,41 @@ export default function SlipDetail() {
       setLocation("/profile?tab=created");
     }, 1000);
   };
+  
+  const handleShare = async () => {
+    const shareUrl = window.location.href;
+    const shareData = {
+      title: `Check out this bet slip on Tipster`,
+      text: `${slipDetails?.title || 'Bet Slip'} - ${slipDetails?.odds}x odds`,
+      url: shareUrl,
+    };
+    
+    // Try native share API first (mobile)
+    if (navigator.share && navigator.canShare?.(shareData)) {
+      try {
+        await navigator.share(shareData);
+        return;
+      } catch (err) {
+        // User cancelled or share failed, fall through to clipboard
+        if ((err as Error).name === 'AbortError') return;
+      }
+    }
+    
+    // Fallback to clipboard
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast({
+        title: "Link copied!",
+        description: "Bet slip link copied to clipboard",
+      });
+    } catch (err) {
+      toast({
+        title: "Share failed",
+        description: "Could not copy link to clipboard",
+        variant: "destructive",
+      });
+    }
+  };
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -275,16 +310,26 @@ export default function SlipDetail() {
                 </Card>
               )}
 
-              <div className="flex items-center gap-2 mb-3 flex-wrap">
-                {slipDetails.isTrending && (
-                  <Badge variant="default" className="bg-orange-500 hover:bg-orange-600 text-white gap-1">
-                    <Flame className="h-3 w-3" />
-                    Trending
+              <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap">
+                  {slipDetails.isTrending && (
+                    <Badge variant="default" className="bg-orange-500 hover:bg-orange-600 text-white gap-1">
+                      <Flame className="h-3 w-3" />
+                      Trending
+                    </Badge>
+                  )}
+                  <Badge variant="secondary">
+                    {slipDetails.legsCount}-leg parlay
                   </Badge>
-                )}
-                <Badge variant="secondary">
-                  {slipDetails.legsCount}-leg parlay
-                </Badge>
+                </div>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={handleShare}
+                  data-testid="button-share-slip"
+                >
+                  <Share2 className="h-4 w-4" />
+                </Button>
               </div>
             </div>
 

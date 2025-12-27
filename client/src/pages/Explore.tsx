@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { X } from "lucide-react";
-import { Flame, Trophy, TrendingUp, Star, Lock, ArrowRight, ShoppingCart, CheckCircle, TrendingUpIcon, Plus, Minus, User, ChevronDown, ChevronUp, Clock, Calendar, CalendarDays, Infinity } from "lucide-react";
+import { Flame, Trophy, TrendingUp, Star, Lock, ArrowRight, ShoppingCart, CheckCircle, TrendingUpIcon, Plus, Minus, User, ChevronDown, ChevronUp, Clock, Calendar, CalendarDays, Infinity, Share2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
 import SportIcon from "@/components/SportIcon";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -230,6 +231,7 @@ function CompactSlipCard({ slip, isOwnSlip, purchased }: { slip: ExtendedBetSlip
 
 export default function Explore() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [selectedSlip, setSelectedSlip] = useState<ExtendedBetSlip | null>(null);
   const [showAllLeaders, setShowAllLeaders] = useState(false);
   const [visibleSlipRows, setVisibleSlipRows] = useState(1);
@@ -347,6 +349,42 @@ export default function Explore() {
   // Check if a slip belongs to the current user
   const isOwnSlip = (slip: ExtendedBetSlip): boolean => {
     return !!(user?.id && slip.ownerId === user.id);
+  };
+  
+  // Share a bet slip
+  const handleShareSlip = async (slip: ExtendedBetSlip) => {
+    const shareUrl = `${window.location.origin}/slip/${slip.id}`;
+    const shareData = {
+      title: `Check out this bet slip on Tipster`,
+      text: `${slip.title || `${slip.legsCount} Leg Parlay`} - ${slip.odds}x odds`,
+      url: shareUrl,
+    };
+    
+    // Try native share API first (mobile)
+    if (navigator.share && navigator.canShare?.(shareData)) {
+      try {
+        await navigator.share(shareData);
+        return;
+      } catch (err) {
+        // User cancelled or share failed, fall through to clipboard
+        if ((err as Error).name === 'AbortError') return;
+      }
+    }
+    
+    // Fallback to clipboard
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast({
+        title: "Link copied!",
+        description: "Bet slip link copied to clipboard",
+      });
+    } catch (err) {
+      toast({
+        title: "Share failed",
+        description: "Could not copy link to clipboard",
+        variant: "destructive",
+      });
+    }
   };
   
   // Track scroll position continuously
@@ -544,39 +582,53 @@ export default function Explore() {
                   </DialogTrigger>
                   <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0" data-testid="dialog-slip-detail">
                     <DialogHeader className="shrink-0 p-6 pb-4">
-                      {/* Creator Info */}
-                      <div 
-                        className="flex items-center gap-2 cursor-pointer hover-elevate rounded-md p-2 -m-2"
-                        onClick={() => {
-                          const tipster = leaderboardData.find(t => t.username === slip.creator.username);
-                          const tipsterProfile = tipster || {
-                            rank: 999,
-                            username: slip.creator.username,
-                            winRate: slip.creator.winRate ?? 0,
-                            avgOdds: 0,
-                            totalSlips: 0,
-                            profit: 0
-                          };
-                          setSlipBeforeProfile(slip);
-                          setSelectedSlip(null);
-                          setSelectedTipster(tipsterProfile);
-                          setIsProfileDialogOpen(true);
-                        }}
-                      >
-                        <Avatar className="h-16 w-16">
-                          <AvatarFallback className="text-xl bg-primary text-[rgba(24,24,27,0.8)]">
-                            {slip.creator.username.slice(0, 2).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="flex-1 min-w-0">
-                          <DialogTitle className="text-base sm:text-lg mb-1 text-left">{slip.creator.username}</DialogTitle>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm text-green-600 font-medium">{slip.creator.winRate}% win rate</span>
-                            <Badge variant="default">
-                              {leaderboardData.find(t => t.username === slip.creator.username)?.totalSlips || 0} Total Slips
-                            </Badge>
+                      <div className="flex items-start justify-between gap-2">
+                        {/* Creator Info */}
+                        <div 
+                          className="flex items-center gap-2 cursor-pointer hover-elevate rounded-md p-2 -m-2 flex-1"
+                          onClick={() => {
+                            const tipster = leaderboardData.find(t => t.username === slip.creator.username);
+                            const tipsterProfile = tipster || {
+                              rank: 999,
+                              username: slip.creator.username,
+                              winRate: slip.creator.winRate ?? 0,
+                              avgOdds: 0,
+                              totalSlips: 0,
+                              profit: 0
+                            };
+                            setSlipBeforeProfile(slip);
+                            setSelectedSlip(null);
+                            setSelectedTipster(tipsterProfile);
+                            setIsProfileDialogOpen(true);
+                          }}
+                        >
+                          <Avatar className="h-16 w-16">
+                            <AvatarFallback className="text-xl bg-primary text-[rgba(24,24,27,0.8)]">
+                              {slip.creator.username.slice(0, 2).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="flex-1 min-w-0">
+                            <DialogTitle className="text-base sm:text-lg mb-1 text-left">{slip.creator.username}</DialogTitle>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-sm text-green-600 font-medium">{slip.creator.winRate}% win rate</span>
+                              <Badge variant="default">
+                                {leaderboardData.find(t => t.username === slip.creator.username)?.totalSlips || 0} Total Slips
+                              </Badge>
+                            </div>
                           </div>
                         </div>
+                        {/* Share Button */}
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleShareSlip(slip);
+                          }}
+                          data-testid="button-share-slip"
+                        >
+                          <Share2 className="h-4 w-4" />
+                        </Button>
                       </div>
                     </DialogHeader>
 
