@@ -90,6 +90,15 @@ export default function SlipDetail() {
     enabled: !!slipId,
   });
   
+  // Check if user has already purchased this slip
+  const { data: purchaseStatus } = useQuery<{ purchased: boolean }>({
+    queryKey: ['/api/orders/check', slipId],
+    enabled: !!slipId && !!user,
+  });
+  
+  // Set isPurchased from API response
+  const hasPurchased = purchaseStatus?.purchased || isPurchased;
+  
   const slipDetails = slipData?.betSlip ? transformDbBetSlipToDetails(slipData.betSlip) : null;
   
   // Extract fixture IDs from the bet slip legs (filter out undefined/empty IDs)
@@ -283,13 +292,13 @@ export default function SlipDetail() {
               <CardHeader>
                 <div className="flex items-center justify-between mb-3">
                   <h2 className="text-xl font-semibold">Bet Legs</h2>
-                  {!isOwnSlip && !isPurchased && (
+                  {!isOwnSlip && !hasPurchased && (
                     <div className="flex items-center gap-1 text-sm text-muted-foreground">
                       <Lock className="h-4 w-4" />
                       <span>Purchase to unlock picks</span>
                     </div>
                   )}
-                  {(!isOwnSlip && isPurchased) || isOwnSlip && (
+                  {(!isOwnSlip && hasPurchased) || isOwnSlip && (
                     <div className="flex items-center gap-1 text-sm text-green-600">
                       <Unlock className="h-4 w-4" />
                       <span>Unlocked</span>
@@ -324,7 +333,7 @@ export default function SlipDetail() {
                           {leg.fixtureId && getMatchStatusBadge(leg.fixtureId)}
                         </div>
                         
-                        {isPurchased || isOwnSlip ? (
+                        {hasPurchased || isOwnSlip ? (
                           <div className="bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-md px-3 py-2">
                             <div className="flex items-center gap-2">
                               <Unlock className="h-4 w-4 text-green-600" />
@@ -344,7 +353,7 @@ export default function SlipDetail() {
                           </div>
                         )}
                       </div>
-                      {(isPurchased || isOwnSlip) && (
+                      {(hasPurchased || isOwnSlip) && (
                         <div className="text-right">
                           <p className="text-lg font-bold text-foreground" data-testid={`text-leg-odds-${idx}`}>
                             {leg.odds}x
@@ -369,7 +378,7 @@ export default function SlipDetail() {
             <Card className="sticky top-24">
               <CardHeader>
                 <h2 className="text-xl font-semibold">
-                  {isOwnSlip ? "Slip Details" : isPurchased ? "Purchased" : "Purchase Summary"}
+                  {isOwnSlip ? "Slip Details" : hasPurchased ? "Purchased" : "Purchase Summary"}
                 </h2>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -400,7 +409,7 @@ export default function SlipDetail() {
                   </div>
                 )}
 
-                {!isOwnSlip && !isPurchased && (
+                {!isOwnSlip && !hasPurchased && (
                   <div className="space-y-4">
                     {/* Wallet Balance Display */}
                     <div className="flex justify-between items-center p-3 bg-muted/30 rounded-lg">
@@ -462,7 +471,7 @@ export default function SlipDetail() {
                   </div>
                 )}
 
-                {!isOwnSlip && isPurchased && (
+                {!isOwnSlip && hasPurchased && (
                   <div className="bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-lg p-4">
                     <div className="flex items-center gap-2 text-green-700 dark:text-green-300">
                       <Unlock className="h-5 w-5" />

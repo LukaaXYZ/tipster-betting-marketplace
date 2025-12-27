@@ -59,6 +59,7 @@ export interface IStorage {
   getOrderById(id: string): Promise<Order | undefined>;
   getOrdersByBuyerId(buyerId: string): Promise<Order[]>;
   getOrdersBySellerId(sellerId: string): Promise<Order[]>;
+  getOrderByBuyerAndSlip(buyerId: string, slipId: string): Promise<Order | undefined>;
   updateOrderStatus(id: string, status: string, result?: string): Promise<Order>;
   
   // Bet Slip methods
@@ -354,6 +355,14 @@ export class DbStorage implements IStorage {
       .from(orders)
       .where(eq(orders.sellerId, sellerId))
       .orderBy(desc(orders.createdAt));
+  }
+
+  async getOrderByBuyerAndSlip(buyerId: string, slipId: string): Promise<Order | undefined> {
+    const result = await db
+      .select()
+      .from(orders)
+      .where(and(eq(orders.buyerId, buyerId), eq(orders.slipId, slipId)));
+    return result[0];
   }
 
   async updateOrderStatus(id: string, status: string, result?: string): Promise<Order> {

@@ -1027,6 +1027,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Check if user has purchased a specific slip
+  app.get("/api/orders/check/:slipId", isAuthenticated, async (req: any, res) => {
+    try {
+      const buyerId = req.user.claims.sub;
+      const { slipId } = req.params;
+
+      const order = await storage.getOrderByBuyerAndSlip(buyerId, slipId);
+      
+      return res.json({ 
+        purchased: !!order,
+        order: order || null
+      });
+    } catch (error) {
+      console.error("Check purchase status error:", error);
+      return res.status(500).json({ error: "Failed to check purchase status" });
+    }
+  });
+
   // Purchase a bet slip
   app.post("/api/orders/purchase", isAuthenticated, async (req: any, res) => {
     try {

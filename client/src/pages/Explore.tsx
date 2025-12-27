@@ -85,7 +85,7 @@ const monthlyLeaderboard = weeklyLeaderboard;
 const ytdLeaderboard = weeklyLeaderboard;
 const allTimeLeaderboard = weeklyLeaderboard;
 
-function CompactSlipCard({ slip, isOwnSlip }: { slip: ExtendedBetSlip; isOwnSlip?: boolean }) {
+function CompactSlipCard({ slip, isOwnSlip, purchased }: { slip: ExtendedBetSlip; isOwnSlip?: boolean; purchased?: boolean }) {
   const getSportPills = (sports: string[]) => {
     const capitalize = (str: string) => str.charAt(0).toUpperCase() + str.slice(1);
     const counts: { [key: string]: number } = {};
@@ -176,9 +176,15 @@ function CompactSlipCard({ slip, isOwnSlip }: { slip: ExtendedBetSlip; isOwnSlip
             </h3>
             {getSportPills(slip.sports)}
           </div>
-          <p className="text-xs italic text-muted-foreground mt-auto pt-2">
-            Purchase to reveal selections
-          </p>
+          {purchased || isOwnSlip ? (
+            <p className="text-xs italic text-green-600 mt-auto pt-2">
+              Selections unlocked
+            </p>
+          ) : (
+            <p className="text-xs italic text-muted-foreground mt-auto pt-2">
+              Purchase to reveal selections
+            </p>
+          )}
         </div>
 
         {/* Bottom Section - Odds + Button */}
@@ -198,6 +204,14 @@ function CompactSlipCard({ slip, isOwnSlip }: { slip: ExtendedBetSlip; isOwnSlip
               data-testid={`badge-own-slip-${slip.id}`}
             >
               Your Slip
+            </div>
+          ) : purchased ? (
+            <div 
+              className="w-full inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors bg-green-600 text-white h-9 px-4 py-2"
+              data-testid={`badge-purchased-${slip.id}`}
+            >
+              <CheckCircle className="h-4 w-4" />
+              Purchased
             </div>
           ) : (
             <div 
@@ -231,6 +245,20 @@ export default function Explore() {
     refetchInterval: 30000,
     refetchOnWindowFocus: true,
   });
+  
+  // Fetch user's orders to check which slips are purchased
+  const { data: userOrdersData } = useQuery<{ orders: { slipId: string }[] }>({
+    queryKey: ['/api/user/orders'],
+    enabled: !!user,
+  });
+  
+  // Create a set of purchased slip IDs for quick lookup
+  const purchasedSlipIds = new Set(
+    userOrdersData?.orders?.map(order => order.slipId) || []
+  );
+  
+  // Helper function to check if a slip is purchased
+  const isPurchased = (slipId: string) => purchasedSlipIds.has(slipId);
   
   const trendingSlips: ExtendedBetSlip[] = betSlipsData?.betSlips
     ? betSlipsData.betSlips.map(transformDbBetSlipToCard)
@@ -511,7 +539,7 @@ export default function Explore() {
                       data-testid={`button-open-slip-${slip.id}`}
                       onClick={() => setSelectedSlip(slip)}
                     >
-                      <CompactSlipCard slip={slip} isOwnSlip={isOwnSlip(slip)} />
+                      <CompactSlipCard slip={slip} isOwnSlip={isOwnSlip(slip)} purchased={isPurchased(slip.id)} />
                     </button>
                   </DialogTrigger>
                   <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0" data-testid="dialog-slip-detail">
@@ -578,10 +606,17 @@ export default function Explore() {
                         <div className="space-y-3">
                           <div className="flex items-center justify-between">
                             <h3 className="font-semibold text-lg">Matchups</h3>
-                            <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                              <Lock className="h-4 w-4" />
-                              <span>Bets hidden until purchase</span>
-                            </div>
+                            {isPurchased(slip.id) || isOwnSlip(slip) ? (
+                              <div className="flex items-center gap-1 text-sm text-green-600">
+                                <CheckCircle className="h-4 w-4" />
+                                <span>Selections unlocked</span>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                                <Lock className="h-4 w-4" />
+                                <span>Bets hidden until purchase</span>
+                              </div>
+                            )}
                           </div>
                           <div className="space-y-2">
                             {slip.matchups.map((matchup, idx) => {
@@ -613,11 +648,26 @@ export default function Explore() {
                     <div className="shrink-0 border-t bg-card p-6 space-y-2 shadow-lg rounded-b-lg">
                       {isOwnSlip(slip) ? (
                         <>
-                          <Button className="w-full" size="lg" variant="outline" disabled data-testid="button-own-slip-dialog">
-                            This is your slip
-                          </Button>
+                          <Link href={`/slip/${slip.id}`}>
+                            <Button className="w-full" size="lg" variant="outline" data-testid="button-own-slip-dialog">
+                              View Your Slip
+                              <ArrowRight className="ml-2 h-5 w-5" />
+                            </Button>
+                          </Link>
                           <p className="text-xs text-center text-muted-foreground">
-                            You cannot purchase your own bet slips
+                            This is your bet slip
+                          </p>
+                        </>
+                      ) : isPurchased(slip.id) ? (
+                        <>
+                          <Link href={`/slip/${slip.id}`}>
+                            <Button className="w-full bg-green-600 hover:bg-green-700" size="lg" data-testid="button-view-purchased-dialog">
+                              <CheckCircle className="mr-2 h-5 w-5" />
+                              View Purchased Slip
+                            </Button>
+                          </Link>
+                          <p className="text-xs text-center text-muted-foreground">
+                            You own this slip - all selections are unlocked
                           </p>
                         </>
                       ) : (
@@ -1062,7 +1112,7 @@ export default function Explore() {
                                   }
                                 }}
                               >
-                                <CompactSlipCard slip={slip} isOwnSlip={isOwnSlip(slip)} />
+                                <CompactSlipCard slip={slip} isOwnSlip={isOwnSlip(slip)} purchased={isPurchased(slip.id)} />
                               </div>
                             </DialogTrigger>
                             <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0" data-testid="dialog-slip-detail">
