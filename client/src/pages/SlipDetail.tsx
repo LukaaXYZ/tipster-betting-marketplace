@@ -13,7 +13,7 @@ import SportIcon, { SportType } from "@/components/SportIcon";
 import { Clock, TrendingUp, Shield, Lock, Unlock, Flame, Trophy, User, Wallet, Trash2, ArrowLeft, AlertCircle, Loader2, Share2 } from "lucide-react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { BetLeg } from "@shared/schema";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthModal } from "@/components/AuthModal";
@@ -494,6 +494,9 @@ export default function SlipDetail() {
                         {/* Not logged in - Show Sign In CTA */}
                         <AuthModal 
                           defaultTab="login"
+                          onSuccess={() => {
+                            queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+                          }}
                           trigger={
                             <Button 
                               className="w-full" 
