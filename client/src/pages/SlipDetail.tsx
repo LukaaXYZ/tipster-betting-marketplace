@@ -194,13 +194,48 @@ export default function SlipDetail() {
     );
   }
 
-  const handlePurchase = () => {
-    setIsPurchased(true);
-    toast({
-      title: "Slip Purchased!",
-      description: "Bet details unlocked! You'll only be charged if it wins.",
-    });
-    console.log("Purchased slip:", params?.id);
+  const [isPurchasing, setIsPurchasing] = useState(false);
+  
+  const handlePurchase = async () => {
+    // Check if user is logged in first
+    if (!user) {
+      toast({
+        title: "Sign in required",
+        description: "Please sign in or create an account to purchase bet slips.",
+        variant: "destructive",
+      });
+      setLocation('/auth');
+      return;
+    }
+    
+    // Prevent double-clicks
+    if (isPurchasing) return;
+    
+    setIsPurchasing(true);
+    try {
+      const response = await apiRequest('POST', '/api/orders/purchase', {
+        slipId: slipId,
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Purchase failed');
+      }
+      
+      setIsPurchased(true);
+      toast({
+        title: "Slip Purchased!",
+        description: "Bet details unlocked! You'll only be charged if it wins.",
+      });
+    } catch (error) {
+      toast({
+        title: "Purchase Failed",
+        description: error instanceof Error ? error.message : "Something went wrong. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsPurchasing(false);
+    }
   };
 
   const handleDelete = () => {
@@ -456,61 +491,86 @@ export default function SlipDetail() {
 
                 {!isOwnSlip && !hasPurchased && (
                   <div className="space-y-4">
-                    {/* Wallet Balance Display */}
-                    <div className="flex justify-between items-center p-3 bg-muted/30 rounded-lg">
-                      <div className="flex items-center gap-2 text-muted-foreground">
-                        <Wallet className="h-4 w-4" />
-                        <span className="text-sm">Your Balance</span>
-                      </div>
-                      <span className="font-semibold" data-testid="text-wallet-balance">${walletBalance.toFixed(2)}</span>
-                    </div>
-                    
-                    {walletBalance >= slipDetails.price ? (
+                    {!user ? (
                       <>
-                        {/* Sufficient Balance - Show Purchase Button */}
-                        <Button 
-                          className="w-full" 
-                          size="lg"
-                          onClick={handlePurchase}
-                          data-testid="button-pay-wallet"
-                        >
-                          <Wallet className="h-5 w-5 mr-2" />
-                          Pay ${slipDetails.price} from Wallet
-                        </Button>
+                        {/* Not logged in - Show Sign In CTA */}
+                        <Link href="/auth">
+                          <Button 
+                            className="w-full" 
+                            size="lg"
+                            data-testid="button-sign-in-to-purchase"
+                          >
+                            Sign In to Purchase
+                          </Button>
+                        </Link>
                         <p className="text-xs text-center text-muted-foreground">
-                          Remaining balance after purchase: ${(walletBalance - slipDetails.price).toFixed(2)}
+                          Create an account or sign in to unlock this slip
                         </p>
                       </>
                     ) : (
                       <>
-                        {/* Insufficient Balance - Show Deposit CTA */}
-                        <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4">
-                          <div className="flex items-start gap-3">
-                            <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
-                            <div className="space-y-1">
-                              <p className="font-medium text-sm text-amber-800 dark:text-amber-200">Insufficient Balance</p>
-                              <p className="text-xs text-amber-700 dark:text-amber-300">
-                                You need ${(slipDetails.price - walletBalance).toFixed(2)} more to purchase this slip.
-                              </p>
-                            </div>
+                        {/* Wallet Balance Display */}
+                        <div className="flex justify-between items-center p-3 bg-muted/30 rounded-lg">
+                          <div className="flex items-center gap-2 text-muted-foreground">
+                            <Wallet className="h-4 w-4" />
+                            <span className="text-sm">Your Balance</span>
                           </div>
+                          <span className="font-semibold" data-testid="text-wallet-balance">${walletBalance.toFixed(2)}</span>
                         </div>
                         
-                        <Link href="/wallet">
-                          <Button 
-                            className="w-full" 
-                            size="lg"
-                            variant="outline"
-                            data-testid="button-deposit-funds"
-                          >
-                            <Wallet className="h-5 w-5 mr-2" />
-                            Deposit USDC to Wallet
-                          </Button>
-                        </Link>
-                        
-                        <p className="text-xs text-center text-muted-foreground">
-                          Deposit USDC on Polygon, Base, or Arbitrum for the lowest fees
-                        </p>
+                        {walletBalance >= slipDetails.price ? (
+                          <>
+                            {/* Sufficient Balance - Show Purchase Button */}
+                            <Button 
+                              className="w-full" 
+                              size="lg"
+                              onClick={handlePurchase}
+                              disabled={isPurchasing}
+                              data-testid="button-pay-wallet"
+                            >
+                              {isPurchasing ? (
+                                <Loader2 className="h-5 w-5 mr-2 animate-spin" />
+                              ) : (
+                                <Wallet className="h-5 w-5 mr-2" />
+                              )}
+                              {isPurchasing ? "Processing..." : `Pay $${slipDetails.price} from Wallet`}
+                            </Button>
+                            <p className="text-xs text-center text-muted-foreground">
+                              Remaining balance after purchase: ${(walletBalance - slipDetails.price).toFixed(2)}
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            {/* Insufficient Balance - Show Deposit CTA */}
+                            <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4">
+                              <div className="flex items-start gap-3">
+                                <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
+                                <div className="space-y-1">
+                                  <p className="font-medium text-sm text-amber-800 dark:text-amber-200">Insufficient Balance</p>
+                                  <p className="text-xs text-amber-700 dark:text-amber-300">
+                                    You need ${(slipDetails.price - walletBalance).toFixed(2)} more to purchase this slip.
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+                            
+                            <Link href="/wallet">
+                              <Button 
+                                className="w-full" 
+                                size="lg"
+                                variant="outline"
+                                data-testid="button-deposit-funds"
+                              >
+                                <Wallet className="h-5 w-5 mr-2" />
+                                Deposit USDC to Wallet
+                              </Button>
+                            </Link>
+                            
+                            <p className="text-xs text-center text-muted-foreground">
+                              Deposit USDC on Polygon, Base, or Arbitrum for the lowest fees
+                            </p>
+                          </>
+                        )}
                       </>
                     )}
                   </div>
