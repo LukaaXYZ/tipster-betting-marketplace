@@ -1879,6 +1879,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Manual settlement job trigger (admin/debug)
+  app.post("/api/admin/run-settlement", isAuthenticated, async (req: any, res) => {
+    try {
+      const { runSettlementJob } = await import('./settlementService');
+      console.log("[Admin] Manual settlement job triggered by", req.user?.username);
+      const result = await runSettlementJob();
+      return res.json({ 
+        success: true, 
+        processed: result.processed,
+        settled: result.settled,
+        errors: result.errors,
+      });
+    } catch (error) {
+      console.error("Manual settlement error:", error);
+      return res.status(500).json({ error: "Failed to run settlement job" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

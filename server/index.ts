@@ -5,6 +5,7 @@ import { runMigrations } from 'stripe-replit-sync';
 import { getStripeSync } from "./stripeClient";
 import { WebhookHandlers } from "./webhookHandlers";
 import { startDepositSyncScheduler } from "./depositSync";
+import { startSettlementScheduler } from "./settlementService";
 
 const app = express();
 
@@ -149,5 +150,8 @@ app.use((req, res, next) => {
     
     // Start deposit sync scheduler (every 5 minutes)
     startDepositSyncScheduler(5 * 60 * 1000);
+    
+    // Start bet slip settlement scheduler (every 5 minutes)
+    startSettlementScheduler(5 * 60 * 1000);
   });
 })();

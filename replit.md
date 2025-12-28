@@ -40,6 +40,24 @@ Multi-cryptocurrency wallet integration via CoinRemitter is active. It supports 
 
 AllSportsAPI provides live football/soccer data for the Create Slip flow. The integration includes endpoints for popular leagues, fixtures, and odds. Data is cached to optimize API usage. Market filtering and outcome sorting are implemented to present relevant betting options, with an option to display all available markets.
 
+### Automatic Settlement System
+
+A background settlement scheduler (`server/settlementService.ts`) runs every 5 minutes to automatically evaluate bet slip outcomes and process payments/refunds. Key features:
+
+- **Match Result Evaluation**: Fetches final match results from AllSportsAPI and evaluates each bet leg against the actual outcome
+- **Market Support**: Evaluates common markets including Match Result (1X2), Double Chance, Over/Under totals, Both Teams to Score, and Asian Handicap
+- **Push/Void Handling**: Properly handles push scenarios (where the line equals the result) and void legs
+- **Idempotency**: Double-checks order status before processing to prevent duplicate payments
+- **Concurrency Guard**: Prevents multiple settlement jobs from running simultaneously
+- **Outcome Processing**: 
+  - Won bets: Credits the seller's wallet with the slip price
+  - Lost bets: Refunds the buyer in the original cryptocurrency used for purchase
+  - Void bets: No payment processed (e.g., all legs voided)
+
+Schema updates include per-leg resolution fields (`legStatus`, `actualResult`, `resolvedAt`) and order audit fields (`evaluatedAt`, `payoutTxId`, `refundTxId`, `settlementError`).
+
+A manual trigger endpoint (`POST /api/admin/run-settlement`) is available for authenticated users to force a settlement job run.
+
 ## External Dependencies
 
 - **Database**: Neon Database (serverless PostgreSQL) via `@neondatabase/serverless`
