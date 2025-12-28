@@ -582,7 +582,7 @@ export default function Explore() {
                   </DialogTrigger>
                   <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0" data-testid="dialog-slip-detail">
                     <DialogHeader className="shrink-0 p-6 pb-4">
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start justify-between gap-2 pr-8">
                         {/* Creator Info */}
                         <div 
                           className="flex items-center gap-2 cursor-pointer hover-elevate rounded-md p-2 -m-2 flex-1"
