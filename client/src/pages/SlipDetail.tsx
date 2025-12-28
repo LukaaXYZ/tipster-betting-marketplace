@@ -84,6 +84,7 @@ export default function SlipDetail() {
   const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false);
   
   const slipId = params?.id;
+  const [isPurchasing, setIsPurchasing] = useState(false);
   
   const { data: slipData, isLoading, error } = useQuery<{ betSlip: DbBetSlip }>({
     queryKey: ['/api/betslips', slipId],
@@ -194,8 +195,6 @@ export default function SlipDetail() {
     );
   }
 
-  const [isPurchasing, setIsPurchasing] = useState(false);
-  
   const handlePurchase = async () => {
     // Check if user is logged in first
     if (!user) {
