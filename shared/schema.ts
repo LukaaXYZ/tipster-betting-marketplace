@@ -110,10 +110,15 @@ export const orders = pgTable("orders", {
   amount: integer("amount").notNull(),
   cryptoCurrency: text("crypto_currency"),
   cryptoAmount: text("crypto_amount"),
-  status: text("status").notNull().default("pending"),
-  result: text("result"),
+  status: text("status").notNull().default("pending"), // pending, settled
+  result: text("result"), // won, lost, void
   createdAt: timestamp("created_at").notNull().defaultNow(),
   settledAt: timestamp("settled_at"),
+  // Settlement audit fields
+  evaluatedAt: timestamp("evaluated_at"), // When the system evaluated the outcome
+  payoutTxId: varchar("payout_tx_id"), // Transaction ID for seller payout
+  refundTxId: varchar("refund_tx_id"), // Transaction ID for buyer refund
+  settlementError: text("settlement_error"), // Error message if settlement failed
 });
 
 export const insertOrderSchema = createInsertSchema(orders).omit({
@@ -125,6 +130,10 @@ export const insertOrderSchema = createInsertSchema(orders).omit({
 export type InsertOrder = z.infer<typeof insertOrderSchema>;
 export type Order = typeof orders.$inferSelect;
 
+// Leg status for settlement tracking
+export const LEG_STATUSES = ["pending", "won", "lost", "void", "push"] as const;
+export type LegStatus = typeof LEG_STATUSES[number];
+
 // Bet leg schema for individual selections within a bet slip
 export const betLegSchema = z.object({
   id: z.string(),
@@ -134,6 +143,10 @@ export const betLegSchema = z.object({
   odds: z.number(),
   market: z.string().optional(),
   startTime: z.string().optional(),
+  // Settlement fields (added after fixture completes)
+  legStatus: z.enum(LEG_STATUSES).optional(),
+  actualResult: z.string().optional(), // e.g., "2-1" for match result
+  resolvedAt: z.string().optional(), // ISO timestamp when leg was evaluated
 });
 
 export type BetLeg = z.infer<typeof betLegSchema>;

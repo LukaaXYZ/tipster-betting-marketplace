@@ -3,7 +3,7 @@ import {
   type Wallet, type InsertWallet,
   type Transaction, type InsertTransaction,
   type Order, type InsertOrder,
-  type BetSlip, type InsertBetSlip,
+  type BetSlip, type InsertBetSlip, type BetLeg,
   type DepositAddress, type InsertDepositAddress,
   type CurrencyBalances,
   waitlist, wallets, transactions, orders, betSlips, depositAddresses 
@@ -61,6 +61,8 @@ export interface IStorage {
   getOrdersBySellerId(sellerId: string): Promise<Order[]>;
   getOrderByBuyerAndSlip(buyerId: string, slipId: string): Promise<Order | undefined>;
   updateOrderStatus(id: string, status: string, result?: string): Promise<Order>;
+  getPendingOrdersForSettlement(): Promise<Order[]>;
+  settleOrder(id: string, result: string, payoutTxId?: string, refundTxId?: string, error?: string): Promise<Order>;
   
   // Bet Slip methods
   createBetSlip(betSlip: InsertBetSlip): Promise<BetSlip>;
@@ -68,6 +70,7 @@ export interface IStorage {
   getBetSlipsByUserId(userId: string): Promise<BetSlip[]>;
   getPublicBetSlips(limit?: number): Promise<BetSlip[]>;
   updateBetSlipStatus(id: string, status: string): Promise<BetSlip>;
+  updateBetSlipLegs(id: string, legs: BetLeg[]): Promise<BetSlip>;
   deleteBetSlip(id: string, userId: string): Promise<boolean>;
 }
 
@@ -379,6 +382,34 @@ export class DbStorage implements IStorage {
     return resultRow[0];
   }
 
+  async getPendingOrdersForSettlement(): Promise<Order[]> {
+    return await db
+      .select()
+      .from(orders)
+      .where(eq(orders.status, 'pending'))
+      .orderBy(orders.createdAt);
+  }
+
+  async settleOrder(id: string, result: string, payoutTxId?: string, refundTxId?: string, error?: string): Promise<Order> {
+    const now = new Date();
+    const updateData: any = {
+      status: error ? 'pending' : 'settled', // Keep pending if there was an error
+      result,
+      settledAt: error ? null : now,
+      evaluatedAt: now,
+    };
+    if (payoutTxId) updateData.payoutTxId = payoutTxId;
+    if (refundTxId) updateData.refundTxId = refundTxId;
+    if (error) updateData.settlementError = error;
+    
+    const resultRow = await db
+      .update(orders)
+      .set(updateData)
+      .where(eq(orders.id, id))
+      .returning();
+    return resultRow[0];
+  }
+
   async createBetSlip(betSlip: InsertBetSlip): Promise<BetSlip> {
     const result = await db.insert(betSlips).values(betSlip).returning();
     return result[0];
@@ -410,6 +441,15 @@ export class DbStorage implements IStorage {
     const result = await db
       .update(betSlips)
       .set({ status, updatedAt: new Date() })
+      .where(eq(betSlips.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async updateBetSlipLegs(id: string, legs: BetLeg[]): Promise<BetSlip> {
+    const result = await db
+      .update(betSlips)
+      .set({ legs, updatedAt: new Date() })
       .where(eq(betSlips.id, id))
       .returning();
     return result[0];
