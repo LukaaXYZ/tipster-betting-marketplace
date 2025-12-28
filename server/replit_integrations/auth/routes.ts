@@ -69,24 +69,17 @@ export function registerAuthRoutes(app: Express): void {
         dateOfBirth,
       });
 
-      // Regenerate session to prevent session fixation
-      req.session.regenerate((err: any) => {
-        if (err) {
-          console.error("Session regeneration error:", err);
-          return res.status(500).json({ message: "Failed to create session" });
+      // Set userId directly on session (avoid regenerate which can cause cookie issues)
+      (req.session as any).userId = user.id;
+      req.session.save((saveErr: any) => {
+        if (saveErr) {
+          console.error("Session save error:", saveErr);
+          return res.status(500).json({ message: "Failed to save session" });
         }
         
-        (req.session as any).userId = user.id;
-        req.session.save((saveErr: any) => {
-          if (saveErr) {
-            console.error("Session save error:", saveErr);
-            return res.status(500).json({ message: "Failed to save session" });
-          }
-          
-          res.status(201).json({ 
-            message: "Account created successfully",
-            user: { id: user.id, email: user.email, username: user.username }
-          });
+        res.status(201).json({ 
+          message: "Account created successfully",
+          user: { id: user.id, email: user.email, username: user.username }
         });
       });
     } catch (error) {
@@ -124,24 +117,17 @@ export function registerAuthRoutes(app: Express): void {
         return res.status(401).json({ message: "Invalid credentials" });
       }
 
-      // Regenerate session to prevent session fixation
-      req.session.regenerate((err: any) => {
-        if (err) {
-          console.error("Session regeneration error:", err);
-          return res.status(500).json({ message: "Failed to create session" });
+      // Set userId directly on session (avoid regenerate which can cause cookie issues)
+      (req.session as any).userId = user.id;
+      req.session.save((saveErr: any) => {
+        if (saveErr) {
+          console.error("Session save error:", saveErr);
+          return res.status(500).json({ message: "Failed to save session" });
         }
         
-        (req.session as any).userId = user.id;
-        req.session.save((saveErr: any) => {
-          if (saveErr) {
-            console.error("Session save error:", saveErr);
-            return res.status(500).json({ message: "Failed to save session" });
-          }
-          
-          res.json({ 
-            message: "Login successful",
-            user: { id: user.id, email: user.email, username: user.username }
-          });
+        res.json({ 
+          message: "Login successful",
+          user: { id: user.id, email: user.email, username: user.username }
         });
       });
     } catch (error) {

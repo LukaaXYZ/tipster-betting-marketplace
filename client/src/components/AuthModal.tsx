@@ -47,9 +47,12 @@ export function AuthModal({ trigger, defaultTab = "login", onSuccess }: AuthModa
       }
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       toast({ title: "Welcome back!" });
-      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      // Small delay to ensure browser processes Set-Cookie header
+      await new Promise(resolve => setTimeout(resolve, 100));
+      // Force refetch of auth data with the new session cookie
+      await queryClient.refetchQueries({ queryKey: ["/api/auth/user"] });
       setOpen(false);
       setLoginForm({ emailOrUsername: "", password: "" });
       setErrors({});
@@ -74,9 +77,12 @@ export function AuthModal({ trigger, defaultTab = "login", onSuccess }: AuthModa
       }
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       toast({ title: "Account created!", description: "Welcome to Tipster" });
-      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      // Small delay to ensure browser processes Set-Cookie header
+      await new Promise(resolve => setTimeout(resolve, 100));
+      // Force refetch of auth data with the new session cookie
+      await queryClient.refetchQueries({ queryKey: ["/api/auth/user"] });
       setOpen(false);
       setRegisterForm({ email: "", username: "", password: "", dateOfBirth: "" });
       setDateOfBirth(undefined);
