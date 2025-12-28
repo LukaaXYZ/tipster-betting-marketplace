@@ -34,7 +34,7 @@ export function getSession() {
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      secure: true,
+      secure: 'auto' as any,
       sameSite: 'lax',
       maxAge: sessionTtl,
     },
