@@ -582,10 +582,10 @@ export default function Explore() {
                   </DialogTrigger>
                   <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0" data-testid="dialog-slip-detail">
                     <DialogHeader className="shrink-0 p-6 pb-4">
-                      <div className="flex items-start justify-between gap-2 pr-8">
+                      <div className="flex items-center gap-2 pr-8">
                         {/* Creator Info */}
                         <div 
-                          className="flex items-center gap-2 cursor-pointer hover-elevate rounded-md p-2 -m-2 flex-1"
+                          className="flex items-center gap-2 cursor-pointer hover-elevate rounded-md p-2 -m-2"
                           onClick={() => {
                             const tipster = leaderboardData.find(t => t.username === slip.creator.username);
                             const tipsterProfile = tipster || {
@@ -607,28 +607,29 @@ export default function Explore() {
                               {slip.creator.username.slice(0, 2).toUpperCase()}
                             </AvatarFallback>
                           </Avatar>
-                          <div className="flex-1 min-w-0">
+                          <div className="min-w-0">
                             <DialogTitle className="text-base sm:text-lg mb-1 text-left">{slip.creator.username}</DialogTitle>
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="text-sm text-green-600 font-medium">{slip.creator.winRate}% win rate</span>
                               <Badge variant="default">
                                 {leaderboardData.find(t => t.username === slip.creator.username)?.totalSlips || 0} Total Slips
                               </Badge>
+                              {/* Share Button */}
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleShareSlip(slip);
+                                }}
+                                data-testid="button-share-slip"
+                              >
+                                <Share2 className="h-4 w-4 mr-1" />
+                                Share
+                              </Button>
                             </div>
                           </div>
                         </div>
-                        {/* Share Button */}
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleShareSlip(slip);
-                          }}
-                          data-testid="button-share-slip"
-                        >
-                          <Share2 className="h-4 w-4" />
-                        </Button>
                       </div>
                     </DialogHeader>
 
