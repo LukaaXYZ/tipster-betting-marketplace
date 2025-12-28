@@ -16,6 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import type { BetLeg } from "@shared/schema";
 import { useAuth } from "@/hooks/use-auth";
+import { AuthModal } from "@/components/AuthModal";
 
 // Fixture status from the sports API
 interface FixtureStatus {
@@ -200,10 +201,8 @@ export default function SlipDetail() {
     if (!user) {
       toast({
         title: "Sign in required",
-        description: "Please sign in or create an account to purchase bet slips.",
-        variant: "destructive",
+        description: "Please click Login in the header to sign in or create an account.",
       });
-      setLocation('/auth');
       return;
     }
     
@@ -493,15 +492,18 @@ export default function SlipDetail() {
                     {!user ? (
                       <>
                         {/* Not logged in - Show Sign In CTA */}
-                        <Link href="/auth">
-                          <Button 
-                            className="w-full" 
-                            size="lg"
-                            data-testid="button-sign-in-to-purchase"
-                          >
-                            Sign In to Purchase
-                          </Button>
-                        </Link>
+                        <AuthModal 
+                          defaultTab="login"
+                          trigger={
+                            <Button 
+                              className="w-full" 
+                              size="lg"
+                              data-testid="button-sign-in-to-purchase"
+                            >
+                              Sign In to Purchase
+                            </Button>
+                          }
+                        />
                         <p className="text-xs text-center text-muted-foreground">
                           Create an account or sign in to unlock this slip
                         </p>
