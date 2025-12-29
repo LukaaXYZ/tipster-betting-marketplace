@@ -40,7 +40,7 @@ args = "npm run dev"
 waitForPort = 5000
 
 [agent]
-integrations = ["resend:1.0.0", "stripe:2.0.0", "javascript_replit_auth:2.0.0"]
+integrations = ["resend:1.0.0", "stripe:2.0.0", "javascript_replit_auth:2.0.0", "github:1.0.0"]
 
 [userenv]
 
